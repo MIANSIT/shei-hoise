@@ -22,7 +22,7 @@ export function LoginWrapper() {
       {/* Desktop Layout */}
       <div className="hidden md:block">
         <DesktopHeader />
-        <DesktopLayout>
+        <DesktopLayout isAdmin={false}>
           <LoginForm />
         </DesktopLayout>
         <Footer />
