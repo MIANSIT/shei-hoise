@@ -27,16 +27,12 @@ export default function UserProfilePage() {
     }
   }, [user]);
 
-  // ✅ SECURITY FIX: Remove client-side authorization logic
-  // This is now just UI logic, security is handled server-side
+  // ✅ USER SIDE: Only allow customers to edit, block store_owner and admin
   const showEditButton = Boolean(
-    user?.profile &&
-      user?.user_type !== "admin" &&
-      user?.user_type !== "store_owner"
+    user?.profile && user?.user_type === "customer" // Only customers can edit on user side
   );
 
   const handleEdit = () => {
-    // Let server handle authorization, just trigger UI state
     setIsEditing(true);
   };
 
@@ -48,7 +44,6 @@ export default function UserProfilePage() {
     if (!currentUser) return;
 
     try {
-      // Server will handle all authorization checks
       const { user: updatedUser, profile: updatedProfile } =
         await updateUserProfile(
           currentUser.id,
@@ -58,7 +53,6 @@ export default function UserProfilePage() {
             phone: formData.phone,
           },
           {
-            // avatar_url: formData.avatar_url,
             date_of_birth: formData.date_of_birth,
             gender: formData.gender,
             address_line_1: formData.address_line_1,
@@ -123,10 +117,9 @@ export default function UserProfilePage() {
                 lastName={displayUser?.last_name}
                 email={displayUser?.email}
                 phone={displayUser?.phone}
-                // avatarUrl={displayUser?.profile?.avatar_url}
                 userType={displayUser?.user_type}
                 hasProfile={!!displayUser?.profile}
-                showEditButton={showEditButton} // Pass UI state only
+                showEditButton={showEditButton}
                 onEdit={handleEdit}
               />
 
@@ -158,6 +151,7 @@ export default function UserProfilePage() {
                     phone={displayUser?.phone}
                     emailVerified={displayUser?.email_verified}
                     userType={displayUser?.user_type}
+                    showAdminMessage={user?.user_type !== "customer"} // Show message for non-customers
                   />
 
                   <ProfileDetailsCard profile={displayUser?.profile} />
