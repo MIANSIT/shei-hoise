@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
   Select,
+  Space,
   DatePicker,
   InputNumber,
   Input,
@@ -12,15 +13,16 @@ import {
   Alert,
   Spin,
 } from "antd";
-import { DeleteOutlined, PlusOutlined, ExclamationCircleOutlined } from "@ant-design/icons";
+import { DeleteOutlined, PlusOutlined, ExclamationCircleOutlined, HistoryOutlined } from "@ant-design/icons";
 import { PackagePlus } from "lucide-react";
 import type { ColumnsType } from "antd/es/table";
 import dayjs, { Dayjs } from "dayjs";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 import { useCurrentUser } from "@/lib/hook/useCurrentUser";
 import { useSheiNotification } from "@/lib/hook/useSheiNotification";
 import { useFeatureGate } from "@/lib/hook/useFeatureGate";
+import { useLocalDraft } from "@/lib/hook/useLocalDraft";
 import { getVendors } from "@/lib/queries/vendor/getVendors";
 import { getVendorDashboardStats } from "@/lib/queries/vendor/getVendorDashboardStats";
 import { getVendorOrderableProducts } from "@/lib/queries/vendorOrder/getVendorOrderableProducts";
@@ -46,22 +48,55 @@ export default function CreateVendorOrderPage() {
   const { loading: featureLoading, allowed } = useFeatureGate(storeId, "vendor_flow");
   const { success, error } = useSheiNotification();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const preselectedVendorId = searchParams.get("vendor_id");
 
   const [vendors, setVendors] = useState<Vendor[]>([]);
-  const [vendorId, setVendorId] = useState<string | null>(null);
   const [vendorCurrentDue, setVendorCurrentDue] = useState(0);
-  const [orderDate, setOrderDate] = useState<Dayjs>(dayjs());
-  const [invoiceDate, setInvoiceDate] = useState<Dayjs | null>(null);
-  const [deliveryDate, setDeliveryDate] = useState<Dayjs | null>(null);
-  const [deliveryPerson, setDeliveryPerson] = useState("");
-  const [vehicleNumber, setVehicleNumber] = useState("");
-  const [referenceNumber, setReferenceNumber] = useState("");
-  const [notes, setNotes] = useState("");
-  const [deliveryCost, setDeliveryCost] = useState(0);
-  const [discountAmount, setDiscountAmount] = useState(0);
-  const [paidAmount, setPaidAmount] = useState(0);
 
-  const [items, setItems] = useState<DraftLineItem[]>([]);
+  // Persisted draft — restored from localStorage on refresh
+  const DRAFT_KEY = `vendor_order_create_${storeId ?? "pending"}`;
+  const [draft, setDraft, clearDraft, hasDraft] = useLocalDraft(DRAFT_KEY, {
+    vendorId: null as string | null,
+    orderDate: dayjs().format("YYYY-MM-DD"),
+    invoiceDate: null as string | null,
+    deliveryDate: null as string | null,
+    deliveryPerson: "",
+    vehicleNumber: "",
+    referenceNumber: "",
+    notes: "",
+    deliveryCost: 0,
+    discountAmount: 0,
+    paidAmount: 0,
+    items: [] as DraftLineItem[],
+  });
+
+  // Convenience aliases
+  const vendorId = draft.vendorId;
+  const setVendorId = (v: string | null) => setDraft((d) => ({ ...d, vendorId: v }));
+  const orderDate: Dayjs = dayjs(draft.orderDate);
+  const setOrderDate = (d: Dayjs) => setDraft((prev) => ({ ...prev, orderDate: d.format("YYYY-MM-DD") }));
+  const invoiceDate: Dayjs | null = draft.invoiceDate ? dayjs(draft.invoiceDate) : null;
+  const setInvoiceDate = (d: Dayjs | null) => setDraft((prev) => ({ ...prev, invoiceDate: d ? d.format("YYYY-MM-DD") : null }));
+  const deliveryDate: Dayjs | null = draft.deliveryDate ? dayjs(draft.deliveryDate) : null;
+  const setDeliveryDate = (d: Dayjs | null) => setDraft((prev) => ({ ...prev, deliveryDate: d ? d.format("YYYY-MM-DD") : null }));
+  const deliveryPerson = draft.deliveryPerson;
+  const setDeliveryPerson = (v: string) => setDraft((d) => ({ ...d, deliveryPerson: v }));
+  const vehicleNumber = draft.vehicleNumber;
+  const setVehicleNumber = (v: string) => setDraft((d) => ({ ...d, vehicleNumber: v }));
+  const referenceNumber = draft.referenceNumber;
+  const setReferenceNumber = (v: string) => setDraft((d) => ({ ...d, referenceNumber: v }));
+  const notes = draft.notes;
+  const setNotes = (v: string) => setDraft((d) => ({ ...d, notes: v }));
+  const deliveryCost = draft.deliveryCost;
+  const setDeliveryCost = (v: number) => setDraft((d) => ({ ...d, deliveryCost: v }));
+  const discountAmount = draft.discountAmount;
+  const setDiscountAmount = (v: number) => setDraft((d) => ({ ...d, discountAmount: v }));
+  const paidAmount = draft.paidAmount;
+  const setPaidAmount = (v: number) => setDraft((d) => ({ ...d, paidAmount: v }));
+  const items = draft.items;
+  const setItems = (updater: DraftLineItem[] | ((prev: DraftLineItem[]) => DraftLineItem[])) =>
+    setDraft((d) => ({ ...d, items: typeof updater === "function" ? updater(d.items) : updater }));
   const [productOptions, setProductOptions] = useState<VendorOrderableProduct[]>([]);
   const [productSearchLoading, setProductSearchLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -71,10 +106,11 @@ export default function CreateVendorOrderPage() {
 
   useEffect(() => {
     if (!storeId) return;
-    getVendors({ storeId, status: "active", pageSize: 1000 }).then((res) =>
-      setVendors(res.data),
-    );
-  }, [storeId]);
+    getVendors({ storeId, status: "active", pageSize: 1000 }).then((res) => {
+      setVendors(res.data);
+      if (preselectedVendorId) setVendorId(preselectedVendorId);
+    });
+  }, [storeId, preselectedVendorId]);
 
   useEffect(() => {
     if (!vendorId) {
@@ -241,13 +277,15 @@ export default function CreateVendorOrderPage() {
       key: "increase_percent",
       width: 130,
       render: (_, record) => (
-        <InputNumber
-          min={0}
-          value={record.increase_percent}
-          onChange={(v) => updateItem(record.key, { increase_percent: v ?? 0 })}
-          className="w-full rounded-lg"
-          addonAfter="%"
-        />
+        <Space.Compact className="w-full">
+          <InputNumber
+            min={0}
+            value={record.increase_percent}
+            onChange={(v) => updateItem(record.key, { increase_percent: v ?? 0 })}
+            className="w-full"
+          />
+          <Input value="%" readOnly style={{ width: 38 }} />
+        </Space.Compact>
       ),
     },
     {
@@ -324,6 +362,7 @@ export default function CreateVendorOrderPage() {
     if (!storeId || !vendorId) return;
     setSaving(true);
     try {
+      clearDraft();
       const order = await createVendorOrder({
         store_id: storeId,
         vendor_id: vendorId,
@@ -387,6 +426,21 @@ export default function CreateVendorOrderPage() {
       </div>
 
       <div className="px-4 sm:px-8 py-6 space-y-6 max-w-5xl mx-auto">
+        {hasDraft && items.length > 0 && (
+          <Alert
+            type="info"
+            icon={<HistoryOutlined />}
+            showIcon
+            message="Draft restored"
+            description="Your unsaved progress was recovered. You can continue where you left off, or clear the draft to start fresh."
+            action={
+              <Button size="small" danger onClick={clearDraft}>
+                Clear draft
+              </Button>
+            }
+            className="rounded-xl"
+          />
+        )}
         <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm p-5 space-y-4">
           <h2 className="text-sm font-bold text-gray-700 dark:text-gray-300 m-0">Order Details</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
