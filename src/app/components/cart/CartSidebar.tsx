@@ -86,13 +86,14 @@ export default function CartSidebar({ isOpen, onClose }: CartSidebarProps) {
   return (
     <>
       <div
-        className={`fixed inset-0 bg-black/50 z-40 transition-opacity duration-300 ${
+        // Above the header (z-50) and the announcement bar (z-60).
+        className={`fixed inset-0 bg-black/50 z-70 transition-opacity duration-300 ${
           isOpen ? "opacity-100" : "opacity-0 pointer-events-none"
         }`}
         onClick={onClose}
       />
       <div
-        className={`fixed top-0 right-0 h-full w-full max-w-md text-foreground bg-background shadow-xl z-50 transition-transform duration-300 ease-in-out ${
+        className={`fixed top-0 right-0 h-full w-full max-w-md text-foreground bg-background shadow-xl z-80 transition-transform duration-300 ease-in-out ${
           isOpen ? "translate-x-0" : "translate-x-full"
         }`}
       >
@@ -155,6 +156,8 @@ export default function CartSidebar({ isOpen, onClose }: CartSidebarProps) {
               subtotal={calculations.totalPrice}
               onCheckout={handleCheckout}
               buttonText={t.cart.proceedToCheckout}
+              storeSlug={store_slug}
+              lines={cartItems.map((i) => ({ productId: i.productId, amount: i.displayPrice * i.quantity }))}
             />
           )}
         </div>
