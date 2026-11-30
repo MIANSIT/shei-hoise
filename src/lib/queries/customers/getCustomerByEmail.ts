@@ -2,6 +2,18 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // lib/queries/customers/getCustomerByEmail.ts - FIXED VERSION
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
+
+/** The signed-in auth user's id from the session cookie, or null. */
+async function getSessionUserId(): Promise<string | null> {
+  try {
+    const supabase = createClient();
+    const { data } = await supabase.auth.getUser();
+    return data.user?.id ?? null;
+  } catch {
+    return null;
+  }
+}
 
 // Define types for the store customer links
 interface StoreLink {
@@ -51,7 +63,6 @@ export async function getCustomerByEmail(email: string, store_slug?: string): Pr
       .from("store_customers")
       .select(`
         id,
-        name,
         email,
         phone,
         auth_user_id,
@@ -77,23 +88,11 @@ export async function getCustomerByEmail(email: string, store_slug?: string): Pr
 
     
 
-    // Step 2: Get customer profile if exists
-    let customerProfile: CustomerProfile | null = null;
-    if (customer.profile_id) {
-      const { data: profile, error: profileError } = await supabaseAdmin
-        .from("customer_profiles")
-        .select("*")
-        .eq("id", customer.profile_id)
-        .maybeSingle();
-
-      if (profileError) {
-        console.error("❌ Error fetching customer profile:", profileError);
-      } else if (profile) {
-        customerProfile = profile;
-      } else {
-      }
-    } else {
-    }
+    // Step 2: The saved address (customer_profiles) is deliberately NOT
+    // returned. This action is callable anonymously from the storefront login
+    // and checkout, which only need id / profile_id / email / auth_user_id —
+    // returning the address let anyone read it by typing a phone or email.
+    const customerProfile: CustomerProfile | null = null;
 
     // Step 3: Get store links
     const storeLinks: StoreLink[] = [];
@@ -137,6 +136,7 @@ export async function getCustomerByEmail(email: string, store_slug?: string): Pr
         // Return combined data with filtered links
         const result: StoreCustomer = {
           ...customer,
+          name: null, // not exposed to anonymous callers
           customer_profiles: customerProfile,
           store_customer_links: filteredLinks
         };
@@ -150,6 +150,7 @@ export async function getCustomerByEmail(email: string, store_slug?: string): Pr
     // Return combined data with all store links
     const result: StoreCustomer = {
       ...customer,
+      name: null, // not exposed to anonymous callers
       customer_profiles: customerProfile,
       store_customer_links: storeLinks
     };
@@ -170,14 +171,36 @@ export async function getCustomerByEmail(email: string, store_slug?: string): Pr
 // NEW FUNCTION: Link auth user to existing customer
 export async function linkAuthToCustomer(customerId: string, authUserId: string): Promise<boolean> {
   try {
-    
+    if (!customerId || !authUserId) return false;
+
+    // Callable from the browser, so never trust the arguments alone:
+    // - if a session is present it must be the user being linked, and
+    // - a customer already linked to a different login is never re-pointed
+    //   (that would hand someone else's order history to the caller).
+    const sessionUserId = await getSessionUserId();
+    if (sessionUserId && sessionUserId !== authUserId) return false;
+
+    const { data: authUser, error: authUserError } =
+      await supabaseAdmin.auth.admin.getUserById(authUserId);
+    if (authUserError || !authUser?.user) return false;
+
+    const { data: existing } = await supabaseAdmin
+      .from("store_customers")
+      .select("auth_user_id")
+      .eq("id", customerId)
+      .maybeSingle();
+    if (!existing) return false;
+    if (existing.auth_user_id === authUserId) return true;
+    if (existing.auth_user_id) return false;
+
     const { error } = await supabaseAdmin
       .from("store_customers")
       .update({
         auth_user_id: authUserId,
         updated_at: new Date().toISOString()
       })
-      .eq("id", customerId);
+      .eq("id", customerId)
+      .is("auth_user_id", null);
 
     if (error) {
       console.error("❌ Failed to link auth user:", error);
@@ -194,7 +217,10 @@ export async function linkAuthToCustomer(customerId: string, authUserId: string)
 // NEW FUNCTION: Get customer by auth user ID
 export async function getCustomerByAuthUserId(authUserId: string, store_slug?: string): Promise<StoreCustomer | null> {
   try {
-    
+    // Only the signed-in user may look up their own customer row.
+    const sessionUserId = await getSessionUserId();
+    if (!sessionUserId || sessionUserId !== authUserId) return null;
+
     // First try to find customer by auth_user_id
     const { data: customer, error } = await supabaseAdmin
       .from("store_customers")
@@ -260,13 +286,17 @@ export async function getCustomerByAuthUserId(authUserId: string, store_slug?: s
 export async function updateCustomerEmailByPhone(phone: string, email: string): Promise<boolean> {
   try {
     
+    // Only fills in a missing email. The storefront login uses this for a
+    // phone-only customer; it must never overwrite an existing email, or
+    // anyone could take over an account by knowing its phone number.
     const { error } = await supabaseAdmin
       .from("store_customers")
       .update({
         email: email.toLowerCase(),
         updated_at: new Date().toISOString()
       })
-      .eq("phone", phone.replace(/\D/g, ''));
+      .eq("phone", phone.replace(/\D/g, ''))
+      .or("email.is.null,email.eq.");
 
     if (error) {
       console.error("❌ Failed to update customer email:", error);

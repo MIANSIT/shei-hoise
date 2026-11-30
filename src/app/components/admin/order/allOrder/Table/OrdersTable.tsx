@@ -72,6 +72,7 @@ import { ReviewLinkButton } from "./ReviewLinkButton";
 
 import { formatDate, formatDateTime, formatDateTimeShort } from "@/lib/utils/formatDate";
 import { paymentMethodSummary } from "@/lib/utils/paymentSplit";
+import { downloadXlsx } from "@/lib/utils/downloadXlsx";
 interface Props {
   orders: StoreOrder[];
   paidAmountByOrderId?: Record<string, number>;
@@ -455,14 +456,11 @@ const OrdersTable: React.FC<Props> = ({
       if (format === "xlsx") {
         // .xlsx has no text-encoding ambiguity — unlike CSV, it can't be
         // misread as the wrong charset by Excel regardless of Windows locale.
-        const XLSX = await import("xlsx");
-        const ws = XLSX.utils.aoa_to_sheet([
-          ORDER_EXPORT_HEADER,
-          ...buildOrderExportRows(targetOrders),
-        ]);
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, "Orders");
-        XLSX.writeFile(wb, `orders${branchFileSuffix}_${datePart}.xlsx`);
+        await downloadXlsx({
+          sheetName: "Orders",
+          rows: [ORDER_EXPORT_HEADER, ...buildOrderExportRows(targetOrders)],
+          filename: `orders${branchFileSuffix}_${datePart}.xlsx`,
+        });
       } else {
         const escape = (v: any) => {
           if (v == null) return "";

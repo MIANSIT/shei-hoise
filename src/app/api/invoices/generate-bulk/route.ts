@@ -1,3 +1,4 @@
+import { getActor } from "@/lib/permissions/server";
 import { NextRequest, NextResponse } from "next/server";
 import { jsPDF } from "jspdf";
 import { InvoicePdfData, InvoicePdfStore, registerBengaliFont } from "@/lib/utils/invoicePdfHelpers";
@@ -32,6 +33,12 @@ const hasBanglaText = (inv: InvoicePdfData): boolean =>
 
 export async function POST(req: NextRequest) {
   try {
+    // Dashboard-only: the caller must be signed in as store staff.
+    const actorResult = await getActor();
+    if (!actorResult.ok) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const body: BulkInvoiceRequest = await req.json();
     const { store, layout, invoices } = body;
 

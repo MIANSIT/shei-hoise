@@ -1,3 +1,4 @@
+import { getActor } from "@/lib/permissions/server";
 import { NextRequest, NextResponse } from "next/server";
 import { jsPDF } from "jspdf";
 import autoTable, { type CellInput } from "jspdf-autotable";
@@ -36,6 +37,12 @@ const methodLabel = (m: string): string => METHOD_LABEL[m] ?? m.replace(/_/g, " 
 
 export async function POST(req: NextRequest) {
   try {
+    // Dashboard-only: the caller must be signed in as store staff.
+    const actorResult = await getActor();
+    if (!actorResult.ok) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const body: VendorStatementRequest = await req.json();
     if (!body.store || !body.vendor || !body.statement) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });

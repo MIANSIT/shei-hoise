@@ -99,8 +99,8 @@ export function exportSalesReportCSV(report: SalesReportResult, meta: SalesRepor
 }
 
 // ─── XLSX (styled workbook + store logo via exceljs) ───────────────────────────
-// The plain `xlsx` (SheetJS Community Edition) package used elsewhere in this
-// app can't write cell colors/fills or embed images — both are paid-tier
+// SheetJS Community Edition (the `xlsx` package, since removed from this app)
+// can't write cell colors/fills or embed images — both are paid-tier
 // SheetJS features. exceljs is a separate, fully-featured library that
 // supports real cell styling, a proper Excel Table (banded rows + filter
 // dropdowns), and image embedding, which is what "modern format with a logo"

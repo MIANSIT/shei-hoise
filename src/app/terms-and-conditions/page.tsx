@@ -1,5 +1,6 @@
 // app/terms-and-conditions/page.tsx
 import React from "react";
+import type { Metadata } from "next";
 import PageHeader from "@/app/components/websiteDetialsSection/PageHeader";
 import ContentSection from "@/app/components/websiteDetialsSection/ContentSection";
 import CTASection from "@/app/components/websiteDetialsSection/CTASection";
@@ -81,6 +82,16 @@ const termsSections: Section[] = [
     ],
   },
 ];
+
+const baseUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
+
+export const metadata: Metadata = {
+  title: "Terms and Conditions | Shei Hoise",
+  description: "The terms that apply when you open and run an online store on Shei Hoise.",
+  alternates: { canonical: `${baseUrl}/terms-and-conditions` },
+};
 
 export default function TermsAndConditions() {
   return (

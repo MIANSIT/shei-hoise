@@ -1,5 +1,6 @@
 import dayjs from "dayjs";
 import type { ProductWithStock } from "@/lib/queries/products/getProductWithStock";
+import { downloadXlsx } from "@/lib/utils/downloadXlsx";
 
 // Trader price sheet: what a trader/reseller pays us for each item.
 //
@@ -256,25 +257,12 @@ export async function exportTraderXLSX(
   filename = "trader-prices",
   currencySymbol = "৳",
 ): Promise<void> {
-  const XLSX = await import("xlsx");
-
-  const ws = XLSX.utils.aoa_to_sheet([
-    getHeaders(currencySymbol),
-    ...getRows(rows),
-  ]);
-
-  ws["!cols"] = [
-    { wch: 30 },
-    { wch: 20 },
-    { wch: 16 },
-    { wch: 16 },
-    { wch: 16 },
-  ];
-
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Trader Prices");
-
-  XLSX.writeFile(wb, `${filename}.xlsx`);
+  await downloadXlsx({
+    sheetName: "Trader Prices",
+    rows: [getHeaders(currencySymbol), ...getRows(rows)],
+    columnWidths: [30, 20, 16, 16, 16],
+    filename: `${filename}.xlsx`,
+  });
 }
 
 // ─── Main export entry point ──────────────────────────────────────────────────

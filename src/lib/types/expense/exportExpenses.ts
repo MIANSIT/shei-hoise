@@ -3,6 +3,7 @@ import dayjs from "dayjs";
 import { CURRENCY_ICONS } from "@/lib/types/enums";
 import { enableBengaliText } from "@/lib/pdf/bengaliPdfText";
 import { loadBengaliFontBrowser } from "@/lib/pdf/bengaliFontBrowser";
+import { downloadXlsx } from "@/lib/utils/downloadXlsx";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -89,8 +90,6 @@ export async function exportXLSX(
   filename = "expenses",
   currencySymbol = "৳",
 ): Promise<void> {
-  const XLSX = await import("xlsx");
-
   const headers = getHeaders(currencySymbol);
   const rows = getRows(expenses);
   const total = expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
@@ -102,24 +101,12 @@ export async function exportXLSX(
     ["", "", `Total: ${currencySymbol} ${total.toFixed(2)}`],
   ];
 
-  const ws = XLSX.utils.aoa_to_sheet(wsData);
-
-  ws["!cols"] = [
-    { wch: 28 },
-    { wch: 18 },
-    { wch: 14 },
-    { wch: 14 },
-    { wch: 16 },
-    { wch: 22 },
-    { wch: 16 },
-    { wch: 30 },
-    { wch: 30 },
-  ];
-
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Expenses");
-
-  XLSX.writeFile(wb, `${filename}.xlsx`);
+  await downloadXlsx({
+    sheetName: "Expenses",
+    rows: wsData,
+    columnWidths: [28, 18, 14, 14, 16, 22, 16, 30, 30],
+    filename: `${filename}.xlsx`,
+  });
 }
 
 // ─── PDF ──────────────────────────────────────────────────────────────────────

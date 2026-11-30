@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { cache } from "react";
+import { notFound } from "next/navigation";
 import { createNormalClient } from "@/lib/supabase/client";
 import { safeJsonLd } from "@/lib/utils/safeJsonLd";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -11,32 +12,43 @@ const baseUrl =
   process.env.NEXT_PUBLIC_SITE_URL ||
   (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
 
+/**
+ * The lookup succeeded and there is no such product in this store. Kept apart
+ * from `null` (a failed query) so a database hiccup never answers search
+ * engines with a 404 for a product that exists.
+ */
+const MISSING = "missing" as const;
+
 // React.cache() deduplicates this fetch — called once in generateMetadata,
 // once in ProductLayout, but only hits the DB once per request.
 const fetchProductData = cache(async (store_slug: string, slug: string) => {
   const supabase = createNormalClient();
 
-  const { data: store } = await supabase
+  const { data: store, error: storeError } = await supabase
     .from("stores")
     .select("id, store_name, store_settings(currency)")
     .eq("store_slug", store_slug)
-    .single();
+    .maybeSingle();
 
-  if (!store) return null;
+  if (storeError) return null;
+  if (!store) return MISSING;
 
-  const { data: product } = await supabase
+  const { data: product, error: productError } = await supabase
     .from("products")
     .select(
       "id, name, sku, meta_title, meta_description, short_description, base_price, discounted_price, sale_starts_at, sale_ends_at, product_images(image_url, is_primary), product_inventory(quantity_available, quantity_reserved), product_variants(is_active, base_price, discounted_price, sale_starts_at, sale_ends_at, product_inventory(quantity_available, quantity_reserved)), categories(id, name, slug)",
     )
     .eq("slug", slug)
     .eq("store_id", store.id)
-    .single();
+    .maybeSingle();
+
+  if (productError) return null;
+  if (!product) return MISSING;
 
   const settings = store.store_settings as { currency?: string }[] | null;
   const storeCurrency = (Array.isArray(settings) ? settings[0]?.currency : null) ?? "BDT";
 
-  return product ? { store, product, currency: storeCurrency } : null;
+  return { store, product, currency: storeCurrency };
 });
 
 interface InventoryRow {
@@ -66,6 +78,37 @@ async function getProductBrandName(productId: string): Promise<string | null> {
   return brand?.name ?? null;
 }
 
+interface FallbackDescriptionInput {
+  name: string;
+  base_price: number | string | null;
+  discounted_price?: number | string | null;
+  sale_starts_at?: string | null;
+  sale_ends_at?: string | null;
+  categories?: unknown;
+}
+
+/**
+ * Used when the owner wrote no description. "Buy X at Y" alone gave Google
+ * almost nothing to match on; this adds the category and current price.
+ */
+function fallbackDescription(product: FallbackDescriptionInput, storeName: string, currency: string): string {
+  const rawCategory = product.categories as { name?: string } | { name?: string }[] | null | undefined;
+  const categoryName = (Array.isArray(rawCategory) ? rawCategory[0]?.name : rawCategory?.name)?.trim();
+  const basePrice = Number(product.base_price);
+  const price =
+    basePrice > 0
+      ? getEffectivePrice({
+          base_price: basePrice,
+          discounted_price: product.discounted_price != null ? Number(product.discounted_price) : null,
+          sale_starts_at: product.sale_starts_at ?? null,
+          sale_ends_at: product.sale_ends_at ?? null,
+        }).price
+      : null;
+  const priceText = price ? ` Price ${currency === "BDT" ? "৳" : `${currency} `}${price.toLocaleString("en-US")}.` : "";
+  const categoryText = categoryName ? ` in ${categoryName}` : "";
+  return `Buy ${product.name}${categoryText} from ${storeName}.${priceText} Order online.`;
+}
+
 export async function generateMetadata({
   params,
 }: {
@@ -74,15 +117,13 @@ export async function generateMetadata({
   const { store_slug, slug } = await params;
   const result = await fetchProductData(store_slug, slug);
 
-  if (!result) return { title: "Product Not Found" };
+  if (!result || result === MISSING) return { title: "Product Not Found", robots: { index: false } };
   const { store, product } = result;
 
   const title = (product.meta_title || product.name) as string;
-  const description = (
-    product.meta_description ||
+  const description = (product.meta_description ||
     product.short_description ||
-    `Buy ${product.name} at ${store.store_name}`
-  ) as string;
+    fallbackDescription(product, store.store_name, result.currency)) as string;
 
   const images =
     (product.product_images as { image_url: string; is_primary: boolean }[] | null) ?? [];
@@ -122,6 +163,8 @@ export default async function ProductLayout({ children, params }: ProductLayoutP
   const { store_slug, slug } = await params;
   const result = await fetchProductData(store_slug, slug);
 
+  // A real 404 (not "200 OK" with a not-found message) so search engines drop it.
+  if (result === MISSING) notFound();
   if (!result) return <>{children}</>;
 
   const { store, product, currency } = result;
@@ -180,7 +223,7 @@ export default async function ProductLayout({ children, params }: ProductLayoutP
     "@type": "Product",
     name: product.name,
     description:
-      product.meta_description || product.short_description || `Buy ${product.name} at ${store.store_name}`,
+      product.meta_description || product.short_description || fallbackDescription(product, store.store_name, currency),
     image: sortedImages.map((img) => img.image_url),
     sku: (product.sku as string | null) || product.id,
     ...(brandName ? { brand: { "@type": "Brand", name: brandName } } : {}),

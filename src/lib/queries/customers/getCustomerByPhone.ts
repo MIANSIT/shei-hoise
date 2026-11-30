@@ -53,7 +53,6 @@ export async function getCustomerByPhone(phone: string, store_slug?: string): Pr
       .from("store_customers")
       .select(`
         id,
-        name,
         email,
         phone,
         auth_user_id,
@@ -80,21 +79,11 @@ export async function getCustomerByPhone(phone: string, store_slug?: string): Pr
 
     
 
-    // Step 2: Get customer profile if exists
-    let customerProfile: CustomerProfile | null = null;
-    if (customer.profile_id) {
-      const { data: profile, error: profileError } = await supabaseAdmin
-        .from("customer_profiles")
-        .select("*")
-        .eq("id", customer.profile_id)
-        .maybeSingle();
-
-      if (profileError) {
-        console.error("❌ Error fetching customer profile:", profileError);
-      } else if (profile) {
-        customerProfile = profile;
-      }
-    }
+    // Step 2: The saved address (customer_profiles) is deliberately NOT
+    // returned. This action is callable anonymously from the storefront login
+    // and checkout, which only need id / profile_id / email / auth_user_id —
+    // returning the address let anyone read it by typing a phone or email.
+    const customerProfile: CustomerProfile | null = null;
 
     // Step 3: Get store links
     const storeLinks: StoreLink[] = [];
@@ -136,6 +125,7 @@ export async function getCustomerByPhone(phone: string, store_slug?: string): Pr
         // Return combined data with filtered links
         const result: StoreCustomer = {
           ...customer,
+          name: null, // not exposed to anonymous callers
           customer_profiles: customerProfile,
           store_customer_links: filteredLinks
         };
@@ -149,6 +139,7 @@ export async function getCustomerByPhone(phone: string, store_slug?: string): Pr
     // Return combined data with all store links
     const result: StoreCustomer = {
       ...customer,
+      name: null, // not exposed to anonymous callers
       customer_profiles: customerProfile,
       store_customer_links: storeLinks
     };

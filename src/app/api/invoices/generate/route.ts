@@ -1,3 +1,4 @@
+import { getActor } from "@/lib/permissions/server";
 import { NextRequest, NextResponse } from "next/server";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -42,6 +43,12 @@ interface InvoiceRequest {
 
 export async function POST(req: NextRequest) {
   try {
+    // Dashboard-only: the caller must be signed in as store staff.
+    const actorResult = await getActor();
+    if (!actorResult.ok) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const body: InvoiceRequest = await req.json();
     const { type = "A4", ...invoiceData } = body;
 

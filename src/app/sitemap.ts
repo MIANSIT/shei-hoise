@@ -1,6 +1,8 @@
 import { MetadataRoute } from "next";
 import { createClient } from "@supabase/supabase-js";
 import { fetchAllPaged } from "@/lib/queries/utils/fetchAllPaged";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { getSubscriptionAccessState } from "@/lib/utils/subscriptionAccess";
 
 function getSitemapClient() {
   // Always server-only. Prefer SUPABASE_INTERNAL_URL when set — see the
@@ -65,8 +67,16 @@ const staticRoutes: MetadataRoute.Sitemap = [
 ];
 
 interface StoreRow {
+  id: string;
   store_slug: string;
   updated_at: string | null;
+}
+
+interface SubscriptionRow {
+  store_id: string;
+  status: string;
+  trial_ends_at: string | null;
+  current_period_end: string | null;
 }
 
 interface ProductStore {
@@ -111,14 +121,35 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const stores = await loadAll<StoreRow>("stores", (from, to) =>
     supabase
       .from("stores")
-      .select("store_slug, updated_at")
+      .select("id, store_slug, updated_at")
       .eq("is_active", true)
       .in("status", ["approved", "trial"])
       .order("id")
       .range(from, to),
   );
 
-  const storeRoutes: MetadataRoute.Sitemap = stores.flatMap((store) => [
+  // A store whose subscription has lapsed past its grace period shows the
+  // "temporarily unavailable" page — leave it (and its products and
+  // categories) out until it renews. Same rule as the storefront layout.
+  // Service-role read: anonymous visitors have no access to subscriptions.
+  const subscriptions = await loadAll<SubscriptionRow>("subscriptions", (from, to) =>
+    supabaseAdmin
+      .from("store_subscriptions")
+      .select("store_id, status, trial_ends_at, current_period_end")
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(from, to),
+  );
+  const latestSubscription = new Map<string, SubscriptionRow>();
+  for (const sub of subscriptions) {
+    if (!latestSubscription.has(sub.store_id)) latestSubscription.set(sub.store_id, sub);
+  }
+  const listedStores = stores.filter(
+    (store) => getSubscriptionAccessState(latestSubscription.get(store.id) ?? null).state !== "locked",
+  );
+  const listedSlugs = new Set(listedStores.map((store) => store.store_slug));
+
+  const storeRoutes: MetadataRoute.Sitemap = listedStores.flatMap((store) => [
     {
       url: `${baseUrl}/${store.store_slug}`,
       lastModified: store.updated_at ? new Date(store.updated_at) : new Date(),
@@ -152,7 +183,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const productRoutes: MetadataRoute.Sitemap = products.flatMap(
     (product) => {
       const store = Array.isArray(product.stores) ? product.stores[0] : product.stores;
-      if (!store?.is_active || (store.status !== "approved" && store.status !== "trial")) {
+      if (!store || !listedSlugs.has(store.store_slug)) {
         return [];
       }
       return [
@@ -181,7 +212,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const categoryRoutes: MetadataRoute.Sitemap = categories.flatMap(
     (category) => {
       const store = Array.isArray(category.stores) ? category.stores[0] : category.stores;
-      if (!store?.is_active || (store.status !== "approved" && store.status !== "trial")) {
+      if (!store || !listedSlugs.has(store.store_slug)) {
         return [];
       }
       return [

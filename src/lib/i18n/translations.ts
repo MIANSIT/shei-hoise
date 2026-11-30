@@ -2,6 +2,12 @@ export type Lang = "en" | "bn";
 
 export const translations = {
   en: {
+    errorPage: {
+      title: "This page didn't load",
+      body: "Something went wrong on our side. Try again — if it keeps happening, go back to the home page.",
+      retry: "Try again",
+      home: "Go to home page",
+    },
     nav: {
       home: "Home",
       shop: "Shop",
@@ -4188,6 +4194,12 @@ export const translations = {
     },
   },
   bn: {
+    errorPage: {
+      title: "পেজটি লোড হয়নি",
+      body: "আমাদের দিকে একটি সমস্যা হয়েছে। আবার চেষ্টা করুন — বারবার হলে হোম পেজে ফিরে যান।",
+      retry: "আবার চেষ্টা করুন",
+      home: "হোম পেজে যান",
+    },
     nav: {
       home: "হোম",
       shop: "শপ",

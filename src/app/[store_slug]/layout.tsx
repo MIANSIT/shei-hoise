@@ -34,6 +34,14 @@ export async function generateMetadata({
   }
 
   const storeUrl = `${baseUrl}/${store_slug}`;
+
+  // An offline store (taken down by admin, or subscription lapsed past grace)
+  // renders the "temporarily unavailable" page with 200 OK — keep it out of
+  // search results until it is back, without a 404 that would drop its pages
+  // for longer than the outage. Same rules as StoreLayout below.
+  const isOffline =
+    !store.is_active || (await getStoreAccessStateAdmin(store.id)).state === "locked";
+
   // No seo_title set: build one from the store's own data only (no country or
   // product-type guesses — a store can sell anything, anywhere). Use the short
   // description when it keeps the title at a sensible length, else a neutral tag.
@@ -53,9 +61,10 @@ export async function generateMetadata({
     },
     description,
     metadataBase: new URL(baseUrl),
-    alternates: {
-      canonical: storeUrl,
-    },
+    // No canonical here: every page under the store inherits this layout, and
+    // a store-level canonical told Google /shop, /checkout etc. were copies of
+    // the home page. The home page and each indexable page set their own.
+    ...(isOffline ? { robots: { index: false, follow: false } } : {}),
     openGraph: {
       title,
       description,

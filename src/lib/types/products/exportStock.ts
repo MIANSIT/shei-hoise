@@ -1,5 +1,6 @@
 import dayjs from "dayjs";
 import type { ProductWithStock } from "@/lib/queries/products/getProductWithStock";
+import { downloadXlsx } from "@/lib/utils/downloadXlsx";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -160,30 +161,16 @@ export async function exportXLSX(
   filename = "stock",
   currencySymbol = "৳",
 ): Promise<void> {
-  const XLSX = await import("xlsx");
 
   const headers = getHeaders(currencySymbol);
   const wsData = [headers, ...getRows(rows)];
 
-  const ws = XLSX.utils.aoa_to_sheet(wsData);
-
-  ws["!cols"] = [
-    { wch: 28 },
-    { wch: 20 },
-    { wch: 16 },
-    { wch: 16 },
-    { wch: 18 },
-    { wch: 16 },
-    { wch: 12 },
-    { wch: 14 },
-    { wch: 14 },
-    { wch: 12 },
-  ];
-
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Stock");
-
-  XLSX.writeFile(wb, `${filename}.xlsx`);
+  await downloadXlsx({
+    sheetName: "Stock",
+    rows: wsData,
+    columnWidths: [28, 20, 16, 16, 18, 16, 12, 14, 14, 12],
+    filename: `${filename}.xlsx`,
+  });
 }
 
 // ─── Main export entry point ──────────────────────────────────────────────────

@@ -63,3 +63,12 @@ docs/*.pdf
 docs/investment-deck.html
 docs/Shei-Hoise-*
 /PawfectBD Business Tracker.xlsx
+
+# security audit reports — describe open weaknesses, never commit them
+/*Audit*.pdf
+
+# private local files — contain credentials or production data, never commit
+.claude/settings.json
+.claude/settings.local.json
+migration_dump/
+*.dump

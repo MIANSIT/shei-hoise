@@ -1,5 +1,6 @@
 // app/privacy-policy/page.tsx
 import React from "react";
+import type { Metadata } from "next";
 import PageHeader from "@/app/components/websiteDetialsSection/PageHeader";
 import ContentSection from "@/app/components/websiteDetialsSection/ContentSection";
 import { Section } from "@/lib/types/content.types";
@@ -77,6 +78,16 @@ const privacySections: Section[] = [
     ],
   },
 ];
+
+const baseUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
+
+export const metadata: Metadata = {
+  title: "Privacy Policy | Shei Hoise",
+  description: "How Shei Hoise collects, uses and protects the information of store owners and their customers.",
+  alternates: { canonical: `${baseUrl}/privacy-policy` },
+};
 
 export default function PrivacyPolicy() {
   return (

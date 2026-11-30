@@ -1,9 +1,18 @@
 import { NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { sendOrderEmail } from "@/lib/email/orderEmail";
+import { getClientIp, rateLimit, tooManyRequests } from "@/lib/utils/rateLimit";
+
+/** Only an order placed this recently can trigger its notification email. */
+const NOTIFY_WINDOW_MS = 30 * 60 * 1000;
 
 export async function POST(req: NextRequest) {
   try {
+    // Called anonymously right after checkout, so it can't require a login —
+    // cap it per IP instead.
+    const limit = rateLimit(`order-notify:${getClientIp(req)}`, 10, 10 * 60 * 1000);
+    if (!limit.ok) return tooManyRequests(limit.retryAfter);
+
     const body = await req.json();
     const {
       storeId,
@@ -25,6 +34,18 @@ export async function POST(req: NextRequest) {
 
     if (!storeId || !orderNumber) {
       return Response.json({ error: "Missing storeId or orderNumber" }, { status: 400 });
+    }
+
+    // The order must really exist in this store and be freshly placed, so the
+    // endpoint can't be used to send arbitrary emails to a store owner.
+    const { data: order } = await supabaseAdmin
+      .from("orders")
+      .select("created_at")
+      .eq("store_id", storeId)
+      .eq("order_number", orderNumber)
+      .maybeSingle();
+    if (!order?.created_at || Date.now() - new Date(order.created_at).getTime() > NOTIFY_WINDOW_MS) {
+      return Response.json({ error: "Order not found" }, { status: 404 });
     }
 
     const { data: store } = await supabaseAdmin
