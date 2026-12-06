@@ -44,7 +44,7 @@ export async function getVendorDashboardStats(
       fetchAllPaged((from, to) =>
         supabase
           .from("vendor_orders")
-          .select("total_quantity, delivery_cost")
+          .select("total_quantity, delivery_cost, grand_total")
           .eq("vendor_id", vendorId)
           .eq("status", "confirmed")
           .order("id")
@@ -94,10 +94,6 @@ export async function getVendorDashboardStats(
     (sum, r) => sum + r.quantity_available,
     0,
   );
-  const unsettledStockValue = stockRows.reduce(
-    (sum, r) => sum + r.quantity_available * Number(r.last_vendor_tp ?? 0),
-    0,
-  );
   const slowMovingCutoff = dayjs().subtract(SLOW_MOVING_DAYS, "day");
   const slowMovingCount = stockRows.filter(
     (r) =>
@@ -131,6 +127,15 @@ export async function getVendorDashboardStats(
 
   const totalPaid = payments.reduce((sum, r) => sum + Number(r.amount), 0);
 
+  // What the vendor owes: every confirmed invoice (goods − discount + delivery),
+  // less goods handed back at the price recorded on each return, less payments.
+  // See calculateVendorDue.ts for why stock is not valued at its last price.
+  const invoicedTotal = orders.reduce((sum, r) => sum + Number(r.grand_total ?? 0), 0);
+  const returnedValue = settlementItems.reduce(
+    (sum, r) => sum + Number(r.returned_quantity) * Number(r.unit_price),
+    0,
+  );
+
   // Profit is counted as the vendor pays: total paid × profit share, where
   // profit share = margin ÷ full bill (goods + delivery). Same formula as
   // getVendorStoreProfitForPeriod.
@@ -148,12 +153,7 @@ export async function getVendorDashboardStats(
     total_returned: totalReturned,
     total_receivable: totalReceivable,
     total_paid: totalPaid,
-    current_due: calculateVendorCurrentDue({
-      unsettledStockValue,
-      totalReceivable,
-      totalDeliveryCostInvoiced,
-      totalPaid,
-    }),
+    current_due: calculateVendorCurrentDue({ invoicedTotal, returnedValue, totalPaid }),
     last_payment_date: payments[0]?.payment_date ?? null,
     margin_dispatched: marginDispatched,
     margin_realized: marginRealized,
