@@ -22,6 +22,7 @@ import { useTranslation } from "@/lib/hook/useTranslation";
 import { useLocalNum } from "@/lib/hook/useLocalNum";
 import type { StoreHomeData } from "@/lib/queries/storefront/getStoreHomeData";
 import type { Category } from "@/lib/types/category";
+import { useScrollEdgeHints } from "@/lib/hook/useScrollEdgeHints";
 
 interface StoreHomeClientProps {
   storeSlug: string;
@@ -154,8 +155,8 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
           <div className="absolute bottom-0 inset-x-0">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-3 sm:pb-6 flex items-end justify-between gap-4">
               <m.div
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
+                initial={{ y: 14 }}
+                animate={{ y: 0 }}
                 transition={{ duration: 0.45, ease: "easeOut" }}
                 className="flex items-center gap-2 sm:gap-3.5 min-w-0 flex-1"
               >
@@ -185,8 +186,8 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
               </m.div>
 
               <m.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
+                initial={{ y: 10 }}
+                animate={{ y: 0 }}
                 transition={{ duration: 0.45, delay: 0.1 }}
                 className="shrink-0"
               >
@@ -218,8 +219,8 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
 
           <div className="relative max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-20 lg:py-24 flex flex-col items-center text-center">
             <m.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
+              initial={{ y: 10 }}
+              animate={{ y: 0 }}
               transition={{ duration: 0.4 }}
             >
               {storeData.logo_url ? (
@@ -266,8 +267,8 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
             )}
 
             <m.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
+              initial={{ y: 12 }}
+              animate={{ y: 0 }}
               transition={{ duration: 0.42, delay: 0.18 }}
               className="mt-7 sm:mt-9"
             >
@@ -284,15 +285,6 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
       )}
       </>
       )}
-
-      <TrustStrip
-        showFreeDelivery={showFreeDelivery}
-        showEasyReturns={showEasyReturns}
-        showNoReturn={showNoReturn}
-        freeShippingThreshold={storeSettings?.free_shipping_threshold}
-        returnPolicyDays={storeSettings?.return_policy_days}
-        currency={curr}
-      />
 
       {/* ══════════════════════════════════════════
           SHOP BY CATEGORY — circular avatars, one row always (never wraps
@@ -339,46 +331,9 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
         </section>
       )}
 
-      <PromoBannerSplit banners={promoBanners} storeName={storeName} />
-
       {/* ══════════════════════════════════════════
-          FLASH SALE — time-boxed discounts (discounted_price +
-          sale_starts_at/sale_ends_at set on a product in Add Product).
-          Leads before bundles/featured: urgency sells first.
-      ══════════════════════════════════════════ */}
-      {flashSaleProducts.length > 0 && (
-        <section className="pt-6 sm:pt-8 pb-8 sm:pb-12">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <FlashSaleHeader products={flashSaleProducts} />
-
-            <AdaptiveProductGrid
-              count={flashSaleProducts.length}
-              maxCols={4}
-              fluidClassName="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4"
-            >
-              {flashSaleProducts.map((product, i) => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  store_slug={store_slug}
-                  onAddToCart={handleAddToCart}
-                  loadingProductId={loadingProductId}
-                  isProductInStock={isProductInStock}
-                  className=""
-                  imageClassName="aspect-square"
-                  isHero={false}
-                  index={i}
-                  currencyIcon={curr}
-                />
-              ))}
-            </AdaptiveProductGrid>
-          </div>
-        </section>
-      )}
-
-      {/* ══════════════════════════════════════════
-          BUNDLES & COMBOS — leads right after the trust strip:
-          the strongest deal first. Independent of the Featured
+          BUNDLES & COMBOS — follows categories/brands so every
+          section in the first screenful is server-rendered and visible. Independent of the Featured
           flag below, distinguished by an accent badge rather
           than a background color swap.
       ══════════════════════════════════════════ */}
@@ -423,10 +378,56 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
         </section>
       )}
 
+      <PromoBannerSplit banners={promoBanners} storeName={storeName} />
+
+      {/* ══════════════════════════════════════════
+          FLASH SALE — time-boxed discounts (discounted_price +
+          sale_starts_at/sale_ends_at set on a product in Add Product).
+          Leads before bundles/featured: urgency sells first.
+      ══════════════════════════════════════════ */}
+      {flashSaleProducts.length > 0 && (
+        <section className="pt-6 sm:pt-8 pb-8 sm:pb-12">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <FlashSaleHeader products={flashSaleProducts} />
+
+            <AdaptiveProductGrid
+              count={flashSaleProducts.length}
+              maxCols={4}
+              fluidClassName="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4"
+            >
+              {flashSaleProducts.map((product, i) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  store_slug={store_slug}
+                  onAddToCart={handleAddToCart}
+                  loadingProductId={loadingProductId}
+                  isProductInStock={isProductInStock}
+                  className=""
+                  imageClassName="aspect-square"
+                  isHero={false}
+                  index={i}
+                  currencyIcon={curr}
+                />
+              ))}
+            </AdaptiveProductGrid>
+          </div>
+        </section>
+      )}
+
       {/* ══════════════════════════════════════════
           FEATURED PRODUCTS — bento grid on all screens
       ══════════════════════════════════════════ */}
-      <section className={`${bundles.length > 0 ? "border-t border-stone-100 dark:border-gray-800/60 pt-8 sm:pt-10" : "pt-6 sm:pt-8"} pb-10 sm:pb-12`}>
+      {/* Below the fold once bundles or a flash sale precede it: skip its layout
+          and paint until it nears the viewport. Kept rendering normally when
+          it could be in the first screen. */}
+      <section
+        className={`pt-6 sm:pt-8 pb-10 sm:pb-12 ${
+          bundles.length > 0 || flashSaleProducts.length > 0
+            ? "[content-visibility:auto] [contain-intrinsic-size:auto_none_auto_1100px]"
+            : ""
+        }`}
+      >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
           <SectionHeader
@@ -482,10 +483,7 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
           {/* Bottom CTA */}
           {featuredProducts.length > 0 && (
             <m.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.4 }}
-              className="mt-8 sm:mt-14 flex flex-col items-center gap-3"
+                            className="mt-8 sm:mt-14 flex flex-col items-center gap-3"
             >
               <p className="hidden sm:block text-xs text-stone-400 dark:text-gray-600 tracking-wide">
                 {[t.home.showingPrefix, n(featuredProducts.length) + t.home.showingSuffix].filter(s => s.trim()).join(" ")}
@@ -508,7 +506,7 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
           search engines real copy to read on a page that is otherwise only
           product grids and images. Skipped when the store has no description. */}
       {aboutParagraphs.length > 0 && (
-        <section className="pb-10 sm:pb-12">
+        <section className="pb-10 sm:pb-12 [content-visibility:auto] [contain-intrinsic-size:auto_none_auto_260px]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="rounded-2xl border border-stone-200/70 dark:border-gray-800 bg-white dark:bg-gray-900/60 p-5 sm:p-8">
               <h2 className="text-lg sm:text-2xl font-black text-stone-900 dark:text-white tracking-tight leading-tight">
@@ -544,6 +542,16 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
           </div>
         </section>
       )}
+
+      {/* Value props sit at the end of the page, after the shopping content. */}
+      <TrustStrip
+        showFreeDelivery={showFreeDelivery}
+        showEasyReturns={showEasyReturns}
+        showNoReturn={showNoReturn}
+        freeShippingThreshold={storeSettings?.free_shipping_threshold}
+        returnPolicyDays={storeSettings?.return_policy_days}
+        currency={curr}
+      />
     </div>
   );
 }
@@ -594,8 +602,8 @@ function FlashSaleHeader({ products }: { products: Product[] }) {
 
   return (
     <m.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
+      initial={{ y: 10 }}
+      animate={{ y: 0 }}
       transition={{ duration: 0.4 }}
       className="flex items-center justify-between gap-3 mb-5 sm:mb-9 rounded-2xl bg-linear-to-r from-rose-600 to-orange-500 px-4 sm:px-6 py-3.5 sm:py-4.5 text-white shadow-lg"
     >
@@ -660,8 +668,8 @@ interface SectionHeaderProps {
 function SectionHeader({ eyebrow, title, href, ctaLabel, badge }: SectionHeaderProps) {
   return (
     <m.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
+      initial={{ y: 10 }}
+      animate={{ y: 0 }}
       transition={{ duration: 0.4 }}
       className="flex items-center justify-between mb-5 sm:mb-9"
     >
@@ -727,7 +735,7 @@ function AdaptiveProductGrid({
 }
 
 /* ─────────────────────────────────────────────────────────
-   TRUST STRIP — compact value-prop row right under the hero.
+   TRUST STRIP — compact value-prop row at the bottom of the page.
    Always renders a full, balanced set of four badges — delivery,
    returns/payment, quality, and security — instead of shrinking
    to whatever a store happened to configure. Store-specific
@@ -812,14 +820,14 @@ function TrustStrip({
   });
 
   return (
-    <div className="hidden sm:block bg-white dark:bg-gray-900/40 border-b border-stone-100 dark:border-gray-800/60">
+    <div className="hidden sm:block bg-white dark:bg-gray-900/40 border-t border-stone-100 dark:border-gray-800/60 [content-visibility:auto] [contain-intrinsic-size:auto_none_auto_120px]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-y-5 gap-x-3">
           {items.map((item, i) => (
             <m.div
               key={i}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
+              initial={{ y: 6 }}
+              animate={{ y: 0 }}
               transition={{ delay: i * 0.06, duration: 0.3 }}
               className="min-w-0 flex flex-col items-center text-center gap-1.5 sm:gap-2"
             >
@@ -877,6 +885,7 @@ function CategoryScrollRow({ categories, store_slug }: { categories: Category[];
     ro.observe(el);
     return () => ro.disconnect();
   }, [categories.length]);
+  useScrollEdgeHints(scrollRef, categories.length);
 
   const scroll = (direction: 1 | -1) => {
     scrollRef.current?.scrollBy({ left: direction * 260, behavior: "smooth" });
@@ -907,7 +916,7 @@ function CategoryScrollRow({ categories, store_slug }: { categories: Category[];
       <div
         ref={scrollRef}
         onScroll={measure}
-        className="flex gap-4 sm:gap-5 overflow-x-auto scroll-smooth pb-2 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+        className="scroll-fade-x flex gap-4 sm:gap-5 overflow-x-auto scroll-smooth pb-2 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
       >
         {categories.map((cat, i) => (
           <CategoryAvatar key={cat.id} category={cat} store_slug={store_slug} index={i} />
@@ -932,8 +941,8 @@ interface CategoryAvatarProps {
 function CategoryAvatar({ category, store_slug, index }: CategoryAvatarProps) {
   return (
     <m.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
+      initial={{ y: 12 }}
+      animate={{ y: 0 }}
       transition={{ delay: Math.min(index * 0.05, 0.4), duration: 0.32, ease: "easeOut" }}
       className="shrink-0 w-18 sm:w-24"
     >
@@ -948,6 +957,10 @@ function CategoryAvatar({ category, store_slug, index }: CategoryAvatarProps) {
                 src={category.image_url}
                 alt={category.name}
                 fill
+                // The circles visible on a phone start loading with the page (React
+                // preloads every non-lazy <img> from <head>) but at low priority, so
+                // they never hold up the hero image (LCP). The rest lazy-load.
+                {...(index < 5 ? { loading: "eager", fetchPriority: "low" } : { loading: "lazy" })}
                 className="object-cover transition-transform duration-300 group-hover:scale-105"
                 sizes="80px"
               />
@@ -1021,8 +1034,8 @@ function ProductCard({
 
   return (
     <m.article
-      initial={{ opacity: 0, y: 18 }}
-      animate={{ opacity: 1, y: 0 }}
+      initial={{ y: 18 }}
+      animate={{ y: 0 }}
       transition={{ delay: index * 0.07, duration: 0.38 }}
       className={`group relative flex flex-col rounded-2xl overflow-hidden bg-white dark:bg-gray-900 border border-stone-100 dark:border-gray-800 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 ${className}`}
     >

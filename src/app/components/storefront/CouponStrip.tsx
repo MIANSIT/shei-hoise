@@ -63,7 +63,7 @@ export function CouponStrip({ coupons, storeSlug }: CouponStripProps) {
         </span>
 
         {rotating ? (
-          <AnimatePresence mode="wait">
+          <AnimatePresence mode="wait" initial={false}>
             <m.div
               key={coupon.id}
               initial={{ opacity: 0, y: 10 }}

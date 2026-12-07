@@ -1,8 +1,10 @@
 "use client";
 
+import { useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import type { StorefrontBrand } from "@/lib/types/brand";
+import { useScrollEdgeHints } from "@/lib/hook/useScrollEdgeHints";
 
 interface BrandStripProps {
   brands: StorefrontBrand[];
@@ -30,11 +32,14 @@ function Monogram({ name, size }: { name: string; size: "sm" | "lg" }) {
  * itself picks brands in its filter drawer.)
  */
 export function BrandStrip({ brands, storeSlug }: BrandStripProps) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useScrollEdgeHints(scrollRef, brands.length);
+
   if (brands.length === 0) return null;
 
   return (
-    <div className="flex gap-3 overflow-x-auto scroll-smooth pb-2 sm:gap-4 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-      {brands.map((brand) => (
+    <div ref={scrollRef} className="scroll-fade-x flex gap-3 overflow-x-auto scroll-smooth pb-2 sm:gap-4 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+      {brands.map((brand, i) => (
         <Link
           key={brand.id}
           href={`/${storeSlug}/shop?brand=${encodeURIComponent(brand.slug)}`}
@@ -46,6 +51,9 @@ export function BrandStrip({ brands, storeSlug }: BrandStripProps) {
                 src={brand.logo_url}
                 alt={brand.name}
                 fill
+                // Tiles visible on a phone start loading with the page, at low priority
+                // so they never hold up the hero image (LCP). The rest lazy-load.
+                {...(i < 3 ? { loading: "eager", fetchPriority: "low" } : { loading: "lazy" })}
                 className="object-contain transition-transform duration-300 group-hover:scale-105"
                 sizes="128px"
               />

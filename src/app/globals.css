@@ -291,3 +291,73 @@
     animation-iteration-count: infinite !important;
   }
 }
+
+/* ── Horizontal scroll fade ─────────────────────────────────────────────────
+   Category and brand rows hide their scrollbar, so the fading edge is the only
+   sign there is more to swipe. Each fade grows as you scroll away from that end,
+   driven by the row's own scroll position (no scroll listeners). Browsers
+   without scroll-driven animations get the same fades from `.more-start` /
+   `.more-end`, set by useScrollEdgeHints. */
+@property --fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+.scroll-fade-x {
+  --fade-size: 2.5rem;
+  --fade-dir: right;
+  --fade-start-pos: 0;
+  --fade-end-pos: 100%;
+  scroll-padding-inline: var(--fade-size);
+  mask:
+    linear-gradient(black, black) no-clip subtract,
+    linear-gradient(to var(--fade-dir), black, transparent) var(--fade-start-pos) 0 / var(--fade-start) 100% no-repeat no-clip,
+    linear-gradient(to var(--fade-dir), transparent, black) var(--fade-end-pos) 0 / var(--fade-end) 100% no-repeat no-clip;
+
+  &:dir(rtl) {
+    --fade-dir: left;
+    --fade-start-pos: 100%;
+    --fade-end-pos: 0;
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  .scroll-fade-x {
+    animation: scroll-fade-reveal-start linear both, scroll-fade-hide-end linear both;
+    animation-timeline: scroll(self inline);
+    animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
+  }
+}
+
+@supports not (animation-timeline: scroll()) {
+  .scroll-fade-x {
+    transition: --fade-start 0.2s, --fade-end 0.2s;
+
+    &.more-start {
+      --fade-start: var(--fade-size);
+    }
+
+    &.more-end {
+      --fade-end: var(--fade-size);
+    }
+  }
+}
+
+@keyframes scroll-fade-reveal-start {
+  to {
+    --fade-start: var(--fade-size);
+  }
+}
+
+@keyframes scroll-fade-hide-end {
+  from {
+    --fade-end: var(--fade-size);
+  }
+}
