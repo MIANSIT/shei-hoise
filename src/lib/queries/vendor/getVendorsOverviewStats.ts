@@ -1,6 +1,7 @@
 import dayjs from "dayjs";
 import { supabase } from "@/lib/supabase";
 import { calculateVendorCurrentDue } from "./calculateVendorDue";
+import { loadInvoicedOrders, loadReturnedItems, sumInvoiced, sumReturned } from "./loadVendorDueSources";
 import type { VendorsOverviewStats } from "@/lib/types/vendor/type";
 
 const SLOW_MOVING_DAYS = 30;
@@ -38,7 +39,7 @@ export async function getVendorsOverviewStats(
   const monthStart = dayjs().startOf("month").format("YYYY-MM-DD");
   const slowMovingCutoff = dayjs().subtract(SLOW_MOVING_DAYS, "day");
 
-  const [vendorCountRes, stockRes, settlementsRes, paymentsRes, orderItemsRes, deliveryCostRes, returnsRes] =
+  const [vendorCountRes, stockRes, settlementsRes, paymentsRes, orderItemsRes, invoicedOrders, returnedItems] =
     await Promise.all([
       supabase
         .from("vendors")
@@ -73,19 +74,16 @@ export async function getVendorsOverviewStats(
             )
             .eq("order.store_id", storeId)
             .eq("order.status", "confirmed"),
-      supabase
-        .from("vendor_orders")
-        .select(branchId ? "delivery_cost, branch_id" : "delivery_cost")
-        .eq("store_id", storeId)
-        .eq("status", "confirmed"),
-      // Goods a vendor handed back at this branch's settlements (only needed for branch_due).
-      branchId
-        ? supabase
-            .from("vendor_settlement_items")
-            .select("returned_quantity, unit_price, settlement:vendor_settlements!inner(store_id, branch_id)")
-            .eq("settlement.store_id", storeId)
-            .eq("settlement.branch_id", branchId)
-        : Promise.resolve({ data: null }),
+      // What the vendors were invoiced (goods − discount + delivery) and what they handed back.
+      // Paged, and the same sources the vendor page and statement use, so every screen agrees.
+      loadInvoicedOrders({ storeId }).catch((error: unknown) => {
+        console.error("Failed to load vendor invoices:", error);
+        return [];
+      }),
+      loadReturnedItems({ storeId }).catch((error: unknown) => {
+        console.error("Failed to load vendor returns:", error);
+        return [];
+      }),
     ]);
 
   const stockRows = stockRes.data ?? [];
@@ -118,35 +116,22 @@ export async function getVendorsOverviewStats(
     (sum, r) => sum + r.quantity * (Number(r.vendor_tp) - Number(r.original_tp)),
     0,
   );
-  type DeliveryRow = { delivery_cost: number | null; branch_id?: string | null };
-  const deliveryRows = (deliveryCostRes.data ?? []) as unknown as DeliveryRow[];
-  const totalDeliveryCostInvoiced = deliveryRows.reduce(
-    (sum, r) => sum + Number(r.delivery_cost ?? 0),
-    0,
-  );
 
-  // What vendors owe for this branch's own dealings: goods and delivery its
-  // orders sent out, less what came back through its settlements and what was
-  // paid in at it. Built only from rows that carry a branch, so it can differ
-  // from total_due — a vendor may pay at a different branch than sent the goods.
+  // What vendors owe for this branch's own dealings: what its orders invoiced
+  // (goods − discount + delivery), less what came back through its settlements
+  // and what was paid in at it. Built only from rows that carry a branch, so it
+  // can differ from total_due — a vendor may pay at a different branch than
+  // sent the goods.
   let branchDue: number | undefined;
   if (branchId) {
-    type ReturnRow = { returned_quantity: number; unit_price: number };
-    const dispatched = ((orderItemsRes.data ?? []) as unknown as ItemRow[]).reduce(
-      (sum, r) => sum + r.quantity * Number(r.vendor_tp),
-      0,
-    );
-    const branchDelivery = deliveryRows
-      .filter((r) => r.branch_id === branchId)
-      .reduce((sum, r) => sum + Number(r.delivery_cost ?? 0), 0);
-    const returned = ((returnsRes.data ?? []) as unknown as ReturnRow[]).reduce(
-      (sum, r) => sum + r.returned_quantity * Number(r.unit_price),
-      0,
-    );
     const branchPaid = payments
       .filter((p) => p.branch_id === branchId)
       .reduce((sum, r) => sum + Number(r.amount), 0);
-    branchDue = dispatched + branchDelivery - returned - branchPaid;
+    branchDue = calculateVendorCurrentDue({
+      invoicedTotal: sumInvoiced(invoicedOrders.filter((r) => r.branch_id === branchId)),
+      returnedValue: sumReturned(returnedItems.filter((r) => r.branch_id === branchId)),
+      totalPaid: branchPaid,
+    });
   }
 
   return {
@@ -154,9 +139,8 @@ export async function getVendorsOverviewStats(
     total_receivable: totalReceivable,
     total_paid: totalPaid,
     total_due: calculateVendorCurrentDue({
-      unsettledStockValue: totalStockValue,
-      totalReceivable,
-      totalDeliveryCostInvoiced,
+      invoicedTotal: sumInvoiced(invoicedOrders),
+      returnedValue: sumReturned(returnedItems),
       totalPaid,
     }),
     total_stock_value: totalStockValue,

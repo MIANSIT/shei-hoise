@@ -83,18 +83,14 @@ function VendorSettlementModal({
     [rows],
   );
 
-  // Settling moves stock out of "goods the vendor holds" (valued at its last
-  // dispatch price) and sells it at this visit's unit price, so the balance
-  // after the visit — before any payment — is what's left to collect,
-  // delivery charges included. Without this, a payment that only covers the
-  // goods leaves the delivery charge standing as a surprise "due".
+  // The vendor already owes for everything dispatched (at each invoice's price),
+  // so goods marked sold change nothing; goods handed back come off at the price
+  // entered for them. The balance after the visit — before any payment — is
+  // what's left to collect, delivery charges included.
   const dueAfterSettling = useMemo(() => {
-    const stockOut = rows.reduce(
-      (sum, r) => sum + (r.sold_quantity + r.returned_quantity) * (r.last_vendor_tp ?? 0),
-      0,
-    );
-    return currentDue - stockOut + totalReceivable;
-  }, [rows, currentDue, totalReceivable]);
+    const returnedValue = rows.reduce((sum, r) => sum + r.returned_quantity * r.unit_price, 0);
+    return currentDue - returnedValue;
+  }, [rows, currentDue]);
   const dueAfterPayment = dueAfterSettling - paymentAmount;
   const round2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -301,6 +297,10 @@ function VendorSettlementModal({
           locale={{ emptyText: "This vendor has no stock to settle" }}
           scroll={{ x: 620, y: 300 }}
         />
+        <p className="m-0 text-[11px] text-muted-foreground">
+          The vendor already owes for everything sent on the invoices. Goods marked sold change nothing; goods
+          returned come off what they owe at the Unit Price shown. To change a price, use the invoice discount.
+        </p>
 
         <div>
           <label className="text-xs font-semibold text-muted-foreground">Notes (Optional)</label>

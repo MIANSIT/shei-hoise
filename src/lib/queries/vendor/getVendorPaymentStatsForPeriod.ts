@@ -1,6 +1,7 @@
 import { supabase } from "@/lib/supabase";
 import { calculateVendorCurrentDue } from "./calculateVendorDue";
 import { getVendorsOverviewStats } from "./getVendorsOverviewStats";
+import { loadInvoicedOrders, loadReturnedItems, sumInvoiced, sumReturned } from "./loadVendorDueSources";
 
 export interface VendorPaymentStats {
   /** Cash collected from vendors within the selected period (vendor_payments.payment_date). */
@@ -31,44 +32,27 @@ export async function getVendorPaymentStatsForPeriod(
 ): Promise<VendorPaymentStats> {
   if (!storeId) return EMPTY;
 
-  const [activityRes, stockRes, settlementsRes, paymentsRes, deliveryCostRes] = await Promise.all([
+  const [activityRes, paymentsRes, invoicedOrders, returnedItems] = await Promise.all([
     supabase
       .from("vendor_order_items")
       .select("id, order:vendor_orders!inner(store_id, status)", { count: "exact", head: true })
       .eq("order.store_id", storeId)
       .eq("order.status", "confirmed"),
-    supabase
-      .from("vendor_stock")
-      .select("quantity_available, last_vendor_tp")
-      .eq("store_id", storeId),
-    supabase.from("vendor_settlements").select("total_receivable").eq("store_id", storeId),
     branchId
       ? supabase.from("vendor_payments").select("amount, payment_date, branch_id").eq("store_id", storeId).eq("branch_id", branchId)
       : supabase.from("vendor_payments").select("amount, payment_date").eq("store_id", storeId),
-    supabase
-      .from("vendor_orders")
-      .select("delivery_cost")
-      .eq("store_id", storeId)
-      .eq("status", "confirmed"),
+    loadInvoicedOrders({ storeId }),
+    loadReturnedItems({ storeId }),
   ]);
 
   const hasActivity = (activityRes.count ?? 0) > 0;
   if (!hasActivity) return EMPTY;
 
-  const totalStockValue = (stockRes.data ?? []).reduce(
-    (sum, r) => sum + r.quantity_available * Number(r.last_vendor_tp ?? 0),
-    0,
-  );
-  const totalReceivable = (settlementsRes.data ?? []).reduce(
-    (sum, r) => sum + Number(r.total_receivable),
-    0,
-  );
-  const totalDeliveryCostInvoiced = (deliveryCostRes.data ?? []).reduce(
-    (sum, r) => sum + Number(r.delivery_cost ?? 0),
-    0,
-  );
   const payments = paymentsRes.data ?? [];
-  const totalPaid = payments.reduce((sum, r) => sum + Number(r.amount), 0);
+  // The store-wide due needs every payment, not just this branch's (the branch case uses its own figure below).
+  const totalPaid = branchId
+    ? 0
+    : payments.reduce((sum, r) => sum + Number(r.amount), 0);
 
   const sumInRange = (from: string, to: string) =>
     payments
@@ -85,9 +69,8 @@ export async function getVendorPaymentStatsForPeriod(
     total_due:
       branchDue ??
       calculateVendorCurrentDue({
-        unsettledStockValue: totalStockValue,
-        totalReceivable,
-        totalDeliveryCostInvoiced,
+        invoicedTotal: sumInvoiced(invoicedOrders),
+        returnedValue: sumReturned(returnedItems),
         totalPaid,
       }),
     has_activity: true,
