@@ -343,7 +343,7 @@ export default function ProductPage() {
 
   const { icon: currencyIcon, loading: currencyLoading } =
     useUserCurrencyIcon();
-  const { cart, addToCart } = useCartStore();
+  const addToCart = useCartStore((s) => s.addToCart);
   const { success: toastSuccess, error: toastError } = useSheiNotification();
   const router = useRouter();
   const t = useTranslation();
@@ -381,17 +381,19 @@ export default function ProductPage() {
       ? (selectedVariantData.product_inventory?.[0]?.quantity_available ?? 0)
       : (product?.product_inventory?.[0]?.quantity_available ?? 0);
 
-  const cartQty = (() => {
+  // Only this line's quantity: subscribing to the whole cart re-rendered
+  // this entire page on any cart change.
+  const cartQty = useCartStore((s) => {
     if (!product) return 0;
     return (
-      cart.find(
+      s.cart.find(
         (i) =>
           i.productId === product.id &&
           i.variantId === (selectedVariantData?.id ?? null) &&
           i.storeSlug === store_slug,
       )?.quantity ?? 0
     );
-  })();
+  });
 
   const remaining = Math.max(0, availableStock - cartQty);
   const isOutOfStock = remaining <= 0;
@@ -573,11 +575,22 @@ export default function ProductPage() {
   // Cap the open-by-default description at a fixed height with a
   // "Read more" toggle — only for descriptions that actually overflow it,
   // so a typical short/medium description shows in full with no extra click.
+  //
+  // Measured in a ResizeObserver, not straight in the effect: reading
+  // scrollHeight right after the page mounts forced a synchronous layout of
+  // the whole freshly rendered page (~280ms at 4x CPU throttle). The observer
+  // reports after the browser's own layout pass. One-shot, as before — once
+  // expanded, the box no longer overflows and must keep its toggle.
   useEffect(() => {
     setDescExpanded(false);
     const el = descRef.current;
     if (!el) return;
-    setDescOverflows(el.scrollHeight > el.clientHeight + 1);
+    const ro = new ResizeObserver(() => {
+      setDescOverflows(el.scrollHeight > el.clientHeight + 1);
+      ro.disconnect();
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
   }, [product?.description]);
 
   useEffect(() => {

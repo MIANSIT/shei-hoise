@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useRef } from "react";
 import Link from "next/link";
+import { HoverPrefetchLink } from "@/app/components/common/HoverPrefetchLink";
 import Image from "next/image";
 import { m } from "framer-motion";
 import { ProductImage } from "@/app/components/products/ProductImage";
@@ -29,7 +30,7 @@ interface StoreHomeClientProps {
 
 export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHomeClientProps) {
   const { success, error: showError } = useSheiNotification();
-  const { addToCart } = useCartStore();
+  const addToCart = useCartStore((s) => s.addToCart);
   const t = useTranslation();
   const n = useLocalNum();
 
@@ -140,6 +141,7 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
               alt={`${storeName} banner`}
               fill
               priority
+              fetchPriority="high"
               className="object-cover object-center"
               sizes="100vw"
             />
@@ -188,14 +190,14 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
                 transition={{ duration: 0.45, delay: 0.1 }}
                 className="shrink-0"
               >
-                <Link
+                <HoverPrefetchLink
                   href={`/${store_slug}/shop`}
                   className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-1.5 sm:py-2.5 rounded-full font-bold text-xs sm:text-sm bg-white text-stone-900 shadow-lg hover:bg-stone-50 dark:bg-gray-900/90 dark:text-white dark:backdrop-blur-sm dark:hover:bg-gray-800 active:scale-95 transition-all duration-200"
                 >
                   <ShoppingBag className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   <span className="hidden sm:inline">{t.home.shopAll}</span>
                   <span className="sm:hidden">{t.home.shop}</span>
-                </Link>
+                </HoverPrefetchLink>
               </m.div>
             </div>
           </div>
@@ -231,9 +233,12 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
               )}
             </m.div>
 
+            {/* Name and description are this hero's LCP candidates: slide only,
+                no fade — opacity 0 in the server HTML hides them from LCP until
+                hydration finishes. */}
             <m.h1
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
+              initial={{ y: 12 }}
+              animate={{ y: 0 }}
               transition={{ duration: 0.42, delay: 0.06 }}
               className="mt-5 sm:mt-7 text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-[1.05] text-stone-900 dark:text-white uppercase"
             >
@@ -251,8 +256,8 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
 
             {(storeData.description || storeData.short_description) && (
               <m.p
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
+                initial={{ y: 12 }}
+                animate={{ y: 0 }}
                 transition={{ duration: 0.42, delay: 0.12 }}
                 className="mt-3 sm:mt-4 text-sm sm:text-base text-stone-500 dark:text-gray-400 leading-relaxed max-w-xl"
               >
@@ -266,13 +271,13 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
               transition={{ duration: 0.42, delay: 0.18 }}
               className="mt-7 sm:mt-9"
             >
-              <Link
+              <HoverPrefetchLink
                 href={`/${store_slug}/shop`}
                 className="inline-flex items-center gap-2 px-6 sm:px-8 py-3 sm:py-3.5 rounded-full font-bold text-sm sm:text-base bg-primary text-primary-foreground shadow-lg hover:bg-primary-hover active:scale-95 transition-all duration-200"
               >
                 <ShoppingBag className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
                 {t.home.shopAll}
-              </Link>
+              </HoverPrefetchLink>
             </m.div>
           </div>
         </div>
@@ -485,13 +490,13 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
               <p className="hidden sm:block text-xs text-stone-400 dark:text-gray-600 tracking-wide">
                 {[t.home.showingPrefix, n(featuredProducts.length) + t.home.showingSuffix].filter(s => s.trim()).join(" ")}
               </p>
-              <Link
+              <HoverPrefetchLink
                 href={`/${store_slug}/shop`}
                 className="inline-flex items-center gap-2.5 px-8 py-3.5 rounded-full border-2 border-border text-muted-foreground font-bold text-sm hover:border-primary-hover hover:bg-primary-hover hover:text-primary-foreground active:scale-95 transition-all duration-200 group"
               >
                 {t.home.browseAll}
                 <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform duration-200" />
-              </Link>
+              </HoverPrefetchLink>
             </m.div>
           )}
         </div>
@@ -671,13 +676,13 @@ function SectionHeader({ eyebrow, title, href, ctaLabel, badge }: SectionHeaderP
           {badge}
         </div>
       </div>
-      <Link
+      <HoverPrefetchLink
         href={href}
         className="group inline-flex items-center gap-1 sm:gap-1.5 text-xs sm:text-sm font-semibold text-stone-400 hover:text-stone-900 dark:hover:text-white transition-colors duration-200"
       >
         {ctaLabel}
         <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 group-hover:translate-x-0.5 transition-transform duration-200" />
-      </Link>
+      </HoverPrefetchLink>
     </m.div>
   );
 }
@@ -861,10 +866,16 @@ function CategoryScrollRow({ categories, store_slug }: { categories: Category[];
     setAtEnd(el.scrollLeft + el.clientWidth >= el.scrollWidth - 1);
   };
 
+  // ResizeObserver instead of measuring in the effect + a window resize
+  // listener: it fires once after the browser's own layout (no forced
+  // synchronous layout during hydration) and again whenever the row's size
+  // actually changes.
   useEffect(() => {
-    measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
+    const el = scrollRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
   }, [categories.length]);
 
   const scroll = (direction: 1 | -1) => {
@@ -926,7 +937,7 @@ function CategoryAvatar({ category, store_slug, index }: CategoryAvatarProps) {
       transition={{ delay: Math.min(index * 0.05, 0.4), duration: 0.32, ease: "easeOut" }}
       className="shrink-0 w-18 sm:w-24"
     >
-      <Link
+      <HoverPrefetchLink
         href={`/${store_slug}/category/${encodeURIComponent(category.slug)}`}
         className="group flex flex-col items-center text-center gap-2"
       >
@@ -950,7 +961,7 @@ function CategoryAvatar({ category, store_slug, index }: CategoryAvatarProps) {
         <p className="text-[12.5px] sm:text-[13px] font-bold text-foreground leading-snug line-clamp-1 tracking-tight">
           {category.name}
         </p>
-      </Link>
+      </HoverPrefetchLink>
     </m.div>
   );
 }
@@ -1015,7 +1026,7 @@ function ProductCard({
       transition={{ delay: index * 0.07, duration: 0.38 }}
       className={`group relative flex flex-col rounded-2xl overflow-hidden bg-white dark:bg-gray-900 border border-stone-100 dark:border-gray-800 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 ${className}`}
     >
-      <Link
+      <HoverPrefetchLink
         href={`/${store_slug}/product/${product.slug}`}
         className={`relative block overflow-hidden bg-stone-50 dark:bg-gray-800 shrink-0 ${imageClassName}`}
       >
@@ -1089,16 +1100,16 @@ function ProductCard({
             </button>
           )}
         </div>
-      </Link>
+      </HoverPrefetchLink>
 
       {!isHero && (
         <div className="flex items-start justify-between gap-2 px-3.5 py-3">
           <div className="flex-1 min-w-0">
-            <Link href={`/${store_slug}/product/${product.slug}`}>
+            <HoverPrefetchLink href={`/${store_slug}/product/${product.slug}`}>
               <p className="text-[13px] font-semibold text-stone-800 dark:text-gray-100 line-clamp-2 leading-snug hover:text-stone-600 dark:hover:text-gray-300 transition-colors duration-150">
                 {product.name}
               </p>
-            </Link>
+            </HoverPrefetchLink>
             <div className="flex items-baseline gap-1.5 mt-1.5">
               <span className="text-sm font-black text-stone-900 dark:text-white">
                 {currencyIcon}{n(Number(price).toLocaleString())}
@@ -1118,13 +1129,13 @@ function ProductCard({
 
           {/* Mobile add button */}
           {needsConfiguration ? (
-            <Link
+            <HoverPrefetchLink
               href={`/${store_slug}/product/${product.slug}`}
               aria-label={`${t.card.viewOptions} — ${product.name}`}
               className="sm:hidden shrink-0 flex items-center justify-center w-8 h-8 rounded-full bg-primary text-primary-foreground active:scale-90 transition-all duration-150 shadow-sm"
             >
               <Eye className="h-3.5 w-3.5" />
-            </Link>
+            </HoverPrefetchLink>
           ) : (
             <button
               onClick={() => onAddToCart(product)}
@@ -1144,13 +1155,13 @@ function ProductCard({
       {/* Hero mobile add button */}
       {isHero && (
         needsConfiguration ? (
-          <Link
+          <HoverPrefetchLink
             href={`/${store_slug}/product/${product.slug}`}
             aria-label={`${t.card.viewOptions} — ${product.name}`}
             className="sm:hidden absolute bottom-4 right-4 z-20 flex items-center justify-center w-10 h-10 rounded-full bg-white text-stone-900 shadow-lg active:scale-90 transition-all duration-150"
           >
             <Eye className="h-4 w-4" />
-          </Link>
+          </HoverPrefetchLink>
         ) : (
           <button
             onClick={() => onAddToCart(product)}

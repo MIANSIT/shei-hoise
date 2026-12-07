@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { HoverPrefetchLink } from "@/app/components/common/HoverPrefetchLink";
 import { usePathname } from "next/navigation";
 import { HiOutlineMenu, HiOutlineX } from "react-icons/hi";
 import { NavLink } from "../header/NavMenu";
@@ -205,7 +206,7 @@ export default function MobileHeader({
 
                     return (
                       <li key={link.path}>
-                        <Link
+                        <HoverPrefetchLink
                           href={link.path}
                           className={`block py-2 px-3 rounded-md transition-colors duration-200 text-left text-sm ${
                             isActive
@@ -216,7 +217,7 @@ export default function MobileHeader({
                           tabIndex={menuOpen ? 0 : -1}
                         >
                           {link.name}
-                        </Link>
+                        </HoverPrefetchLink>
                       </li>
                     );
                   })}

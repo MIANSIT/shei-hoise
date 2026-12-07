@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
+import { HoverPrefetchLink } from "@/app/components/common/HoverPrefetchLink";
 import { ShoppingCart, Check, Eye, Tag } from "lucide-react";
 import { ProductImage } from "@/app/components/products/ProductImage";
 import { Product } from "@/lib/types/product";
+import type { CartItem } from "@/lib/types/cart";
 import useCartStore from "@/lib/store/cartStore";
 import { useUserCurrencyIcon } from "@/lib/hook/currecncyStore/useUserCurrencyIcon";
 import { useTranslation } from "@/lib/hook/useTranslation";
@@ -37,7 +38,6 @@ export default function ProductCard({
   const [adding, setAdding] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
 
-  const { cart } = useCartStore();
   const { icon: currencyIcon, loading: currencyLoading } = useUserCurrencyIcon();
   const t = useTranslation();
   const n = useLocalNum();
@@ -122,7 +122,7 @@ export default function ProductCard({
     return 0;
   };
 
-  const getTotalCartQuantity = (): number => {
+  const getTotalCartQuantity = (cart: CartItem[]): number => {
     if (hasVariants) {
       return cart
         .filter(
@@ -143,7 +143,9 @@ export default function ProductCard({
   };
 
   const totalAvailableStock = getTotalAvailableStock();
-  const totalCartQuantity = getTotalCartQuantity();
+  // Select this card's quantity, not the whole cart: with `useCartStore()`
+  // every card in the grid re-rendered on every add-to-cart.
+  const totalCartQuantity = useCartStore((s) => getTotalCartQuantity(s.cart));
   const isMaxInCart = !needsConfiguration && totalCartQuantity >= totalAvailableStock;
 
   const handleAddToCart = async () => {
@@ -188,7 +190,7 @@ export default function ProductCard({
       `}
     >
       {/* ── Image ── */}
-      <Link
+      <HoverPrefetchLink
         href={`/${store_slug}/product/${product.slug}`}
         className="block relative overflow-hidden bg-gray-50 dark:bg-gray-800 shrink-0"
         style={{ aspectRatio: "1/1" }}
@@ -242,12 +244,12 @@ export default function ProductCard({
         )}
 
         <div className="absolute inset-0 bg-black/0 group-hover:bg-black/5 dark:group-hover:bg-black/20 transition-colors duration-300" />
-      </Link>
+      </HoverPrefetchLink>
 
       {/* ── Info Block ── */}
       <div className="flex flex-col p-3 sm:p-4 gap-2 flex-1">
         {/* Row 1 — Name */}
-        <Link
+        <HoverPrefetchLink
           href={`/${store_slug}/product/${product.slug}`}
           className="block h-10 sm:h-11 overflow-hidden"
         >
@@ -260,7 +262,7 @@ export default function ProductCard({
           >
             {formatName(product.name)}
           </h3>
-        </Link>
+        </HoverPrefetchLink>
 
         {/* Row 1.5 — Rating. Nothing until there is a review; the row keeps cards level. */}
         <div className="flex items-center gap-1 h-4">
@@ -326,7 +328,7 @@ export default function ProductCard({
         {/* Row 3 — Buttons */}
         <div className="flex gap-1.5 mt-auto">
           {needsConfiguration ? (
-            <Link
+            <HoverPrefetchLink
               href={`/${store_slug}/product/${product.slug}`}
               className="flex-1"
             >
@@ -334,7 +336,7 @@ export default function ProductCard({
                 <Eye className="w-3.5 h-3.5" />
                 {t.card.viewOptions}
               </button>
-            </Link>
+            </HoverPrefetchLink>
           ) : (
             <>
               {productInStock && !isMaxInCart && (
@@ -374,7 +376,7 @@ export default function ProductCard({
                   </span>
                 </button>
               )}
-              <Link
+              <HoverPrefetchLink
                 href={`/${store_slug}/product/${product.slug}`}
                 className={productInStock && !isMaxInCart ? "" : "flex-1"}
               >
@@ -395,7 +397,7 @@ export default function ProductCard({
                     <span>{t.card.viewDetails}</span>
                   )}
                 </button>
-              </Link>
+              </HoverPrefetchLink>
             </>
           )}
         </div>

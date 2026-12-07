@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { HoverPrefetchLink } from "@/app/components/common/HoverPrefetchLink";
 import { usePathname } from "next/navigation";
 import StoreLogoTitle from "../header/StoreLogoTitle";
 import { NavLink } from "../header/NavMenu";
@@ -127,7 +128,7 @@ export default function DesktopHeader({
                 const isActive = isHydrated && pathname === link.path;
                 if (!link.path) return null;
                 return (
-                  <Link
+                  <HoverPrefetchLink
                     key={link.path}
                     href={link.path}
                     className={`px-3 py-2 rounded-md text-sm font-medium transition-colors duration-200 ${
@@ -137,7 +138,7 @@ export default function DesktopHeader({
                     }`}
                   >
                     {link.name}
-                  </Link>
+                  </HoverPrefetchLink>
                 );
               })}
 

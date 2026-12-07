@@ -79,7 +79,7 @@ function parseSortParam(value: string | null): ProductSortOption {
 
 export default function ShopClient({ storeSlug: store_slug, categorySlug }: ShopClientProps) {
   const { success, error: showError } = useSheiNotification();
-  const { addToCart } = useCartStore();
+  const addToCart = useCartStore((s) => s.addToCart);
   const t = useTranslation();
   const n = useLocalNum();
   const searchParams = useSearchParams();

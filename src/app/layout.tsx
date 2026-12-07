@@ -40,11 +40,15 @@ export default function RootLayout({
   return (
 <html lang='en' suppressHydrationWarning>
   <head>
+    {/* lazyOnload: loads once the browser is idle after the load event.
+        afterInteractive ran gtag (~100ms + a ~75ms timer task at 4x CPU
+        throttle) during hydration, right when shoppers first tap. The inline
+        dataLayer queue below records everything until the library arrives. */}
     <Script
       src='https://www.googletagmanager.com/gtag/js?id=GT-TXB8WH4D'
-      strategy='afterInteractive'
+      strategy='lazyOnload'
     />
-    <Script id='google-analytics' strategy='afterInteractive'>
+    <Script id='google-analytics' strategy='lazyOnload'>
       {`
         window.dataLayer = window.dataLayer || [];
         function gtag() {

@@ -347,6 +347,8 @@ function MyComponent() {
 
 ## Performance & Optimization
 
+**Load the `web-performance` skill** (`.claude/skills/web-performance/`) before changing storefront UI, click handlers, Zustand subscriptions, tracking calls, DOM measurement, `<Script>`s, hero images or navigation links. Its rules come from measured problems: select store slices (never bare `useCartStore()`), paint before analytics (`yieldToMain`), measure with `ResizeObserver`, give the LCP image `fetchPriority="high"`, use `HoverPrefetchLink` for likely-next links.
+
 ### Code Splitting
 
 ```typescript

@@ -156,8 +156,14 @@ jobs:
           [ "$USE_PROXY" = "true" ] && COMPOSE_FILES="$COMPOSE_FILES -f docker/docker-compose.proxy.yml"
           COMPOSE="docker compose $COMPOSE_FILES --env-file docker/.env.prod"
 
-          echo "==> Pulling latest main (compose files, Caddy config)"
-          git pull origin main
+          # fetch + reset instead of `git pull`: the box only mirrors main and
+          # never carries its own commits, and a pull fails with "divergent
+          # branches" whenever main's history is rewritten (as it was on
+          # 30 Nov 2026 to purge leaked secrets). Untracked files such as
+          # docker/.env.prod are left untouched by reset --hard.
+          echo "==> Syncing to latest main (compose files, Caddy config)"
+          git fetch origin main
+          git reset --hard origin/main
 
           echo "==> Logging in to GHCR"
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin

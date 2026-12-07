@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { m, useReducedMotion } from "framer-motion";
 import { Megaphone } from "lucide-react";
 import { useTranslation } from "@/lib/hook/useTranslation";
@@ -98,7 +98,12 @@ export function AnnouncementBar({ announcements, freeShippingThreshold }: Announ
   const [lapWidth, setLapWidth] = useState(0);
   const [containerWidth, setContainerWidth] = useState(0);
 
-  useLayoutEffect(() => {
+  // No synchronous measure() here: the observer's first callback arrives
+  // after the browser's own layout, whereas measuring in a layout effect
+  // forced a synchronous layout of the page during hydration on every store
+  // page. The server HTML already shows the static (un-scrolled) line until
+  // widths arrive, so there is no new flash.
+  useEffect(() => {
     const containerEl = containerRef.current;
     const textEl = measureRef.current;
     if (!containerEl || !textEl || !hasContent) {
@@ -111,7 +116,6 @@ export function AnnouncementBar({ announcements, freeShippingThreshold }: Announ
       setLapWidth(textEl.getBoundingClientRect().width + MARQUEE_GAP_PX);
       setContainerWidth(containerEl.getBoundingClientRect().width);
     };
-    measure();
 
     const ro = new ResizeObserver(measure);
     ro.observe(containerEl);

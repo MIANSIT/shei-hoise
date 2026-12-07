@@ -41,7 +41,7 @@ function canBuy(product: Product): boolean {
  */
 export function RelatedProducts({ storeSlug, storeId, currentProductId, categorySlug }: RelatedProductsProps) {
   const t = useTranslation();
-  const { addToCart } = useCartStore();
+  const addToCart = useCartStore((s) => s.addToCart);
   const { success, error: showError } = useSheiNotification();
   const [products, setProducts] = useState<Product[]>([]);
   const [ratings, setRatings] = useState<Record<string, RatingSummary>>({});

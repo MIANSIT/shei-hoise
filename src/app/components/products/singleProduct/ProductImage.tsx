@@ -88,7 +88,10 @@ const ProductImage: FC<ProductImageProps> = ({
           style={{ aspectRatio: "1 / 1" }}
           onClick={() => openLightbox(mainIndex)}
         >
-          <AnimatePresence mode="wait">
+          {/* initial={false}: the first image must render visible in the
+              server HTML — fading it in from opacity 0 holds back LCP until
+              hydration. The crossfade still runs when the shopper switches image. */}
+          <AnimatePresence mode="wait" initial={false}>
             <m.div
               key={mainIndex}
               initial={{ opacity: 0 }}
@@ -103,6 +106,7 @@ const ProductImage: FC<ProductImageProps> = ({
                 fill
                 className="object-cover group-hover:scale-[1.03] transition-transform duration-500"
                 priority
+                fetchPriority="high"
                 sizes="(max-width: 768px) 100vw, 560px"
               />
             </m.div>
