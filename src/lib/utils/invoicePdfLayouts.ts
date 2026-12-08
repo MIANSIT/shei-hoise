@@ -12,6 +12,21 @@ import {
 } from "@/lib/utils/invoicePdfHelpers";
 
 import { formatDate } from "@/lib/utils/formatDate";
+import { splitGiftNote } from "@/lib/utils/giftLine";
+/**
+ * One-line item name for the compact slips. A long name is cut before the free-gift note,
+ * so the note always prints.
+ */
+function fitItemName(pdf: jsPDF, name: string, maxChars: number, width: number): string {
+  const parts = splitGiftNote(name);
+  const { note } = parts;
+  let base = clampText(parts.base, maxChars);
+  if (!note) return (pdf.splitTextToSize(base, width)[0] as string | undefined) ?? "";
+  if (pdf.getTextWidth(base + note) <= width) return base + note;
+  while (base.length > 1 && pdf.getTextWidth(`${base}...${note}`) > width) base = base.slice(0, -1);
+  return `${base.trimEnd()}...${note}`;
+}
+
 // Shared across all three densities — an order counts as "having an
 // advance" only when something's been paid but it doesn't cover the full
 // total; a fully-paid or fully-unpaid order shows just the normal total.
@@ -366,7 +381,7 @@ export function drawCompactInvoice(
   data.products.slice(0, maxItemLines).forEach((p) => {
     const lineTotal = (p.qty * p.price).toFixed(2);
     applyBengaliFont(pdf, p.name, bengaliLoaded);
-    const nameMax = (pdf.splitTextToSize(clampText(p.name, 100), contentWidth - 55)[0] as string | undefined) ?? "";
+    const nameMax = fitItemName(pdf, p.name, 100, contentWidth - 55);
     pdf.text(nameMax, margin, y);
     pdf.setFont("helvetica", "normal");
     pdf.text(`x${p.qty}`, pageWidth - margin - 25, y, { align: "right" });
@@ -505,7 +520,7 @@ export function drawMiniSlip(
   pdf.setTextColor(0, 0, 0);
   data.products.slice(0, maxItemLines).forEach((p) => {
     applyBengaliFont(pdf, p.name, bengaliLoaded);
-    const nameMax = (pdf.splitTextToSize(clampText(p.name, 80), contentWidth - 20)[0] as string | undefined) ?? "";
+    const nameMax = fitItemName(pdf, p.name, 80, contentWidth - 20);
     pdf.text(nameMax, cellX + pad, y);
     pdf.setFont("helvetica", "normal");
     const qtyText = `x${p.qty}`;

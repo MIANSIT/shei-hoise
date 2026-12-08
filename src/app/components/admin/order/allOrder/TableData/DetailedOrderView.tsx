@@ -132,6 +132,7 @@ const DetailedOrderView: React.FC<Props> = ({ order, paidAmount = 0 }) => {
   );
 
   const totalSavings = order.order_items.reduce((sum, item) => {
+    if (item.gift_unit_price != null) return sum;
     const basePrice = item.variant_details?.base_price ?? item.unit_price;
     const finalPrice = item.variant_details?.discounted_price ?? item.discounted_price ?? basePrice;
     return finalPrice < basePrice ? sum + (basePrice - finalPrice) * item.quantity : sum;
@@ -160,8 +161,9 @@ const DetailedOrderView: React.FC<Props> = ({ order, paidAmount = 0 }) => {
           <ul className="m-0 list-none divide-y divide-border p-0">
             {(showAllItems ? order.order_items : order.order_items.slice(0, VISIBLE_ITEMS)).map((item) => {
               const variant = item.variant_details;
-              const basePrice = variant?.base_price ?? item.unit_price;
-              const finalPrice = variant?.discounted_price ?? item.discounted_price ?? basePrice;
+              const gift = item.gift_unit_price != null;
+              const basePrice = gift ? Number(item.gift_unit_price) : (variant?.base_price ?? item.unit_price);
+              const finalPrice = gift ? 0 : (variant?.discounted_price ?? item.discounted_price ?? basePrice);
               const hasDiscount = finalPrice < basePrice;
               const sku = item.variant_sku || item.product_sku || "";
               return (
@@ -178,6 +180,11 @@ const DetailedOrderView: React.FC<Props> = ({ order, paidAmount = 0 }) => {
                       <span className={`font-semibold ${hasDiscount ? "text-emerald-600 dark:text-emerald-400" : "text-foreground"}`}>
                         {money(finalPrice)}
                       </span>
+                      {gift && (
+                        <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                          {t.admin.giftTag}
+                        </span>
+                      )}
                       <span className="rounded-md bg-muted px-1.5 py-0.5 font-semibold text-foreground">
                         × {n(item.quantity)}
                       </span>

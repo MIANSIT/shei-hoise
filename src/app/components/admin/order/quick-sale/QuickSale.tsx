@@ -63,6 +63,8 @@ import { useTranslation } from "@/lib/hook/useTranslation";
 import { MenuLabel } from "@/app/components/admin/common/MenuLabel";
 import { branchReceiptLines } from "@/lib/utils/invoiceStore";
 import { invoiceUnitPrice, invoicePriceMarkup } from "@/lib/utils/invoicePrice";
+import { giftName, giftUnits, isGiftLine, removeGift, unitsOfProduct } from "@/lib/utils/giftLine";
+import { GiftToggle } from "@/app/components/admin/order/common/GiftToggle";
 
 import { formatDateTime } from "@/lib/utils/formatDate";
 const { Text, Title } = Typography;
@@ -373,21 +375,17 @@ export default function QuickSale() {
     // current render's cart snapshot — good enough for a cosmetic flash cue,
     // where setCart's functional form (not this) is what guarantees the cart
     // itself stays correct under rapid calls.
-    const existingIdx = cart.findIndex(
-      (it) => it.product_id === product.id && (it.variant_id || undefined) === variant?.id,
-    );
-    const willAdd =
-      existingIdx !== -1
-        ? Math.min(cart[existingIdx].quantity + qty, available) > cart[existingIdx].quantity
-        : Math.min(qty, available) >= 1;
+    // Paid and free units of the product share its stock.
+    const willAdd = available - unitsOfProduct(cart, product.id, variant?.id) >= 1;
     if (willAdd) setFlashKey(flashItemKey);
 
     setCart((prev) => {
       const idx = prev.findIndex(
-        (it) => it.product_id === product.id && (it.variant_id || undefined) === variant?.id,
+        (it) => !isGiftLine(it) && it.product_id === product.id && (it.variant_id || undefined) === variant?.id,
       );
+      const inCart = unitsOfProduct(prev, product.id, variant?.id);
       if (idx !== -1) {
-        const cappedQty = Math.min(prev[idx].quantity + qty, available);
+        const cappedQty = Math.min(prev[idx].quantity + qty, available - (inCart - prev[idx].quantity));
         if (cappedQty <= prev[idx].quantity) {
           notification.warning({ message: "No more stock available for this item." });
           return prev;
@@ -400,7 +398,7 @@ export default function QuickSale() {
         };
         return updated;
       }
-      const cappedQty = Math.min(qty, available);
+      const cappedQty = Math.min(qty, available - inCart);
       if (cappedQty < 1) {
         notification.warning({ message: "This item is out of stock." });
         return prev;
@@ -499,7 +497,8 @@ export default function QuickSale() {
         : product
           ? getAvailableQuantity(product)
           : newQty;
-      const clamped = Math.max(1, Math.min(newQty, available || newQty));
+      const others = unitsOfProduct(prev, item.product_id, item.variant_id) - item.quantity;
+      const clamped = Math.max(1, Math.min(newQty, available ? available - others : newQty));
       const updated = [...prev];
       updated[index] = { ...item, quantity: clamped, total_price: item.unit_price * clamped };
       return updated;
@@ -641,7 +640,7 @@ export default function QuickSale() {
       dateLabel: formatDateTime(order.date),
       orderNumber: order.orderNumber,
       items: order.items.map((it) => ({
-        name: it.product_name + (it.variant_name ? ` (${it.variant_name})` : ""),
+        name: giftName(it.product_name + (it.variant_name ? ` (${it.variant_name})` : ""), it, currencyIcon),
         qty: it.quantity,
         amount: invoiceUnitPrice(it) * it.quantity,
       })),
@@ -1060,6 +1059,15 @@ export default function QuickSale() {
                         <span className="text-muted-foreground"> · {item.variant_name}</span>
                       )}
                     </div>
+                    {isGiftLine(item) ? (
+                      <div className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                        {t.admin.giftTag}{" "}
+                        <span className="text-muted-foreground line-through">
+                          {currencyIcon}
+                          {item.gift_unit_price} each
+                        </span>
+                      </div>
+                    ) : (
                     <Popover
                       trigger="click"
                       placement="bottomLeft"
@@ -1130,6 +1138,23 @@ export default function QuickSale() {
                         <EditOutlined />
                       </button>
                     </Popover>
+                    )}
+                    {(canDiscount || isGiftLine(item)) && (
+                      <div className="mt-1">
+                        <GiftToggle
+                          quantity={item.quantity}
+                          isGift={isGiftLine(item)}
+                          onGift={(count) => {
+                            setPriceEditIndex(null);
+                            setCart((prev) => giftUnits(prev, index, count));
+                          }}
+                          onRemove={() => {
+                            setPriceEditIndex(null);
+                            setCart((prev) => removeGift(prev, index));
+                          }}
+                        />
+                      </div>
+                    )}
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <div className="flex items-center gap-1">

@@ -14,6 +14,7 @@ import { evaluateAutoMembership } from "@/lib/queries/membership/memberAutoAssig
 import { resolveStorefrontMemberId } from "@/lib/queries/membership/memberStorefrontCore";
 import { getEffectivePrice } from "@/lib/utils/getEffectivePrice";
 import { invoicePriceMarkup } from "@/lib/utils/invoicePrice";
+import { asFreeLine, giftValue } from "@/lib/utils/giftLine";
 import { branchColumns, moveOrderStock, pickOrderBranch } from "./orderStock";
 import {
   authorizeForStore,
@@ -137,7 +138,15 @@ async function validateStockAvailability(
       if (row.product_id && !productMap.has(row.product_id)) productMap.set(row.product_id, row);
     }
 
+    // The same product can be on two lines (paid and free), so they are checked together.
+    const needed = new Map<string, number>();
     for (const item of orderProducts) {
+      const key = bundleItemKey(item.product_id, item.variant_id);
+      needed.set(key, (needed.get(key) ?? 0) + item.quantity);
+    }
+
+    for (const item of orderProducts) {
+      const requested = needed.get(bundleItemKey(item.product_id, item.variant_id)) ?? item.quantity;
       const inventory = item.variant_id
         ? variantMap.get(item.variant_id)
         : productMap.get(item.product_id);
@@ -151,11 +160,11 @@ async function validateStockAvailability(
 
       const availableStock = inventory.quantity_available || 0;
 
-      if (availableStock < item.quantity) {
+      if (availableStock < requested) {
         const inventoryType = item.variant_id ? "variant" : "product";
         return {
           success: false,
-          error: `Insufficient stock for "${item.product_name}" ${inventoryType}. Available: ${availableStock}, Requested: ${item.quantity}`,
+          error: `Insufficient stock for "${item.product_name}" ${inventoryType}. Available: ${availableStock}, Requested: ${requested}`,
         };
       }
     }
@@ -191,7 +200,6 @@ export async function createOrder(
       storeId,
       orderNumber,
       customerInfo,
-      orderProducts,
       subtotal,
       taxAmount,
       discount,
@@ -206,6 +214,7 @@ export async function createOrder(
       cashReceived,
       orderDate,
     } = orderData;
+    const orderProducts = orderData.orderProducts.map(asFreeLine);
 
     // Validate required fields
     if (!storeId) {
@@ -265,11 +274,13 @@ export async function createOrder(
 
     // Only the part the cashier chose to give is held to their discount permission and limit.
     const manualDiscount = Math.max(0, discount - memberDiscount);
-    if (manualDiscount > 0) {
+    // A gift is money given away too, so it needs the same permission and counts towards the same limit.
+    const gifted = giftValue(orderProducts);
+    if (manualDiscount + gifted > 0) {
       if (channel === "pos" && !can(auth.actor, "pos.discount")) {
         throw new Error(permissionDeniedMessage("pos.discount"));
       }
-      const discountDenied = checkDiscountLimit(auth.actor, manualDiscount, subtotal);
+      const discountDenied = checkDiscountLimit(auth.actor, manualDiscount + gifted, subtotal + gifted);
       if (discountDenied) throw new Error(discountDenied);
     }
 
@@ -397,6 +408,8 @@ export async function createOrder(
       // Only sent for a changed-price line, so other orders are untouched
       // even before the 20261209 migration has been applied.
       ...(item.invoice_unit_price != null ? { invoice_unit_price: item.invoice_unit_price } : {}),
+      // Same for a gift line and the 20261220 migration.
+      ...(item.gift_unit_price != null ? { gift_unit_price: item.gift_unit_price } : {}),
     }));
 
 
@@ -416,10 +429,10 @@ export async function createOrder(
 
     if (componentsByHeaderKey.size > 0) {
       const componentRowsToInsert = (insertedItems ?? []).flatMap((header) => {
-        const components = componentsByHeaderKey.get(
-          bundleItemKey(header.product_id, header.variant_id)
-        );
+        const key = bundleItemKey(header.product_id, header.variant_id);
+        const components = componentsByHeaderKey.get(key);
         if (!components) return [];
+        componentsByHeaderKey.delete(key);
         return components.map((c) => ({
           order_id: order.id,
           product_id: c.product_id,
@@ -842,10 +855,10 @@ export async function createCustomerOrder(
 
     if (componentsByHeaderKey.size > 0) {
       const componentRowsToInsert = (insertedItems ?? []).flatMap((header) => {
-        const components = componentsByHeaderKey.get(
-          bundleItemKey(header.product_id, header.variant_id)
-        );
+        const key = bundleItemKey(header.product_id, header.variant_id);
+        const components = componentsByHeaderKey.get(key);
         if (!components) return [];
+        componentsByHeaderKey.delete(key);
         return components.map((c) => ({
           order_id: order.id,
           product_id: c.product_id,

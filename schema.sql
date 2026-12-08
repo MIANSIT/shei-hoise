@@ -2532,3 +2532,17 @@ DROP TRIGGER IF EXISTS "store_customers_normalize_phone" ON "public"."store_cust
 CREATE TRIGGER "store_customers_normalize_phone"
   BEFORE INSERT OR UPDATE OF "phone" ON "public"."store_customers"
   FOR EACH ROW EXECUTE FUNCTION "public"."store_customers_normalize_phone"();
+
+-- Returns to suppliers (see migration 20261218000000):
+--   supplier_returns (id, store_id, branch_id, supplier_id, return_no per store, return_date, total, note)
+--   supplier_return_items (return_id, product_id, variant_id, product_name, variant_name, quantity, unit_credit)
+--   supplier_ledger."supplier_return_id" links the 'credit' entry to its return
+--   save_supplier_return(...) writes the return, its lines and the credit in one transaction. service_role only.
+
+-- Stock transfers (see migration 20261219000000):
+--   branch_stock_transfer_items."sent_quantity" set when fewer arrived than were sent ("quantity" = what arrived)
+--   update_branch_transfer_draft(...) edits a draft; set_branch_transfer_received_quantity(...) returns the
+--     missing units to the sending branch. Both service_role only.
+
+-- Gift order lines (see migration 20261220000000):
+--   order_items."gift_unit_price" numeric(10,2): set = a free gift (unit_price 0); holds the usual price.

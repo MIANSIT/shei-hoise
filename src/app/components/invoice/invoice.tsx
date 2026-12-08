@@ -637,7 +637,7 @@ export default function InvoiceModal(props: InvoiceModalProps) {
         .map(
           (p) => `
           <tr>
-            <td class="item-name">${p.name}</td>
+            <td class="item-name">${p.name.replace("worth ৳", "worth Tk")}</td>
             <td class="text-center">${p.qty}</td>
             <td class="text-right">
               ${displayCurrency}${(p.qty * p.price).toFixed(2)}<br>

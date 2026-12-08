@@ -14,6 +14,7 @@ import {
   registerBengaliFont,
 } from "@/lib/utils/invoicePdfHelpers";
 import { enableBengaliText } from "@/lib/pdf/bengaliPdfText";
+import { splitGiftNote } from "@/lib/utils/giftLine";
 import { loadBengaliFontServer } from "@/lib/pdf/bengaliFontServer";
 
 import { formatDate } from "@/lib/utils/formatDate";
@@ -598,7 +599,9 @@ async function generatePOSPDF(body: Omit<InvoiceRequest, "type">) {
     const totalText = (product.qty * product.price).toFixed(2);
 
     const maxChars = Math.floor(colWidths.item / 1.5);
-    let itemName = product.name;
+    // A free gift's note goes on its own line below, so cutting a long name never drops it.
+    const { base, note } = splitGiftNote(product.name);
+    let itemName = base;
     if (itemName.length > maxChars) {
       itemName = itemName.substring(0, maxChars - 3) + "...";
     }
@@ -616,6 +619,13 @@ async function generatePOSPDF(body: Omit<InvoiceRequest, "type">) {
     pdf.text(totalText, pageWidth - margin, y, { align: "right" });
 
     y += smallLineHeight;
+
+    if (note) {
+      applyBengaliFont(pdf, note, bengaliLoaded);
+      pdf.text(note.trim(), margin, y);
+      pdf.setFont("courier", "normal");
+      y += smallLineHeight;
+    }
   });
 
   y += 2;

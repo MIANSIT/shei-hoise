@@ -8,6 +8,8 @@ import {
   CheckOutlined,
   CloseOutlined,
   DownOutlined,
+  EditOutlined,
+  FilePdfOutlined,
   PlusOutlined,
   RightOutlined,
   SendOutlined,
@@ -17,6 +19,7 @@ import { ArrowLeftRight, ArrowRight, Building2 } from "lucide-react";
 import FeatureLocked from "@/app/components/admin/common/FeatureLocked";
 import { MenuLabel } from "@/app/components/admin/common/MenuLabel";
 import { TransferDrawer } from "@/app/components/admin/branches/TransferDrawer";
+import { ReceivedQuantityModal } from "@/app/components/admin/branches/ReceivedQuantityModal";
 import { formatDateTime } from "@/app/components/admin/staff/staffUi";
 import { useBranches } from "@/lib/context/BranchContext";
 import { usePermissions } from "@/lib/context/PermissionsContext";
@@ -33,6 +36,8 @@ import {
   receiveTransfer,
   sendTransfer,
 } from "@/lib/queries/branches/transfers";
+import { getTransferMemo } from "@/lib/queries/branches/transferMemo";
+import { downloadTransferMemo } from "@/lib/utils/downloadTransferMemo";
 import type { TransferItem, TransferListItem, TransferStatus } from "@/lib/queries/branches/types";
 
 const PAGE_SIZE = 20;
@@ -72,7 +77,10 @@ export default function StockTransfersPage() {
   const screens = Grid.useBreakpoint();
   const [loading, setLoading] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [draft, setDraft] = useState<TransferListItem | null>(null);
+  const [fixing, setFixing] = useState<{ transfer: TransferListItem; item: TransferItem } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [memoBusy, setMemoBusy] = useState<string | null>(null);
   // Lines ticked for removal, per transfer.
   // Transfers whose full product list is open.
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
@@ -131,6 +139,50 @@ export default function StockTransfersPage() {
   }
 
   const canUse = (branchId: string) => branches.some((b) => b.id === branchId);
+
+  const openDrawer = (editing: TransferListItem | null) => {
+    setDraft(editing);
+    setDrawerOpen(true);
+  };
+
+  /** Shown when fewer arrived than were sent. */
+  const shortNote = (item: TransferItem) =>
+    item.sentQuantity !== null && (
+      <div className="text-xs text-amber-700 dark:text-amber-400">
+        {t.branches.shortNote.replace("{sent}", n(item.sentQuantity)).replace("{got}", n(item.quantity))}
+      </div>
+    );
+
+  /** Offered on a sent or received line: record that fewer arrived than the number shown. */
+  const fixButton = (row: TransferListItem, item: TransferItem) =>
+    (row.status === "sent" || row.status === "received") &&
+    item.quantity > 0 &&
+    can("transfers.receive") &&
+    canUse(row.toBranchId) && (
+      <Button size="small" type="link" className="px-0!" disabled={busyId === row.id} onClick={() => setFixing({ transfer: row, item })}>
+        {item.receivedAt ? t.branches.fixQuantity : t.branches.receivedLess}
+      </Button>
+    );
+
+  const downloadMemo = async (transferId: string) => {
+    setMemoBusy(transferId);
+    try {
+      const result = await getTransferMemo(transferId);
+      if (!result.ok) return notify.error(result.error);
+      await downloadTransferMemo(result.data);
+    } catch (error) {
+      console.error("Transfer memo PDF failed:", error);
+      notify.error(t.branches.memoFailed);
+    } finally {
+      setMemoBusy(null);
+    }
+  };
+
+  const memoButton = (row: TransferListItem) => (
+    <Button icon={<FilePdfOutlined />} loading={memoBusy === row.id} disabled={memoBusy !== null && memoBusy !== row.id} onClick={() => downloadMemo(row.id)}>
+      {t.branches.downloadMemo}
+    </Button>
+  );
 
   const act = async (
     row: TransferListItem,
@@ -333,6 +385,8 @@ export default function StockTransfersPage() {
                 <div className="min-w-0 flex-1">
                   <div className="wrap-break-word text-sm font-medium text-foreground">{item.productName}</div>
                   {item.variantName && <div className="text-xs text-muted-foreground">{item.variantName}</div>}
+                  {shortNote(item)}
+                  {fixButton(row, item)}
                 </div>
                 <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-xs font-semibold tabular-nums text-foreground">
                   × {n(item.quantity)}
@@ -350,6 +404,8 @@ export default function StockTransfersPage() {
             ))}
           </ul>
         </section>
+
+        {row.status !== "cancelled" && memoButton(row)}
 
         {row.note && (
           <section className="space-y-1">
@@ -435,6 +491,12 @@ export default function StockTransfersPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+              {memoButton(row)}
+              {row.status === "draft" && can("transfers.add") && (canUse(row.fromBranchId) || canUse(row.toBranchId)) && (
+                <Button icon={<EditOutlined />} disabled={busy} onClick={() => openDrawer(row)}>
+                  {t.branches.editDraft}
+                </Button>
+              )}
               {canSend && (
                 <Button
                   type="primary"
@@ -561,6 +623,8 @@ export default function StockTransfersPage() {
                         <div className="min-w-0 flex-1">
                           <div className="wrap-break-word text-sm font-medium text-foreground">{item.productName}</div>
                           {item.variantName && <div className="text-xs text-muted-foreground">{item.variantName}</div>}
+                          {shortNote(item)}
+                          {fixButton(row, item)}
                         </div>
                         <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-xs font-semibold tabular-nums text-foreground">
                           × {n(item.quantity)}
@@ -649,7 +713,7 @@ export default function StockTransfersPage() {
             icon={<PlusOutlined />}
             disabled={branches.filter((b) => b.isActive).length < 2}
             title={branches.filter((b) => b.isActive).length < 2 ? t.branches.needTwoBranches : undefined}
-            onClick={() => setDrawerOpen(true)}
+            onClick={() => openDrawer(null)}
           >
             {t.branches.newTransfer}
           </Button>
@@ -703,7 +767,7 @@ export default function StockTransfersPage() {
       ) : rows.length === 0 ? (
         <Empty className="py-10" description={view === "active" ? t.branches.noActiveTransfers : t.branches.noTransfers}>
           {can("transfers.add") && branches.filter((b) => b.isActive).length >= 2 && (
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => setDrawerOpen(true)}>
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => openDrawer(null)}>
               {t.branches.newTransfer}
             </Button>
           )}
@@ -728,7 +792,21 @@ export default function StockTransfersPage() {
         {detail && detailContent(detail)}
       </Drawer>
 
+      {fixing && (
+        <ReceivedQuantityModal
+          target={fixing}
+          onClose={() => setFixing(null)}
+          onSaved={() => {
+            // The open details are a copy from before the change.
+            setDetail(null);
+            load();
+            refreshBranches();
+          }}
+        />
+      )}
+
       <TransferDrawer
+        draft={draft}
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         onCreated={() => {

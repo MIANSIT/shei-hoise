@@ -1,9 +1,10 @@
 import { StoreOrder } from "@/lib/types/order";
-import { getValidCurrency } from "@/lib/utils/currency";
+import { getCurrencySymbol, getValidCurrency } from "@/lib/utils/currency";
 import { InvoicePdfData } from "@/lib/utils/invoicePdfHelpers";
 import { resolveOrderInvoiceDate } from "@/lib/utils/orderInvoiceDate";
 import { invoiceTotals, invoiceUnitPrice } from "@/lib/utils/invoicePrice";
 import { paymentMethodSummary } from "@/lib/utils/paymentSplit";
+import { giftName } from "@/lib/utils/giftLine";
 
 /**
  * Maps a StoreOrder into the flat shape the invoice PDF endpoints expect.
@@ -31,7 +32,7 @@ export function buildInvoiceRequestData(
       address: customerAddress,
     },
     products: order.order_items.map((item) => ({
-      name: item.product_name,
+      name: giftName(item.product_name, item, getCurrencySymbol(order.currency)),
       qty: item.quantity,
       price: invoiceUnitPrice(item),
     })),

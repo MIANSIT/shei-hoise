@@ -18,6 +18,9 @@ import { addSupplierEntry, addSupplierPayments } from "@/lib/queries/supplier/su
 import { attachBillPhoto, getBillPhotoUrl, uploadBillPhoto } from "@/lib/queries/supplier/supplierBillPhotos";
 import { SupplierEntryModal, type SupplierEntryValues } from "./SupplierMoneyModals";
 import { ReturnToSupplierModal } from "./ReturnToSupplierModal";
+import { getSupplierReturnMemo, getSupplierReturns } from "@/lib/queries/supplier/supplierReturnMemos";
+import { formatReturnNo, type SupplierReturnSummary } from "@/lib/queries/supplier/supplierReturnTypes";
+import { downloadReturnMemo } from "@/lib/utils/downloadReturnMemo";
 
 type Filter = "all" | "open" | "overdue" | "paid";
 
@@ -47,8 +50,25 @@ export default function SupplierBillsPage() {
   const [filter, setFilter] = useState<Filter>("open");
   const [photoBusy, setPhotoBusy] = useState<string | null>(null);
   const [returnOpen, setReturnOpen] = useState(false);
+  const [returns, setReturns] = useState<SupplierReturnSummary[]>([]);
+  const [memoBusy, setMemoBusy] = useState<string | null>(null);
   const [unassignedCount, setUnassignedCount] = useState(0);
   const [branchBusy, setBranchBusy] = useState<string | null>(null);
+
+  const downloadMemo = async (returnId: string) => {
+    if (!storeId) return;
+    setMemoBusy(returnId);
+    try {
+      const result = await getSupplierReturnMemo(storeId, returnId);
+      if (!result.success) return showError(result.error);
+      await downloadReturnMemo(result.memo, symbol);
+    } catch (error) {
+      console.error("Return memo PDF failed:", error);
+      showError(t.admin.rmFailed);
+    } finally {
+      setMemoBusy(null);
+    }
+  };
 
   const assignBranch = async (billId: string, branchId: string) => {
     if (!storeId) return;
@@ -91,7 +111,8 @@ export default function SupplierBillsPage() {
 
   const load = useCallback(async () => {
     if (!storeId) return;
-    const result = await getSupplierBills(storeId, billBranchId);
+    const [result, returnList] = await Promise.all([getSupplierBills(storeId, billBranchId), getSupplierReturns(storeId, billBranchId)]);
+    setReturns(returnList);
     if (!result.success) {
       showError(result.error || t.admin.sbLoadFailed);
       setLoading(false);
@@ -377,7 +398,54 @@ export default function SupplierBillsPage() {
 
       <p className="text-xs text-muted-foreground">{t.admin.sbFifoNote}</p>
 
-      <ReturnToSupplierModal open={returnOpen} onClose={() => setReturnOpen(false)} onSaved={() => void load()} money={money} />
+      {returns.length > 0 && (
+        <section className="rounded-2xl border border-border bg-card overflow-hidden">
+          <div className="p-4 pb-2">
+            <h2 className="text-sm font-bold text-foreground">{t.admin.rmTitle}</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">{t.admin.rmSub}</p>
+          </div>
+          <div className="max-h-96 overflow-auto">
+            <table className="w-full text-sm min-w-140">
+              <thead>
+                <tr className="text-left text-[11px] uppercase tracking-wide text-muted-foreground border-b border-border">
+                  <th className="py-2 px-3 font-semibold">{t.admin.rmColNo}</th>
+                  <th className="py-2 px-3 font-semibold">{t.admin.sbColDate}</th>
+                  <th className="py-2 px-3 font-semibold">{t.admin.sbColSupplier}</th>
+                  <th className="py-2 px-3 font-semibold text-right">{t.admin.rmColUnits}</th>
+                  <th className="py-2 px-3 font-semibold text-right">{t.admin.rtCreditTotal}</th>
+                  <th className="py-2 px-3" />
+                </tr>
+              </thead>
+              <tbody>
+                {returns.map((r) => (
+                  <tr key={r.id} className="border-b border-border last:border-b-0">
+                    <td className="py-2 px-3 whitespace-nowrap font-semibold text-foreground">{formatReturnNo(r.returnNo)}</td>
+                    <td className="py-2 px-3 whitespace-nowrap text-foreground">{date(r.date)}</td>
+                    <td className="py-2 px-3 text-foreground">
+                      {r.supplierName}
+                      {r.creditRemoved && <span className="block text-xs text-rose-600 dark:text-rose-400">{t.admin.rmCreditRemoved}</span>}
+                    </td>
+                    <td className="py-2 px-3 text-right tabular-nums text-foreground">{n(r.units)}</td>
+                    <td className="py-2 px-3 text-right tabular-nums text-foreground">{money(r.total)}</td>
+                    <td className="py-2 px-3 text-right">
+                      <Button size="small" loading={memoBusy === r.id} disabled={memoBusy !== null && memoBusy !== r.id} onClick={() => void downloadMemo(r.id)}>
+                        {t.admin.rmDownload}
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      <ReturnToSupplierModal
+        open={returnOpen}
+        onClose={() => setReturnOpen(false)}
+        onSaved={() => void load()}
+        money={money}
+      />
 
       <SupplierEntryModal
         open={!!payTarget}

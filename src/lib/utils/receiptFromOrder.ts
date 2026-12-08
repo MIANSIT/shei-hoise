@@ -7,6 +7,7 @@ import { parsePaymentSplit } from "./paymentSplit";
 import { resolveOrderInvoiceDate } from "./orderInvoiceDate";
 import { branchReceiptLines, type InvoiceBranch } from "./invoiceStore";
 import { invoiceTotals, invoiceUnitPrice } from "./invoicePrice";
+import { giftName } from "./giftLine";
 
 /**
  * Rebuilds the same 58mm thermal receipt Quick Sale printed at checkout,
@@ -65,9 +66,12 @@ export async function buildReceiptPdfSetForOrder(
     ).toLocaleString(),
     orderNumber: order.order_number,
     items: order.order_items.map((item) => ({
-      name:
+      name: giftName(
         item.product_name +
-        (item.variant_details?.variant_name ? ` (${item.variant_details.variant_name})` : ""),
+          (item.variant_details?.variant_name ? ` (${item.variant_details.variant_name})` : ""),
+        item,
+        currencyIcon,
+      ),
       qty: item.quantity,
       amount: invoiceUnitPrice(item) * item.quantity,
     })),

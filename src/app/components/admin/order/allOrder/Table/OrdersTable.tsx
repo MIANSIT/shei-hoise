@@ -27,7 +27,7 @@ import OrderProductTable from "./OrderProductTable";
 import DetailedOrderView from "../TableData/DetailedOrderView";
 import OrdersFilterTabs from "../StatusFilter/OrdersFilterTabs";
 import DataTable from "@/app/components/admin/common/DataTable";
-import { getValidCurrency } from "@/lib/utils/currency";
+import { getCurrencySymbol, getValidCurrency } from "@/lib/utils/currency";
 import {
   EditOutlined,
   DeleteOutlined,
@@ -60,6 +60,7 @@ import type { CustomerHistoryEntry } from "@/lib/types/orders/customerHistory";
 import ReceiptPreviewModal from "@/app/components/admin/order/quick-sale/ReceiptPreviewModal";
 import { buildReceiptPdfSetForOrder } from "@/lib/utils/receiptFromOrder";
 import { invoiceTotals, invoiceUnitPrice } from "@/lib/utils/invoicePrice";
+import { giftName } from "@/lib/utils/giftLine";
 import { getCustomerMemberNumber } from "@/lib/queries/membership/memberDiscount";
 import { sanitizeFilename } from "@/lib/utils/printWindow";
 import { resolveOrderInvoiceDate } from "@/lib/utils/orderInvoiceDate";
@@ -1390,7 +1391,7 @@ const OrdersTable: React.FC<Props> = ({
             address: getFullAddress(selectedOrderForInvoice),
           }}
           products={selectedOrderForInvoice.order_items.map((item) => ({
-            name: item.product_name,
+            name: giftName(item.product_name, item, getCurrencySymbol(selectedOrderForInvoice.currency)),
             qty: item.quantity,
             price: invoiceUnitPrice(item),
           }))}

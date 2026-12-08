@@ -96,7 +96,18 @@ export function enableBengaliText(pdf: jsPDF, fonts: BengaliPdfFont | null): voi
       : { name: current.fontName, style: current.fontStyle };
   };
 
-  const shapedWidth = (text: string) => (font.layout(normalizeBengali(text)).advanceWidth / unitsPerEm) * fontSizeInUnits();
+  // fontkit crashes while placing marks on some words (ট্রেডার্স): the font leaves an anchor empty and
+  // fontkit reads it anyway. Shape those without that one step; the letters come out the same.
+  const shape = (text: string) => {
+    const normalized = normalizeBengali(text);
+    try {
+      return font.layout(normalized);
+    } catch {
+      return font.layout(normalized, { abvm: false });
+    }
+  };
+
+  const shapedWidth = (text: string) => (shape(text).advanceWidth / unitsPerEm) * fontSizeInUnits();
 
   const measure = (text: string): number => {
     if (!hasBengaliText(text)) {
@@ -194,7 +205,7 @@ export function enableBengaliText(pdf: jsPDF, fonts: BengaliPdfFont | null): voi
   };
 
   const drawShaped = (text: string, x: number, baselineY: number): number => {
-    const run = font.layout(normalizeBengali(text));
+    const run = shape(text);
     const size = fontSizeInUnits();
     const scale = size / unitsPerEm;
     const fillBefore = pdf.getFillColor();

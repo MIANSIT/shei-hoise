@@ -18,6 +18,10 @@ export interface OrderProduct {
   cost_price?: number | null;
   /** Quick Sale: the per-unit price printed on the invoice when it differs from unit_price; the difference is booked as an additional charge. */
   invoice_unit_price?: number | null;
+  /** Set on a gift line: the usual price of one unit. unit_price and total_price are then 0 — see giftLine.ts. */
+  gift_unit_price?: number | null;
+  /** Edit Order: a part of a bundle already on the order, which cannot be changed or gifted on its own. */
+  is_bundle_part?: boolean;
   /** Bundle lines only: option_group_id -> chosen bundle_item id, resolved during bundle explosion. */
   bundle_selections?: Record<string, string> | null;
 }
@@ -72,6 +76,8 @@ export interface OrderItem {
   cost_price?: number | null;
   /** Quick Sale: the per-unit price printed on the invoice — see OrderProduct.invoice_unit_price. */
   invoice_unit_price?: number | null;
+  /** Set on a gift line: the usual price of one unit — see OrderProduct.gift_unit_price. */
+  gift_unit_price?: number | null;
   products?: OrderItemProduct | null;
   product_variants?: OrderItemVariant | null;
   discounted_price?: number;
