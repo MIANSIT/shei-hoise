@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Input,
@@ -17,7 +17,19 @@ import {
   notification,
 } from "antd";
 import dayjs, { Dayjs } from "dayjs";
-import { SearchOutlined, CameraOutlined, DeleteOutlined, EditOutlined } from "@ant-design/icons";
+import {
+  SearchOutlined,
+  CameraOutlined,
+  DeleteOutlined,
+  EditOutlined,
+  CloseOutlined,
+  AppstoreOutlined,
+  DownOutlined,
+  WalletOutlined,
+  MobileOutlined,
+  CreditCardOutlined,
+  SwapOutlined,
+} from "@ant-design/icons";
 import { ProductImage } from "@/app/components/products/ProductImage";
 import { useCurrentUser } from "@/lib/hook/useCurrentUser";
 import { useFeatureGate } from "@/lib/hook/useFeatureGate";
@@ -60,6 +72,7 @@ import { usePermissions } from "@/lib/context/PermissionsContext";
 import { useBranches } from "@/lib/context/BranchContext";
 import { WorkBranchPicker } from "@/app/components/admin/branches/WorkBranchPicker";
 import { useTranslation } from "@/lib/hook/useTranslation";
+import { useLocalNum } from "@/lib/hook/useLocalNum";
 import { MenuLabel } from "@/app/components/admin/common/MenuLabel";
 import { branchReceiptLines } from "@/lib/utils/invoiceStore";
 import { invoiceUnitPrice, invoicePriceMarkup } from "@/lib/utils/invoicePrice";
@@ -68,6 +81,9 @@ import { GiftToggle } from "@/app/components/admin/order/common/GiftToggle";
 
 import { formatDateTime } from "@/lib/utils/formatDate";
 const { Text, Title } = Typography;
+
+// How many product cards are drawn at a time. Drawing the whole catalog made the page very long and slow on a phone.
+const PAGE_SIZE = 24;
 
 function getEffectivePrice(product: ProductWithVariants): number {
   return product.discounted_price && product.discounted_price > 0
@@ -159,6 +175,7 @@ export default function QuickSale() {
   const [discount, setDiscount] = useState(0);
   const { can, limits } = usePermissions();
   const t = useTranslation();
+  const n = useLocalNum();
   const [additionalCharges, setAdditionalCharges] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(PaymentMethod.CASH);
   // Split payment: what the customer paid by each method (blank = nothing by it).
@@ -204,6 +221,48 @@ export default function QuickSale() {
   // The cart line whose sale price is being changed, and the price typed so far.
   const [priceEditIndex, setPriceEditIndex] = useState<number | null>(null);
   const [priceDraft, setPriceDraft] = useState<number | null>(null);
+
+  // Product list: how many cards are drawn, and grid or list.
+  const [shown, setShown] = useState(PAGE_SIZE);
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  // Phones: the sale opens as a bottom sheet over the product list.
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [customerOpen, setCustomerOpen] = useState(false);
+  // Every category in a wrapped panel, for shops with more categories than fit in the row.
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
+  // How many units of each product are in the sale, for the badge on its card.
+  const cartUnits = useMemo(() => {
+    const units = new Map<string, number>();
+    for (const item of cart) units.set(item.product_id, (units.get(item.product_id) ?? 0) + item.quantity);
+    return units;
+  }, [cart]);
+  const cartUnitsTotal = cart.reduce((sum, item) => sum + item.quantity, 0);
+
+  // A list is quicker to scan on a phone.
+  useEffect(() => {
+    if (window.innerWidth < 640) setViewMode("list");
+  }, []);
+  useEffect(() => {
+    setShown(PAGE_SIZE);
+  }, [search, categoryId, saleBranchId]);
+  useEffect(() => {
+    if (cart.length === 0) setSheetOpen(false);
+  }, [cart.length]);
+  useEffect(() => {
+    if (isDueSale) setCustomerOpen(true);
+  }, [isDueSale]);
+  // The page behind the sheet should not scroll under the finger.
+  useEffect(() => {
+    if (!sheetOpen) return;
+    const before = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    // Sits under pop-ups and notifications (z 1030+), so the layout's floating "Back to top" button is hidden meanwhile (globals.css).
+    document.body.dataset.saleSheet = "open";
+    return () => {
+      document.body.style.overflow = before;
+      delete document.body.dataset.saleSheet;
+    };
+  }, [sheetOpen]);
 
   // A known phone number fills in that customer's saved name; a new one
   // leaves the name for the cashier to type.
@@ -353,6 +412,7 @@ export default function QuickSale() {
     if (search.trim() && !p.name.toLowerCase().includes(search.trim().toLowerCase())) return false;
     return true;
   });
+  const pagedProducts = visibleProducts.slice(0, shown);
 
   const addToCart = (
     product: ProductWithVariants,
@@ -861,6 +921,7 @@ export default function QuickSale() {
         setMemberNumber("");
         setMemberMessage(null);
         setCashReceived(null);
+        setSheetOpen(false);
         setSplitAmounts({});
         setIsDueSale(false);
         setAmountReceivedNow(null);
@@ -878,6 +939,22 @@ export default function QuickSale() {
       setSubmitting(false);
     }
   };
+
+  // How each split method looks: its name, icon and colour in the bar.
+  const splitLook = (method: string) =>
+    method === PaymentMethod.CASH
+      ? { label: t.admin.orderPayCash, icon: <WalletOutlined />, bar: "bg-emerald-500", text: "text-emerald-600 dark:text-emerald-400" }
+      : method === PaymentMethod.MOBILE_BANKING
+        ? { label: t.admin.orderPayMobileBanking, icon: <MobileOutlined />, bar: "bg-pink-500", text: "text-pink-600 dark:text-pink-400" }
+        : { label: t.admin.moBankTransfer, icon: <CreditCardOutlined />, bar: "bg-sky-500", text: "text-sky-600 dark:text-sky-400" };
+  const splitBarBase = Math.max(total, splitTotal, 0.01);
+
+  // Cash buttons: the exact total, then the next round notes.
+  const quickCash = Array.from(
+    new Set([total, Math.ceil(total / 100) * 100, Math.ceil(total / 500) * 500, Math.ceil(total / 1000) * 1000].map((v) => Number(v.toFixed(2)))),
+  )
+    .filter((v) => v > 0)
+    .slice(0, 4);
 
   if (posFeatureLoading) {
     return (
@@ -916,63 +993,122 @@ export default function QuickSale() {
 
       <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-4">
         {/* Product picker */}
-        <div className="rounded-2xl border border-border/60 bg-card/50 p-4 space-y-3">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            <Input
-              placeholder="Search products…"
-              allowClear
-              size="large"
-              prefix={<SearchOutlined />}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              style={{ flex: 1 }}
-            />
-            <Button
-              size="large"
-              icon={<CameraOutlined />}
-              onClick={() => {
-                // Unlocking here (a direct tap) rather than inside the scan
-                // loop later — iOS Safari only lets an AudioContext produce
-                // sound if it's created/resumed synchronously inside a real
-                // user gesture like this click.
-                unlockBeepAudio();
-                setScanOpen(true);
-              }}
-              className="w-full sm:w-auto"
-            >
-              Scan to Add
-            </Button>
-          </div>
-
-          {categories.length > 0 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
-              <button
-                type="button"
-                onClick={() => setCategoryId(null)}
-                className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
-                  categoryId === null
-                    ? "bg-indigo-500 border-indigo-500 text-white"
-                    : "bg-card border-border text-muted-foreground hover:border-indigo-400"
-                }`}
+        <div className="min-w-0 rounded-2xl border border-border/60 bg-card/50 p-3 sm:p-4 space-y-3">
+          {/* Search and categories stay in view while the list scrolls. */}
+          <div className="sticky top-0 z-10 -mx-3 -mt-3 space-y-2 rounded-t-2xl border-b border-border/60 bg-card px-3 pb-2 pt-3 sm:-mx-4 sm:-mt-4 sm:px-4 sm:pt-4">
+            <div className="flex items-center gap-2">
+              <Input
+                placeholder="Search products…"
+                allowClear
+                size="large"
+                prefix={<SearchOutlined />}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                style={{ flex: 1, minWidth: 0 }}
+              />
+              <Button
+                size="large"
+                icon={<CameraOutlined />}
+                aria-label="Scan to Add"
+                onClick={() => {
+                  // Unlocking here (a direct tap) rather than inside the scan
+                  // loop later — iOS Safari only lets an AudioContext produce
+                  // sound if it's created/resumed synchronously inside a real
+                  // user gesture like this click.
+                  unlockBeepAudio();
+                  setScanOpen(true);
+                }}
               >
-                All
-              </button>
-              {categories.map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setCategoryId(cat.id)}
-                  className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
-                    categoryId === cat.id
-                      ? "bg-indigo-500 border-indigo-500 text-white"
-                      : "bg-card border-border text-muted-foreground hover:border-indigo-400"
-                  }`}
-                >
-                  {cat.name}
-                </button>
-              ))}
+                <span className="hidden sm:inline">Scan to Add</span>
+              </Button>
             </div>
-          )}
+
+            {categories.length > 0 && (
+              <>
+                <div className="flex items-center gap-1.5">
+                  {/* The row scrolls sideways; the fade on its right edge shows there is more. */}
+                  <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [mask-image:linear-gradient(to_right,black_calc(100%-28px),transparent)] pr-6">
+                    <button
+                      type="button"
+                      onClick={() => setCategoryId(null)}
+                      className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                        categoryId === null
+                          ? "bg-indigo-500 border-indigo-500 text-white"
+                          : "bg-card border-border text-muted-foreground hover:border-indigo-400"
+                      }`}
+                    >
+                      All
+                    </button>
+                    {categories.map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setCategoryId(cat.id)}
+                        className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                          categoryId === cat.id
+                            ? "bg-indigo-500 border-indigo-500 text-white"
+                            : "bg-card border-border text-muted-foreground hover:border-indigo-400"
+                        }`}
+                      >
+                        {cat.name}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setCategoriesOpen((open) => !open)}
+                    aria-expanded={categoriesOpen}
+                    aria-label={t.admin.qsAllCategories}
+                    title={t.admin.qsAllCategories}
+                    className={`mb-1 flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors ${
+                      categoriesOpen
+                        ? "border-indigo-500 bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-300"
+                        : "border-border bg-card text-muted-foreground hover:border-indigo-400"
+                    }`}
+                  >
+                    <AppstoreOutlined />
+                    <span className="hidden sm:inline">{t.admin.qsAllCategories}</span>
+                  </button>
+                </div>
+                {categoriesOpen && (
+                  <div className="flex max-h-44 flex-wrap gap-1.5 overflow-y-auto rounded-xl bg-muted/50 p-2">
+                    {[{ id: null, name: "All" }, ...categories].map((cat) => (
+                      <button
+                        key={cat.id ?? "all"}
+                        type="button"
+                        onClick={() => {
+                          setCategoryId(cat.id);
+                          setCategoriesOpen(false);
+                        }}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                          categoryId === cat.id
+                            ? "bg-indigo-500 border-indigo-500 text-white"
+                            : "bg-card border-border text-muted-foreground hover:border-indigo-400"
+                        }`}
+                      >
+                        {cat.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-muted-foreground">
+                {t.admin.qsProductCount.replace("{n}", n(visibleProducts.length))}
+              </span>
+              <Segmented
+                size="small"
+                value={viewMode}
+                onChange={(v) => setViewMode(v as "grid" | "list")}
+                options={[
+                  { label: t.admin.qsViewGrid, value: "grid" },
+                  { label: t.admin.qsViewList, value: "list" },
+                ]}
+              />
+            </div>
+          </div>
 
           {loadingProducts ? (
             <div className="py-12 text-center text-sm text-muted-foreground">
@@ -981,63 +1117,122 @@ export default function QuickSale() {
           ) : visibleProducts.length === 0 ? (
             <Empty description="No active products found" />
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
-              {visibleProducts.map((product) => {
-                const available = getAvailableQuantity(product);
-                const hasVariants = (product.product_variants || []).some((v) => v.is_active);
-                const outOfStock = !hasVariants && available <= 0;
-                const cardStock = getCardStock(product);
-                return (
-                  <button
-                    key={product.id}
-                    onClick={() => handleTapProduct(product)}
-                    disabled={outOfStock}
-                    className="flex flex-col items-start gap-1 rounded-xl border border-border bg-background/60 p-3 min-h-19 text-left transition-all duration-150 hover:border-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    <div className="relative w-full h-16 rounded-lg overflow-hidden bg-muted shrink-0">
-                      <ProductImage
-                        src={getProductImage(product)}
-                        alt=""
-                        sizes="140px"
-                        iconClassName="h-6 w-6 text-stone-400 dark:text-gray-500"
-                      />
-                    </div>
-                    <span className="text-sm font-semibold text-foreground line-clamp-2">
-                      {product.name}
-                    </span>
-                    <span className="text-sm font-medium text-emerald-600 dark:text-emerald-400">
-                      {hasVariants ? "from " : ""}
-                      {currencyIcon}
-                      {getCardPrice(product).toFixed(2)}
-                    </span>
-                    <div className="flex flex-wrap items-center gap-1">
-                      {hasVariants && (
-                        <Tag color="blue" style={{ marginInlineEnd: 0 }}>
-                          variants
-                        </Tag>
+            <>
+              <div
+                className={
+                  viewMode === "list"
+                    ? "grid grid-cols-1 gap-1.5"
+                    : "grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5"
+                }
+              >
+                {pagedProducts.map((product) => {
+                  const available = getAvailableQuantity(product);
+                  const hasVariants = (product.product_variants || []).some((v) => v.is_active);
+                  const outOfStock = !hasVariants && available <= 0;
+                  const cardStock = getCardStock(product);
+                  const inSale = cartUnits.get(product.id) ?? 0;
+                  const isList = viewMode === "list";
+                  return (
+                    <button
+                      key={product.id}
+                      onClick={() => handleTapProduct(product)}
+                      disabled={outOfStock}
+                      className={`relative flex rounded-xl border bg-background/60 text-left transition-all duration-150 hover:border-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed ${
+                        inSale > 0 ? "border-indigo-500 ring-1 ring-indigo-500" : "border-border"
+                      } ${isList ? "flex-row items-center gap-3 p-2" : "flex-col items-start gap-1 p-3 min-h-19"}`}
+                    >
+                      {inSale > 0 && (
+                        <span className="absolute right-1.5 top-1.5 z-10 grid h-5 min-w-5 place-items-center rounded-full bg-indigo-500 px-1 text-[11px] font-bold text-white">
+                          {n(inSale)}
+                        </span>
                       )}
-                      {cardStock.total <= 0 ? (
-                        <Tag color="red" style={{ marginInlineEnd: 0 }}>
-                          Out of stock
-                        </Tag>
-                      ) : (
-                        <Tag color={cardStock.low ? "orange" : undefined} style={{ marginInlineEnd: 0 }}>
-                          {cardStock.total} left
-                        </Tag>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+                      <div
+                        className={`relative shrink-0 overflow-hidden rounded-lg bg-muted ${
+                          isList ? "h-12 w-12" : "h-16 w-full"
+                        }`}
+                      >
+                        <ProductImage
+                          src={getProductImage(product)}
+                          alt=""
+                          sizes={isList ? "48px" : "140px"}
+                          iconClassName="h-6 w-6 text-stone-400 dark:text-gray-500"
+                        />
+                      </div>
+                      <div className="flex w-full min-w-0 flex-1 flex-col gap-1">
+                        <span className={`text-sm font-semibold text-foreground ${isList ? "line-clamp-1" : "line-clamp-2"}`}>
+                          {product.name}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1">
+                          {hasVariants && (
+                            <Tag color="blue" style={{ marginInlineEnd: 0 }}>
+                              variants
+                            </Tag>
+                          )}
+                          {cardStock.total <= 0 ? (
+                            <Tag color="red" style={{ marginInlineEnd: 0 }}>
+                              Out of stock
+                            </Tag>
+                          ) : (
+                            <Tag color={cardStock.low ? "orange" : undefined} style={{ marginInlineEnd: 0 }}>
+                              {n(cardStock.total)} left
+                            </Tag>
+                          )}
+                        </div>
+                      </div>
+                      <span className="shrink-0 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+                        {hasVariants ? "from " : ""}
+                        {currencyIcon}
+                        {getCardPrice(product).toFixed(2)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="space-y-2 pt-1 text-center">
+                <div className="text-xs text-muted-foreground">
+                  {t.admin.qsShowing
+                    .replace("{shown}", n(pagedProducts.length))
+                    .replace("{total}", n(visibleProducts.length))}
+                </div>
+                {visibleProducts.length > pagedProducts.length && (
+                  <Button onClick={() => setShown((s) => s + PAGE_SIZE)}>
+                    {t.admin.qsShowMore.replace("{n}", n(Math.min(PAGE_SIZE, visibleProducts.length - pagedProducts.length)))}
+                  </Button>
+                )}
+              </div>
+            </>
           )}
         </div>
 
         {/* Cart / checkout */}
-        <div className="rounded-2xl border border-border/60 bg-card/50 p-4 space-y-3">
-          <Title level={5} style={{ margin: 0 }}>
-            Current Sale
-          </Title>
+        {sheetOpen && (
+          <div className="lg:hidden fixed inset-0 z-1019 bg-black/45" onClick={() => setSheetOpen(false)} />
+        )}
+        <div
+          className={`fixed inset-x-0 bottom-0 z-1020 max-h-[88vh] max-lg:overflow-y-auto max-lg:overscroll-contain rounded-t-3xl border border-border/60 bg-card p-4 space-y-3 transition-transform duration-300 lg:sticky lg:top-3 lg:z-auto lg:max-h-[calc(100vh-24px)] lg:overflow-y-auto lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden lg:translate-y-0 lg:self-start lg:rounded-2xl ${
+            sheetOpen ? "translate-y-0" : "translate-y-full"
+          }`}
+          style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom))" }}
+        >
+          <div className="mx-auto -mt-1 h-1 w-10 rounded-full bg-border lg:hidden" />
+          <div className="flex items-center justify-between gap-2">
+            <Title level={5} style={{ margin: 0 }}>
+              Current Sale
+              {cartUnitsTotal > 0 && (
+                <span className="ml-2 text-xs font-normal text-muted-foreground">
+                  · {t.admin.qsCartItems.replace("{n}", n(cartUnitsTotal))}
+                </span>
+              )}
+            </Title>
+            <button
+              type="button"
+              onClick={() => setSheetOpen(false)}
+              className="lg:hidden grid h-8 w-8 place-items-center rounded-full bg-muted text-muted-foreground"
+              aria-label={t.admin.qsCloseSale}
+            >
+              <CloseOutlined />
+            </button>
+          </div>
 
           {cart.length === 0 ? (
             <Empty description="Cart is empty — tap a product to add it." />
@@ -1046,13 +1241,13 @@ export default function QuickSale() {
               {cart.map((item, index) => (
                 <div
                   key={index}
-                  className={`flex items-center justify-between gap-2 py-2 rounded-lg px-1 -mx-1 transition-colors duration-700 ${
+                  className={`flex flex-wrap items-center justify-between gap-x-2 gap-y-1 py-2 rounded-lg px-1 -mx-1 transition-colors duration-700 ${
                     flashKey === `${item.product_id}:${item.variant_id ?? ""}`
                       ? "bg-emerald-100 dark:bg-emerald-500/20"
                       : "bg-transparent"
                   }`}
                 >
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1 basis-40">
                     <div className="text-sm font-medium text-foreground truncate">
                       {item.product_name}
                       {item.variant_name && (
@@ -1156,7 +1351,7 @@ export default function QuickSale() {
                       </div>
                     )}
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0 ml-auto">
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
@@ -1287,9 +1482,18 @@ export default function QuickSale() {
 
           <div className="space-y-2 pt-1">
             <div className="flex items-center justify-between">
-              <Text type="secondary" className="text-xs">
-                Customer {isDueSale ? "" : "(optional)"}
-              </Text>
+              <button
+                type="button"
+                onClick={() => setCustomerOpen((open) => !open)}
+                aria-expanded={customerOpen}
+                className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
+              >
+                <DownOutlined className={`transition-transform ${customerOpen ? "" : "-rotate-90"}`} />
+                <span className="shrink-0">Customer {isDueSale ? "" : "(optional)"}</span>
+                {!customerOpen && (walkInName.trim() || walkInPhone.trim()) && (
+                  <span className="truncate font-normal">· {walkInName.trim() || walkInPhone.trim()}</span>
+                )}
+              </button>
               {memberInfo?.membership && (
                 <Tag color="gold">
                   {t.admin.mbMemberTag} · {memberInfo.membership.number} · {memberInfo.membership.planName}
@@ -1298,6 +1502,8 @@ export default function QuickSale() {
               {customerMatch === "existing" && <Tag color="green">Existing customer</Tag>}
               {customerMatch === "new" && <Tag color="blue">New customer</Tag>}
             </div>
+            {customerOpen && (
+            <div className="space-y-2">
             {membershipAllowed && (
             <Input.Search
               placeholder={t.admin.mbMemberNumber}
@@ -1349,94 +1555,136 @@ export default function QuickSale() {
                 Name and phone are required for a due sale, so this balance can be collected later.
               </Text>
             )}
+            </div>
+            )}
           </div>
 
           <div className="space-y-2 pt-1">
             <Text type="secondary" className="text-xs">
               {isDueSale ? "Payment method (for the amount received now)" : "Payment method"}
             </Text>
-            <Segmented
-              block
-              value={paymentMethod}
-              onChange={(v) => setPaymentMethod(v as PaymentMethod)}
-              options={[
-                { label: "Cash", value: PaymentMethod.CASH },
-                { label: "Mobile Banking", value: PaymentMethod.MOBILE_BANKING },
-                { label: "Bank / Card", value: PaymentMethod.BANK_TRANSFER },
-                { label: t.admin.qsPaySplit, value: PaymentMethod.SPLIT },
-              ]}
-            />
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { label: "Cash", value: PaymentMethod.CASH, icon: <WalletOutlined /> },
+                { label: "Mobile Banking", value: PaymentMethod.MOBILE_BANKING, icon: <MobileOutlined /> },
+                { label: "Bank / Card", value: PaymentMethod.BANK_TRANSFER, icon: <CreditCardOutlined /> },
+                { label: t.admin.qsPaySplit, value: PaymentMethod.SPLIT, icon: <SwapOutlined /> },
+              ].map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => setPaymentMethod(option.value)}
+                  aria-pressed={paymentMethod === option.value}
+                  className={`flex flex-col items-center gap-0.5 rounded-xl border py-2.5 text-sm font-semibold transition-colors ${
+                    paymentMethod === option.value
+                      ? "border-indigo-500 bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-300"
+                      : "border-border bg-card text-foreground hover:border-indigo-400"
+                  }`}
+                >
+                  <span className="text-lg leading-none">{option.icon}</span>
+                  {option.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {isSplit && (
-            <div className="space-y-2 rounded-lg bg-muted/50 px-3 py-2.5">
+            <div className="space-y-3 rounded-xl bg-muted/50 p-3">
               <Text type="secondary" className="text-[11px] block">
                 {isDueSale ? t.admin.qsSplitDueHint : t.admin.qsSplitHint}
               </Text>
-              {SPLIT_METHODS.map((method) => (
-                <div key={method} className="flex items-center justify-between gap-2 text-sm">
-                  <Text type="secondary">
-                    {method === PaymentMethod.CASH
-                      ? t.admin.orderPayCash
-                      : method === PaymentMethod.MOBILE_BANKING
-                        ? t.admin.orderPayMobileBanking
-                        : t.admin.moBankTransfer}
-                  </Text>
-                  <Space.Compact>
-                    {!isDueSale && (
-                      <Button
-                        disabled={splitRemaining <= 0.01}
-                        onClick={() =>
-                          setSplitAmounts((prev) => ({
-                            ...prev,
-                            [method]: Math.round(((prev[method] || 0) + splitRemaining) * 100) / 100,
-                          }))
-                        }
-                      >
-                        {t.admin.qsSplitFillRest}
-                      </Button>
-                    )}
-                    <InputNumber
-                      min={0}
-                      max={total}
-                      value={splitAmounts[method] ?? null}
-                      onChange={(v) => setSplitAmounts((prev) => ({ ...prev, [method]: v }))}
-                      placeholder="0.00"
-                      aria-label={
-                        method === PaymentMethod.CASH
-                          ? t.admin.orderPayCash
-                          : method === PaymentMethod.MOBILE_BANKING
-                            ? t.admin.orderPayMobileBanking
-                            : t.admin.moBankTransfer
-                      }
-                      style={{ width: 110 }}
+
+              {/* One bar for the whole total: each method fills its share, what is left stays empty. */}
+              <div className="space-y-1.5">
+                <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-border/70">
+                  {splitParts.map((part) => (
+                    <div
+                      key={part.method}
+                      className={`${splitRemaining < -0.01 ? "bg-red-500" : splitLook(part.method).bar} transition-all duration-300`}
+                      style={{ width: `${(part.amount / splitBarBase) * 100}%` }}
                     />
-                  </Space.Compact>
+                  ))}
                 </div>
-              ))}
-              {(!isDueSale || splitRemaining < -0.01) && (
-              <div className="flex items-center justify-between border-t border-dashed border-border pt-1.5 text-sm">
-                {splitRemaining < -0.01 ? (
-                  <>
-                    <Text type="danger">{t.admin.qsSplitOver}</Text>
-                    <Text strong type="danger">
-                      {currencyIcon}
-                      {(-splitRemaining).toFixed(2)}
-                    </Text>
-                  </>
-                ) : splitRemaining > 0.01 ? (
-                  <>
-                    <Text type="warning">{t.admin.qsSplitRemaining}</Text>
-                    <Text strong type="warning">
-                      {currencyIcon}
-                      {splitRemaining.toFixed(2)}
-                    </Text>
-                  </>
-                ) : (
-                  <Text type="success">{t.admin.qsSplitBalanced}</Text>
-                )}
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-foreground">
+                    {t.admin.qsSplitPaid
+                      .replace("{paid}", `${currencyIcon}${n(splitTotal.toFixed(2))}`)
+                      .replace("{total}", `${currencyIcon}${n(total.toFixed(2))}`)}
+                  </span>
+                  {(!isDueSale || splitRemaining < -0.01) &&
+                    (splitRemaining < -0.01 ? (
+                      <span className="rounded-full bg-red-100 px-2 py-0.5 font-semibold text-red-600 dark:bg-red-500/15">
+                        {t.admin.qsSplitOver} {currencyIcon}
+                        {n((-splitRemaining).toFixed(2))}
+                      </span>
+                    ) : splitRemaining > 0.01 ? (
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-700 dark:bg-amber-500/15 dark:text-amber-400">
+                        {t.admin.qsSplitRemaining} {currencyIcon}
+                        {n(splitRemaining.toFixed(2))}
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
+                        ✓ {t.admin.qsSplitBalanced}
+                      </span>
+                    ))}
+                </div>
               </div>
-              )}
+
+              {SPLIT_METHODS.map((method) => {
+                const look = splitLook(method);
+                const value = splitAmounts[method] ?? null;
+                return (
+                  <div key={method} className="rounded-xl border border-border bg-card p-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`flex items-center gap-2 text-sm font-semibold ${look.text}`}>
+                        <span className={`h-2.5 w-2.5 rounded-full ${look.bar}`} />
+                        {look.icon}
+                        <span className="text-foreground">{look.label}</span>
+                      </span>
+                      <InputNumber
+                        min={0}
+                        max={total}
+                        value={value}
+                        onChange={(v) => setSplitAmounts((prev) => ({ ...prev, [method]: v }))}
+                        placeholder="0.00"
+                        prefix={currencyIcon}
+                        inputMode="decimal"
+                        aria-label={look.label}
+                        style={{ width: 130 }}
+                      />
+                    </div>
+                    {((!isDueSale && splitRemaining > 0.01) || (value ?? 0) > 0) && (
+                      <div className="mt-2 flex justify-end gap-1.5">
+                        {(value ?? 0) > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setSplitAmounts((prev) => ({ ...prev, [method]: null }))}
+                            className="rounded-full border border-border px-2.5 py-0.5 text-[11px] font-semibold text-muted-foreground hover:border-red-400 hover:text-red-500"
+                          >
+                            {t.admin.qsSplitClear}
+                          </button>
+                        )}
+                        {!isDueSale && splitRemaining > 0.01 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSplitAmounts((prev) => ({
+                                ...prev,
+                                [method]: Math.round(((prev[method] || 0) + splitRemaining) * 100) / 100,
+                              }))
+                            }
+                            className="rounded-full border border-indigo-300 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-500/10 dark:text-indigo-300"
+                          >
+                            {t.admin.qsSplitFillRest} · {currencyIcon}
+                            {n(splitRemaining.toFixed(2))}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+
               {cart.length > 0 && splitParts.length < 2 && (
                 <Text type="danger" className="text-xs block">
                   {t.admin.qsSplitNeedTwo}
@@ -1457,6 +1705,22 @@ export default function QuickSale() {
                   style={{ width: 110 }}
                 />
               </div>
+              {cart.length > 0 && quickCash.length > 0 && (
+                <div className="flex flex-wrap justify-end gap-1.5">
+                  {quickCash.map((amount) => (
+                    <button
+                      key={amount}
+                      type="button"
+                      onClick={() => setCashReceived(amount)}
+                      className="rounded-full border border-border bg-card px-3 py-1 text-xs font-semibold text-foreground hover:border-indigo-400"
+                    >
+                      {amount === Number(total.toFixed(2)) ? `${t.admin.qsCashExact} ` : ""}
+                      {currencyIcon}
+                      {n(amount)}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="flex items-center justify-between text-sm">
                 <Text type="secondary">Change due</Text>
                 <Text strong>
@@ -1557,35 +1821,29 @@ export default function QuickSale() {
         </div>
       </div>
 
-      {/* Mobile-only: keeps the total + Complete Sale reachable without
-          scrolling past the product grid — on lg+ the cart panel sits
-          alongside the grid already, so this stays hidden there. */}
-      {cart.length > 0 && (
-        <div
-          className="lg:hidden fixed bottom-0 inset-x-0 flex items-center justify-between gap-3 border-t border-border bg-card/95 backdrop-blur px-4 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.08)]"
-          // Above the dashboard-wide "Back to Top" button (zIndex 9999,
-          // see dashboard/layout.tsx) so it can't float on top of Complete
-          // Sale — the checkout action takes priority on this screen.
-          style={{ zIndex: 10000 }}
+      {/* Phones: the total stays in reach; tapping it opens the sale as a bottom sheet. */}
+      {cart.length > 0 && !sheetOpen && (
+        <button
+          type="button"
+          onClick={() => setSheetOpen(true)}
+          // Above the dashboard-wide "Back to Top" button (zIndex 9999, see dashboard/layout.tsx).
+          style={{ zIndex: 10000, bottom: "calc(12px + env(safe-area-inset-bottom))" }}
+          className="lg:hidden fixed inset-x-3 flex items-center justify-between gap-3 rounded-2xl bg-indigo-500 px-4 py-3 text-left text-white shadow-lg active:scale-[0.99]"
         >
-          <div>
-            <div className="text-[11px] text-muted-foreground">Total</div>
-            <div className="text-lg font-bold text-foreground">
-              {currencyIcon}
-              {total.toFixed(2)}
-            </div>
-          </div>
-          <Button
-            type="primary"
-            size="large"
-            disabled={!canCompleteSale}
-            loading={submitting}
-            onClick={handleCompleteSale}
-            style={{ flex: 1, maxWidth: 220 }}
-          >
-            Complete Sale
-          </Button>
-        </div>
+          <span className="flex items-center gap-2.5">
+            <span className="grid h-8 min-w-8 place-items-center rounded-lg bg-white/20 px-1 text-sm font-bold">
+              {n(cartUnitsTotal)}
+            </span>
+            <span>
+              <span className="block text-[11px] opacity-80">{t.admin.qsViewSale}</span>
+              <span className="text-base font-bold">
+                {currencyIcon}
+                {n(total.toFixed(2))}
+              </span>
+            </span>
+          </span>
+          <span className="font-bold">{t.admin.qsCheckout} ›</span>
+        </button>
       )}
 
       <VariantPickerModal

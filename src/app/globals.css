@@ -361,3 +361,8 @@
     --fade-end: var(--fade-size);
   }
 }
+
+/* Quick Sale phone checkout sheet is open: hide the floating "Back to top" button. */
+body[data-sale-sheet] button[aria-label="Back to top"] {
+  display: none;
+}
