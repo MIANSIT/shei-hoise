@@ -334,7 +334,7 @@ async function generateA4PDF(body: Omit<InvoiceRequest, "type">) {
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(14);
   pdf.setTextColor(29, 78, 216);
-  pdf.text(exchangeOf ? exchangeTotalLabel(totalDue).toUpperCase() : "GRAND TOTAL", summaryX, summaryY);
+  pdf.text(exchangeOf ? exchangeTotalLabel(totalDue, paymentMethod, paymentStatus).toUpperCase() : "GRAND TOTAL", summaryX, summaryY);
   pdf.text(`${(exchangeOf ? Math.abs(totalDue) : totalDue).toFixed(2)}`, pageWidth - margin, summaryY, {
     align: "right",
   });
@@ -703,7 +703,7 @@ async function generatePOSPDF(body: Omit<InvoiceRequest, "type">) {
 
   pdf.setFont("courier", "bold");
   pdf.setFontSize(10);
-  pdf.text(exchangeOf ? `${exchangeTotalLabel(totalDue)}:` : "TOTAL:", summaryLabelX, y);
+  pdf.text(exchangeOf ? `${exchangeTotalLabel(totalDue, paymentMethod, paymentStatus)}:` : "TOTAL:", summaryLabelX, y);
   pdf.text(`${(exchangeOf ? Math.abs(totalDue) : totalDue).toFixed(2)}`, summaryValueX, y, { align: "right" });
   y += 4;
 

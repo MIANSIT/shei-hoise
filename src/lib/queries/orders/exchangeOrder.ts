@@ -11,12 +11,19 @@ import {
 } from "@/lib/permissions/server";
 import { evaluateAutoMembership } from "@/lib/queries/membership/memberAutoAssign";
 import { getEffectivePrice } from "@/lib/utils/getEffectivePrice";
-import { paidUnitPrice, roundMoney } from "@/lib/utils/exchange";
+import { getOrCreateCustomerByPhone } from "@/lib/queries/customers/getOrCreateCustomerByPhone";
+import {
+  EXCHANGE_CREDIT_CASH_METHOD,
+  EXCHANGE_CREDIT_METHOD,
+  paidUnitPrice,
+  roundMoney,
+} from "@/lib/utils/exchange";
 import { parsePaymentSplit, SPLIT_METHODS, type PaymentSplitPart } from "@/lib/utils/paymentSplit";
 import { DeliveryOption, OrderStatus, PaymentMethod, PaymentStatus } from "@/lib/types/enums";
 import { branchColumns, moveOrderStock, pickOrderBranch, type StockLine } from "./orderStock";
 import { explodeBundleOrderProducts } from "./bundleExplosion";
 import { bundleItemKey } from "./bundleItemKey";
+import { getOrderDue } from "./orderDue";
 
 const MIGRATION_ERROR = "Return / exchange needs a database update (20261221000000_order_exchange.sql).";
 
@@ -38,6 +45,10 @@ export interface ExchangeSource {
   branchId: string | null;
   customerName: string;
   customerPhone: string;
+  /** A due can only be recorded against a saved customer. */
+  hasCustomer: boolean;
+  /** What the customer still owes on this order; 0 when it is paid. */
+  orderDue: number;
   lines: ExchangeSourceLine[];
 }
 
@@ -53,12 +64,25 @@ export interface CreateExchangeInput {
   /** Taken off the new items. */
   discount?: number;
   orderNumber: string;
+  /** When the customer pays the difference: how much was received now. Leave out for all of it. */
+  paidNow?: number;
+  /** Needed to record a due when the order has no saved customer. */
+  customerName?: string;
+  customerPhone?: string;
   /** Stores with branches: the counter the exchange happens at. Defaults to the original order's branch. */
   branchId?: string | null;
 }
 
 export type CreateExchangeResult =
-  | { success: true; orderNumber: string; total: number }
+  | {
+      success: true;
+      orderNumber: string;
+      total: number;
+      /** Added to the customer's due. */
+      due: number;
+      /** Taken off what was owed on the original order. */
+      offDue: number;
+    }
   | { success: false; error: string };
 
 interface ItemRow {
@@ -83,6 +107,8 @@ interface OrderRow {
   payment_status: string;
   branch_id?: string | null;
   customer_id: string | null;
+  payment_method: string | null;
+  channel?: string | null;
   discount_amount: number | null;
   currency: string | null;
   shipping_address: { customer_name?: string; phone?: string } | null;
@@ -100,8 +126,15 @@ async function loadSource(storeId: string, where: { id: string } | { order_numbe
   if (error) throw new Error(error.message);
   const order = data as OrderRow | null;
   if (!order) throw new Error("Order not found");
-  if (order.status !== OrderStatus.DELIVERED || order.payment_status !== PaymentStatus.PAID) {
-    throw new Error("Only a delivered and paid order can be returned or exchanged.");
+  const unpaid = order.payment_status === PaymentStatus.PENDING;
+  if (order.status !== OrderStatus.DELIVERED || (!unpaid && order.payment_status !== PaymentStatus.PAID)) {
+    throw new Error("Only a delivered order that is paid or due can be returned or exchanged.");
+  }
+  if (unpaid && order.payment_method === PaymentMethod.COD && order.channel !== "pos") {
+    throw new Error("The courier has not handed over the money for this order yet. Mark it Paid first.");
+  }
+  if (unpaid && !order.customer_id) {
+    throw new Error("This unpaid order has no saved customer, so its due can't be tracked. Mark it Paid first.");
   }
 
   // Bundle parts come back with their bundle; returned and written-off lines can't be returned again.
@@ -124,7 +157,8 @@ async function loadSource(storeId: string, where: { id: string } | { order_numbe
   const discount = Number(order.discount_amount ?? 0);
   const topLines = order.order_items.filter((i) => !i.parent_order_item_id);
   const credit = new Map(sold.map((i) => [i.id, paidUnitPrice(i, topLines, discount)]));
-  return { order, sold, returned, credit };
+  const orderDue = unpaid ? await getOrderDue(storeId, order.customer_id as string, order.id) : 0;
+  return { order, sold, returned, credit, orderDue };
 }
 
 function canReturn(actor: Parameters<typeof can>[0]): boolean {
@@ -142,7 +176,7 @@ export async function getExchangeSource(
     if (!auth.ok) return { error: auth.error };
     if (!canReturn(auth.actor)) return { error: NO_RETURN_PERMISSION };
 
-    const { order, sold, returned, credit } = await loadSource(storeId, { order_number: orderNumber });
+    const { order, sold, returned, credit, orderDue } = await loadSource(storeId, { order_number: orderNumber });
     return {
       data: {
         orderId: order.id,
@@ -150,6 +184,8 @@ export async function getExchangeSource(
         branchId: order.branch_id ?? null,
         customerName: order.shipping_address?.customer_name ?? "",
         customerPhone: order.shipping_address?.phone ?? "",
+        hasCustomer: !!order.customer_id,
+        orderDue,
         lines: sold.map((i) => ({
           itemId: i.id,
           name: i.product_name,
@@ -251,8 +287,9 @@ async function checkStoreStock(lines: (StockLine & { product_name: string })[]):
 }
 
 /**
- * Takes items back from a delivered, paid order and sells the replacements, as one new paid order whose total is the
- * difference: positive = the customer pays it, negative = it is given back, zero = even.
+ * Takes items back from a delivered order and sells the replacements, as one new order whose total is the difference:
+ * positive = the customer pays it (now, or later as a due), negative = it comes off what they still owe on the
+ * original order and the rest is given back, zero = even.
  */
 export async function createExchange(input: CreateExchangeInput): Promise<CreateExchangeResult> {
   try {
@@ -265,7 +302,7 @@ export async function createExchange(input: CreateExchangeInput): Promise<Create
       return { success: false, error: "Choose cash, mobile banking or bank." };
     }
 
-    const { order, sold, returned, credit } = await loadSource(storeId, { id: input.orderId });
+    const { order, sold, returned, credit, orderDue } = await loadSource(storeId, { id: input.orderId });
 
     const picked = input.returns.filter((r) => r.quantity !== 0);
     if (picked.length === 0) return { success: false, error: "Choose at least one item to take back." };
@@ -313,22 +350,62 @@ export async function createExchange(input: CreateExchangeInput): Promise<Create
     const subtotal = roundMoney(sale - credited);
     const total = roundMoney(subtotal - discount);
 
-    // Split parts are how much moved by each method, whether it was paid in or given back.
-    let paymentSplit: PaymentSplitPart[] | null = null;
-    if (isSplit && total !== 0) {
-      paymentSplit = parsePaymentSplit(input.paymentSplit);
-      const splitTotal = paymentSplit?.reduce((sum, p) => sum + p.amount, 0) ?? 0;
-      if (!paymentSplit || paymentSplit.length < 2 || Math.abs(splitTotal - Math.abs(total)) > 0.01) {
-        return { success: false, error: "The split amounts must use two methods and add up to the difference." };
+    let paidNow = Math.max(total, 0);
+    if (total > 0 && input.paidNow != null) {
+      paidNow = roundMoney(Number(input.paidNow));
+      if (!(paidNow >= 0 && paidNow <= total)) {
+        return { success: false, error: "The amount received can't be more than the customer has to pay." };
       }
     }
+    const due = roundMoney(Math.max(total, 0) - paidNow);
+    // Money owed to the customer comes off their due on the original order first.
+    const offDue = total < 0 ? roundMoney(Math.min(orderDue, -total)) : 0;
+    const givenBack = total < 0 ? roundMoney(-total - offDue) : 0;
+    // What actually changes hands now.
+    const movingNow = total > 0 ? paidNow : givenBack;
+
+    // Split parts are how much moved by each method, whether it was paid in or given back.
+    let paymentSplit: PaymentSplitPart[] | null = null;
+    if (isSplit && movingNow > 0) {
+      paymentSplit = parsePaymentSplit(input.paymentSplit);
+      const splitTotal = paymentSplit?.reduce((sum, p) => sum + p.amount, 0) ?? 0;
+      if (!paymentSplit || paymentSplit.length < 2 || Math.abs(splitTotal - movingNow) > 0.01) {
+        return { success: false, error: "The split amounts must use two methods and add up to the amount." };
+      }
+    }
+    const moneyParts: PaymentSplitPart[] =
+      movingNow > 0 ? (paymentSplit ?? [{ method: input.paymentMethod, amount: movingNow }]) : [];
+
+    if (offDue > 0 && order.branch_id && placement.branchId && placement.branchId !== order.branch_id) {
+      return {
+        success: false,
+        error: "This order has a due at another branch. Do the return at the branch that sold it.",
+      };
+    }
+
+    let customerId = order.customer_id;
+    let shippingAddress = order.shipping_address;
+    if (due > 0 && !customerId) {
+      const name = input.customerName?.trim();
+      const phone = input.customerPhone?.trim();
+      if (!name || !phone) return { success: false, error: "A due needs the customer's name and phone." };
+      const customer = await getOrCreateCustomerByPhone(storeId, name, phone);
+      if (!customer.customerId) return { success: false, error: customer.error ?? "Could not save the customer" };
+      customerId = customer.customerId;
+      shippingAddress = { ...order.shipping_address, customer_name: name, phone };
+    }
+
+    // Bangladesh date (UTC+6), like the money pages.
+    const today = new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    let paymentMethod = isSplit && !paymentSplit ? PaymentMethod.CASH : input.paymentMethod;
+    if (offDue > 0) paymentMethod = givenBack > 0 ? EXCHANGE_CREDIT_CASH_METHOD : EXCHANGE_CREDIT_METHOD;
 
     const { data: created, error: orderError } = await supabaseAdmin
       .from("orders")
       .insert({
         order_number: input.orderNumber,
         store_id: storeId,
-        customer_id: order.customer_id,
+        customer_id: customerId,
         status: OrderStatus.DELIVERED,
         subtotal,
         tax_amount: 0,
@@ -337,17 +414,16 @@ export async function createExchange(input: CreateExchangeInput): Promise<Create
         shipping_fee: 0,
         total_amount: total,
         currency: order.currency ?? "BDT",
-        payment_status: PaymentStatus.PAID,
+        payment_status: due > 0 ? PaymentStatus.PENDING : PaymentStatus.PAID,
         // A split needs money to move; an even exchange is just recorded as cash.
-        payment_method: isSplit && !paymentSplit ? PaymentMethod.CASH : input.paymentMethod,
-        ...(paymentSplit ? { payment_split: paymentSplit } : {}),
-        shipping_address: order.shipping_address,
-        billing_address: order.shipping_address,
+        payment_method: paymentMethod,
+        ...(paymentSplit && offDue === 0 ? { payment_split: paymentSplit } : {}),
+        shipping_address: shippingAddress,
+        billing_address: shippingAddress,
         delivery_option: DeliveryOption.IN_SHOP,
         courier: "shop",
         channel: "pos",
-        // Bangladesh date (UTC+6), like the money pages.
-        order_date: new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString().slice(0, 10),
+        order_date: today,
         exchange_of_order_id: order.id,
         exchange_of_order_number: order.order_number,
         ...branchColumns(placement),
@@ -440,10 +516,49 @@ export async function createExchange(input: CreateExchangeInput): Promise<Create
         const { error } = await supabaseAdmin.from("order_items").insert(rows);
         if (error) throw new Error(error.message);
       }
+
+      // The ledger is only used when a due is involved. An order with ledger entries has its money counted from
+      // them, not from its total.
+      if (customerId && (due > 0 || offDue > 0)) {
+        const entry = (orderId: string, amount: number, method: string) => ({
+          store_id: storeId,
+          customer_id: customerId,
+          order_id: orderId,
+          amount,
+          payment_method: method,
+          payment_date: today,
+          // deleteOrder finds both sides of a due credit by this note.
+          notes: `Exchange #${created.order_number}`,
+          created_by: auth.actor.userId,
+        });
+        const sign = total > 0 ? 1 : -1;
+        const entries = [
+          ...moneyParts.map((part) => entry(created.id, sign * part.amount, part.method)),
+          ...(offDue > 0
+            ? [
+                entry(order.id, offDue, EXCHANGE_CREDIT_METHOD),
+                entry(created.id, -offDue, EXCHANGE_CREDIT_METHOD),
+              ]
+            : []),
+        ];
+        if (entries.length > 0) {
+          const { error } = await supabaseAdmin.from("customer_payments").insert(entries);
+          if (error) throw new Error(error.message);
+        }
+      }
     } catch (error) {
       await supabaseAdmin.from("order_items").delete().eq("order_id", created.id);
       await supabaseAdmin.from("orders").delete().eq("id", created.id);
       throw error;
+    }
+
+    // The credit covered everything that was still owed.
+    if (offDue > 0 && orderDue - offDue <= 0.01) {
+      const { error } = await supabaseAdmin
+        .from("orders")
+        .update({ payment_status: PaymentStatus.PAID, updated_at: new Date().toISOString() })
+        .eq("id", order.id);
+      if (error) console.error("Exchange saved but the original order was not marked paid:", error.message);
     }
 
     // Returned goods go back on the shelf, then the replacements leave it.
@@ -462,9 +577,9 @@ export async function createExchange(input: CreateExchangeInput): Promise<Create
       entityId: created.id,
       summary: `Return / exchange #${created.order_number} of #${order.order_number} · ৳${total}`,
     });
-    await evaluateAutoMembership(storeId, order.customer_id ?? undefined);
+    await evaluateAutoMembership(storeId, customerId ?? undefined);
 
-    return { success: true, orderNumber: created.order_number, total };
+    return { success: true, orderNumber: created.order_number, total, due, offDue };
   } catch (error) {
     console.error("createExchange failed:", error);
     return { success: false, error: error instanceof Error ? error.message : "Could not save the exchange" };

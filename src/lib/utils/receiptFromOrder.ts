@@ -69,7 +69,7 @@ export async function buildReceiptPdfSetForOrder(
     ...(order.exchange_of_order_number
       ? {
           exchangeOf: order.exchange_of_order_number,
-          totalLabel: exchangeTotalLabel(order.total_amount),
+          totalLabel: exchangeTotalLabel(order.total_amount, order.payment_method, order.payment_status),
         }
       : {}),
     items: printableLines(order.order_items).map((item) => ({

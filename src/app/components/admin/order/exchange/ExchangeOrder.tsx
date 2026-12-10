@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Alert, App, Button, Card, Checkbox, Empty, InputNumber, Result, Segmented, Select, Spin } from "antd";
+import { Alert, App, Button, Card, Checkbox, Empty, Input, InputNumber, Result, Segmented, Select, Spin } from "antd";
 import { ArrowLeftOutlined, DeleteOutlined, PrinterOutlined } from "@ant-design/icons";
 import ReceiptPreviewModal from "@/app/components/admin/order/quick-sale/ReceiptPreviewModal";
 import { useBranches } from "@/lib/context/BranchContext";
@@ -42,7 +42,7 @@ interface ExchangeOrderProps {
   orderNumber: string;
 }
 
-/** Take items back from a delivered, paid order, give replacements, and settle only the difference. */
+/** Take items back from a delivered order, give replacements, and settle only the difference — now or as a due. */
 export function ExchangeOrder({ orderNumber }: ExchangeOrderProps) {
   const t = useTranslation().admin;
   const { notification } = App.useApp();
@@ -61,6 +61,11 @@ export function ExchangeOrder({ orderNumber }: ExchangeOrderProps) {
   const [method, setMethod] = useState<string>(PaymentMethod.CASH);
   const [splitAmounts, setSplitAmounts] = useState<Record<string, number | null>>({});
   const [discountInput, setDiscountInput] = useState(0);
+  const [payLater, setPayLater] = useState(false);
+  const [receivedInput, setReceivedInput] = useState(0);
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [savedMoney, setSavedMoney] = useState({ total: 0, due: 0, offDue: 0 });
   const [saving, setSaving] = useState(false);
   const [savedNumber, setSavedNumber] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<ReceiptPdfSet | null>(null);
@@ -143,12 +148,25 @@ export function ExchangeOrder({ orderNumber }: ExchangeOrderProps) {
   // Never more than the new items cost, also after some are removed.
   const discount = Math.min(discountInput, newValue);
   const difference = roundMoney(newValue - discount - returnedValue);
-  const isSplit = difference !== 0 && method === PaymentMethod.SPLIT;
+  // Money owed to the customer comes off their due on this order first.
+  const offDue = difference < 0 ? roundMoney(Math.min(source?.orderDue ?? 0, -difference)) : 0;
+  const givenBack = difference < 0 ? roundMoney(-difference - offDue) : 0;
+  const later = difference > 0 && payLater;
+  // What changes hands now, when it is a fixed amount.
+  const fixedAmount = difference > 0 ? difference : givenBack;
+  const isSplit = method === PaymentMethod.SPLIT && (later || fixedAmount > 0);
   const splitParts = SPLIT_METHODS.map((m) => ({ method: m, amount: roundMoney(splitAmounts[m] ?? 0) })).filter(
     (part) => part.amount > 0,
   );
-  const splitLeft = roundMoney(Math.abs(difference) - splitParts.reduce((sum, part) => sum + part.amount, 0));
-  const splitReady = !isSplit || (splitParts.length >= 2 && splitLeft === 0);
+  const splitTotal = roundMoney(splitParts.reduce((sum, part) => sum + part.amount, 0));
+  const splitLeft = roundMoney(fixedAmount - splitTotal);
+  // Paying later, the parts are what was received now, so they only must not go over the difference.
+  const splitReady = !isSplit || (splitParts.length >= 2 && (later ? splitLeft >= 0 : splitLeft === 0));
+  const receivedNow = later ? Math.min(isSplit ? splitTotal : receivedInput, difference) : fixedAmount;
+  const newDue = later ? roundMoney(difference - receivedNow) : 0;
+  const needsCustomer = newDue > 0 && !source?.hasCustomer;
+  const customerReady = !needsCustomer || (customerName.trim() !== "" && customerPhone.trim() !== "");
+  const showMethod = fixedAmount > 0 && (!later || isSplit || receivedNow > 0);
   const hasReturn = Object.values(returns).some((r) => r.quantity > 0);
 
   const setPick = (itemId: string, change: Partial<ReturnPick>) =>
@@ -175,6 +193,8 @@ export function ExchangeOrder({ orderNumber }: ExchangeOrderProps) {
       orderNumber: `${tag}-${date}-${uid}`,
       paymentMethod: method,
       ...(isSplit ? { paymentSplit: splitParts } : {}),
+      ...(later ? { paidNow: receivedNow } : {}),
+      ...(needsCustomer ? { customerName, customerPhone } : {}),
       discount,
       branchId,
       returns: Object.entries(returns)
@@ -191,8 +211,10 @@ export function ExchangeOrder({ orderNumber }: ExchangeOrderProps) {
       error: error instanceof Error ? error.message : t.exFailed,
     }));
     setSaving(false);
-    if (result.success) setSavedNumber(result.orderNumber);
-    else notification.error({ title: t.exFailed, description: result.error });
+    if (result.success) {
+      setSavedMoney({ total: result.total, due: result.due, offDue: result.offDue });
+      setSavedNumber(result.orderNumber);
+    } else notification.error({ title: t.exFailed, description: result.error });
   };
 
   const printReceipt = async () => {
@@ -210,7 +232,8 @@ export function ExchangeOrder({ orderNumber }: ExchangeOrderProps) {
         await buildReceiptPdfSetForOrder(
           data as StoreOrder,
           storeData,
-          0,
+          // What was received now, so the receipt shows the right due.
+          savedMoney.due > 0 ? roundMoney(savedMoney.total - savedMoney.due) : 0,
           currency,
           branchesOn ? branches.find((b) => b.id === data.branch_id) : null,
         ),
@@ -254,7 +277,16 @@ export function ExchangeOrder({ orderNumber }: ExchangeOrderProps) {
         <Result
           status="success"
           title={t.exDone.replace("{n}", savedNumber)}
-          subTitle={t.exDoneBody}
+          subTitle={[
+            savedMoney.due > 0 ? t.exDoneDue.replace("{amount}", money(savedMoney.due)) : "",
+            savedMoney.offDue > 0 ? t.exDoneOffDue.replace("{amount}", money(savedMoney.offDue)) : "",
+            savedMoney.offDue > 0 && -savedMoney.total > savedMoney.offDue
+              ? t.exDoneGiveBack.replace("{amount}", money(roundMoney(-savedMoney.total - savedMoney.offDue)))
+              : "",
+            t.exDoneBody,
+          ]
+            .filter(Boolean)
+            .join(" ")}
           extra={[
             <Button key="print" type="primary" icon={<PrinterOutlined />} loading={printing} onClick={printReceipt}>
               {t.exPrint}
@@ -285,6 +317,9 @@ export function ExchangeOrder({ orderNumber }: ExchangeOrderProps) {
         <p className="text-sm text-muted-foreground">
           {source.customerName} {source.customerPhone !== "N/A" ? source.customerPhone : ""}
         </p>
+        {source.orderDue > 0 && (
+          <Alert className="mt-2" type="warning" showIcon title={t.exOwes.replace("{amount}", money(source.orderDue))} />
+        )}
       </div>
 
       <Card title={t.exReturning} size="small">
@@ -409,10 +444,47 @@ export function ExchangeOrder({ orderNumber }: ExchangeOrderProps) {
             <span>−{money(returnedValue)}</span>
           </div>
           <div className="flex justify-between border-t border-border pt-2 text-lg font-semibold text-foreground">
-            <span>{difference > 0 ? t.exPays : difference < 0 ? t.exGiveBack : t.exEven}</span>
+            <span>{difference > 0 ? t.exPays : offDue > 0 ? t.exOwedBack : difference < 0 ? t.exGiveBack : t.exEven}</span>
             <span>{money(Math.abs(difference))}</span>
           </div>
-          {difference !== 0 && (
+          {offDue > 0 && (
+            <>
+              <div className="flex justify-between text-muted-foreground">
+                <span>{t.exOffDue}</span>
+                <span>{money(offDue)}</span>
+              </div>
+              <div className="flex justify-between font-medium text-foreground">
+                <span>{t.exCashBack}</span>
+                <span>{money(givenBack)}</span>
+              </div>
+            </>
+          )}
+          {difference > 0 && (
+            <Segmented<string>
+              block
+              value={payLater ? "later" : "now"}
+              onChange={(value) => setPayLater(value === "later")}
+              options={[
+                { value: "now", label: t.exPayNow },
+                { value: "later", label: t.exPayLater },
+              ]}
+            />
+          )}
+          {later && !isSplit && (
+            <div className="flex items-center justify-between gap-2 text-muted-foreground">
+              <span>{t.exReceivedNow}</span>
+              <InputNumber
+                aria-label={t.exReceivedNow}
+                min={0}
+                max={difference}
+                prefix={currency}
+                value={receivedNow}
+                onChange={(value) => setReceivedInput(value ?? 0)}
+              />
+            </div>
+          )}
+          {/* While paying later, "Split" stays available before any amount is typed. */}
+          {(showMethod || later) && (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-muted-foreground">{difference > 0 ? t.exMethodPay : t.exMethodBack}</span>
               <Segmented<string>
@@ -440,11 +512,43 @@ export function ExchangeOrder({ orderNumber }: ExchangeOrderProps) {
                 </div>
               ))}
               <p className={`text-xs ${splitReady ? "text-muted-foreground" : "text-amber-600"}`}>
-                {(splitLeft < 0 ? t.exSplitOver : t.exSplitLeft).replace("{amount}", money(Math.abs(splitLeft)))}
+                {later && splitLeft >= 0
+                  ? t.exSplitLater
+                  : (splitLeft < 0 ? t.exSplitOver : t.exSplitLeft).replace("{amount}", money(Math.abs(splitLeft)))}
               </p>
             </div>
           )}
-          <Button type="primary" size="large" block loading={saving} disabled={!hasReturn || !splitReady} onClick={confirm}>
+          {later && (
+            <div className="flex justify-between font-medium text-amber-600">
+              <span>{t.exAddedDue}</span>
+              <span>{money(newDue)}</span>
+            </div>
+          )}
+          {needsCustomer && (
+            <div className="space-y-2">
+              <p className="text-xs text-muted-foreground">{t.exNeedCustomer}</p>
+              <Input
+                aria-label={t.exCustomerPhone}
+                placeholder={t.exCustomerPhone}
+                value={customerPhone}
+                onChange={(e) => setCustomerPhone(e.target.value)}
+              />
+              <Input
+                aria-label={t.exCustomerName}
+                placeholder={t.exCustomerName}
+                value={customerName}
+                onChange={(e) => setCustomerName(e.target.value)}
+              />
+            </div>
+          )}
+          <Button
+            type="primary"
+            size="large"
+            block
+            loading={saving}
+            disabled={!hasReturn || !splitReady || !customerReady}
+            onClick={confirm}
+          >
             {t.exConfirm}
           </Button>
         </div>

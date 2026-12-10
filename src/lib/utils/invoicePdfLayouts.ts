@@ -34,7 +34,7 @@ function fitItemName(pdf: jsPDF, name: string, maxChars: number, width: number):
 /** The total's wording: an exchange says which way the money went and drops the sign. */
 function totalText(data: InvoicePdfData): { label: string; amount: string } {
   return data.exchangeOf
-    ? { label: exchangeTotalLabel(data.totalDue).toUpperCase(), amount: Math.abs(data.totalDue).toFixed(2) }
+    ? { label: exchangeTotalLabel(data.totalDue, data.paymentMethod, data.paymentStatus).toUpperCase(), amount: Math.abs(data.totalDue).toFixed(2) }
     : { label: "GRAND TOTAL", amount: data.totalDue.toFixed(2) };
 }
 

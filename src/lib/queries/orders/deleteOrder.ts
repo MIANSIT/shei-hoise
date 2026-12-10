@@ -10,6 +10,8 @@ import {
 import { OrderStatus } from "@/lib/types/enums";
 import { moveOrderStock } from "./orderStock";
 import { exchangeLockMessage, getExchangeLocks } from "./exchangeLock";
+import { getOrderDue } from "./orderDue";
+import { EXCHANGE_CREDIT_METHOD } from "@/lib/utils/exchange";
 
 // Statuses whose stock still sits in quantity_reserved (order creation
 // reserves it immediately, regardless of payment status — see
@@ -31,6 +33,52 @@ async function releaseReservedStock(orderId: string): Promise<void> {
     .eq("order_id", orderId);
   // Bundle header rows are skipped by order_stock_move (no stock of their own).
   await moveOrderStock(orderId, items ?? [], "release");
+}
+
+/**
+ * Removes the ledger entries of an exchange being deleted. If it had taken money off the original order's due, that
+ * due comes back. Returns an error message when the entries can't be removed.
+ */
+async function undoExchangePayments(
+  storeId: string,
+  order: { id: string; order_number: string; exchange_of_order_id?: string | null },
+): Promise<string | null> {
+  const originalId = order.exchange_of_order_id;
+  let credited = false;
+  if (originalId) {
+    const { data, error } = await supabaseAdmin
+      .from("customer_payments")
+      .delete()
+      .eq("store_id", storeId)
+      .eq("order_id", originalId)
+      .eq("payment_method", EXCHANGE_CREDIT_METHOD)
+      .eq("notes", `Exchange #${order.order_number}`)
+      .select("id");
+    if (error) return `Could not reverse the due: ${error.message}`;
+    credited = (data ?? []).length > 0;
+  }
+
+  // Money recorded against the exchange itself, including dues collected on it later.
+  const { error } = await supabaseAdmin
+    .from("customer_payments")
+    .delete()
+    .eq("store_id", storeId)
+    .eq("order_id", order.id);
+  if (error) return `Could not remove the exchange's payments: ${error.message}`;
+  if (!credited || !originalId) return null;
+
+  // The original was unpaid when the credit was given. Unless it has been fully paid since, it is due again.
+  const { data: original } = await supabaseAdmin
+    .from("orders")
+    .update({ payment_status: "pending", updated_at: new Date().toISOString() })
+    .eq("id", originalId)
+    .eq("store_id", storeId)
+    .select("customer_id")
+    .single();
+  if (original?.customer_id && (await getOrderDue(storeId, original.customer_id, originalId)) <= 0.01) {
+    await supabaseAdmin.from("orders").update({ payment_status: "paid" }).eq("id", originalId);
+  }
+  return null;
 }
 
 export async function deleteOrder(
@@ -62,6 +110,8 @@ export async function deleteOrder(
     if (lock === "original") return { success: false, error: exchangeLockMessage(lock) };
 
     if (lock === "exchange") {
+      const undone = await undoExchangePayments(storeResult.storeId, order);
+      if (undone) return { success: false, error: undone };
       // Deleting an exchange undoes it: adding every line's quantity back to stock reverses both sides
       // (replacements return to the shelf, returned items leave it again).
       await moveOrderStock(orderId, order.order_items ?? [], "restock");

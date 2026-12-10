@@ -46,7 +46,7 @@ import BulkInvoiceAction from "./BulkInvoiceAction";
 import { Check, MapPin, Trash2 } from "lucide-react";
 // import AnimatedInvoice from "@/app/components/invoice/AnimatedInvoice";
 import InvoiceModal from "@/app/components/invoice/invoice";
-import { printableLines, returnedName } from "@/lib/utils/exchange";
+import { isOffDueMethod, printableLines, returnedName } from "@/lib/utils/exchange";
 import { useInvoiceData } from "@/lib/hook/useInvoiceData";
 import dataService from "@/lib/queries/dataService";
 import { useUserCurrencyIcon } from "@/lib/hook/currecncyStore/useUserCurrencyIcon";
@@ -552,7 +552,11 @@ const OrdersTable: React.FC<Props> = ({
   const renderActionButtons = (order: StoreOrder) => {
     const canTakeReturn =
       order.status === OrderStatus.DELIVERED &&
-      order.payment_status === PaymentStatus.PAID &&
+      (order.payment_status === PaymentStatus.PAID ||
+        // A due order: it needs a customer, and online COD money is still with the courier.
+        (order.payment_status === PaymentStatus.PENDING &&
+          !!order.customer_id &&
+          !(order.payment_method === "cod" && order.channel !== "pos"))) &&
       can("pos.add") &&
       (can("orders.edit") || can("orders.change_status"));
     const menuItems = [
@@ -1444,7 +1448,7 @@ const OrdersTable: React.FC<Props> = ({
           amountPaid={paidAmountByOrderId[selectedOrderForInvoice.id]}
           paymentStatus={selectedOrderForInvoice.payment_status}
           paymentMethod={
-            selectedOrderForInvoice.payment_method === "split"
+            selectedOrderForInvoice.payment_method === "split" || isOffDueMethod(selectedOrderForInvoice.payment_method)
               ? paymentMethodSummary(selectedOrderForInvoice.payment_method, selectedOrderForInvoice.payment_split)
               : (selectedOrderForInvoice.payment_method ?? undefined)
           }

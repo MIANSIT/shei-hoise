@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { EXCHANGE_CREDIT_METHOD } from "@/lib/utils/exchange";
 import { fetchAllPaged } from "@/lib/queries/utils/fetchAllPaged";
 import { loadPaymentSplits } from "@/lib/queries/orders/loadPaymentSplits";
 import { shareByMethod } from "@/lib/utils/paymentSplit";
@@ -546,6 +547,8 @@ function loadPayments(
       .gte("payment_date", fromDate)
       .lte("payment_date", toDate);
     if (branchId) query = query.eq("branch_id", branchId);
+    // A returned item's value moved onto an old due is not money.
+    if (table === "customer_payments") query = query.neq("payment_method", EXCHANGE_CREDIT_METHOD);
     return query.order("id").range(from, to) as unknown as PromiseLike<{
       data: PaymentRow[] | null;
       error: { message: string } | null;

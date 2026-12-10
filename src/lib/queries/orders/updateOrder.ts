@@ -78,7 +78,13 @@ export async function updateOrder(
     const denied = checkOrderChange(storeResult.actor, change);
     if (denied) return { success: false, error: denied };
 
-    if ((change.toStatus && change.toStatus !== change.fromStatus) || change.paymentStatusChanged) {
+    // Collecting a due only marks the order paid, which an exchange or its original allows.
+    const statusChanged = !!change.toStatus && change.toStatus !== change.fromStatus;
+    const settlingDue =
+      !statusChanged &&
+      existingOrder.payment_status === PaymentStatus.PENDING &&
+      change.toPaymentStatus === PaymentStatus.PAID;
+    if (statusChanged || (change.paymentStatusChanged && !settlingDue)) {
       const lock = (await getExchangeLocks([orderId])).get(orderId);
       if (lock) return { success: false, error: exchangeLockMessage(lock) };
     }

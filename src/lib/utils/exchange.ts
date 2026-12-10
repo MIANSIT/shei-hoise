@@ -47,9 +47,29 @@ export function returnedName(name: string, line: ExchangeLine): string {
   return Number(line.quantity) < 0 ? `Returned: ${name}` : name;
 }
 
+/** Ledger entries that move a returned item's value onto an old due. No money changes hands. */
+export const EXCHANGE_CREDIT_METHOD = "exchange_credit";
+/** An exchange order whose value went partly off a due and partly back to the customer. */
+export const EXCHANGE_CREDIT_CASH_METHOD = "exchange_credit_cash";
+
+export const EXCHANGE_CREDIT_LABELS: Record<string, string> = {
+  [EXCHANGE_CREDIT_METHOD]: "Taken off due",
+  [EXCHANGE_CREDIT_CASH_METHOD]: "Part off due, rest given back",
+};
+
+/** True for an exchange that reduced a due — takes the stored method or its printed label. */
+export function isOffDueMethod(method: string | null | undefined): boolean {
+  if (!method) return false;
+  const value = method.toLowerCase();
+  return Object.entries(EXCHANGE_CREDIT_LABELS).some(
+    ([key, label]) => value === key || value === label.toLowerCase(),
+  );
+}
+
 /** The label of an exchange order's total, printed beside the amount without its sign. */
-export function exchangeTotalLabel(total: number): string {
-  if (total > 0) return "Customer paid";
+export function exchangeTotalLabel(total: number, method?: string | null, paymentStatus?: string | null): string {
+  if (isOffDueMethod(method)) return "Return value";
+  if (total > 0) return paymentStatus && paymentStatus.toLowerCase() !== "paid" ? "Difference" : "Customer paid";
   if (total < 0) return "Returned to customer";
   return "Even exchange";
 }

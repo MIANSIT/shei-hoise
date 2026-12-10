@@ -273,7 +273,7 @@ export default function InvoiceModal(props: InvoiceModalProps) {
 
   // A return / exchange says which way the money went, so its total prints without a sign.
   const invoiceTitle = exchangeOf ? "EXCHANGE INVOICE" : "INVOICE";
-  const totalLabel = exchangeOf ? exchangeTotalLabel(totalDue) : null;
+  const totalLabel = exchangeOf ? exchangeTotalLabel(totalDue, paymentMethod, paymentStatus) : null;
   const shownTotal = exchangeOf ? Math.abs(totalDue) : totalDue;
 
   // Only worth showing when there's a genuine partial situation — an order
