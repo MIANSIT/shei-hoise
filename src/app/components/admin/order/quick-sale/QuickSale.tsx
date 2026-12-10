@@ -812,7 +812,7 @@ export default function QuickSale() {
           phone: walkInPhone.trim() || "N/A",
           address: "In-store purchase",
           city: "N/A",
-          deliveryOption: DeliveryOption.OTHER,
+          deliveryOption: DeliveryOption.IN_SHOP,
           email: "",
           postal_code: "",
           customer_id: customerId,
@@ -834,7 +834,7 @@ export default function QuickSale() {
           isDueSale && dueAmount > 0.01 ? PaymentStatus.PENDING : PaymentStatus.PAID,
         paymentMethod,
         paymentSplit: isSplit ? splitParts : null,
-        deliveryOption: DeliveryOption.OTHER,
+        deliveryOption: DeliveryOption.IN_SHOP,
         // Quick Sale orders are created already DELIVERED, so the Delivery
         // Courier field locks immediately and can never be set afterward —
         // "shop" (the built-in in-store pickup courier every store gets,

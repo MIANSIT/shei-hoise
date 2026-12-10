@@ -12,6 +12,7 @@ import {
 } from "@/lib/permissions/server";
 import { handleOrderReturned } from "@/lib/queries/orders/handleOrderReturned";
 import { moveOrderStock, stockOpsForStatusChange, type OrderStockOp } from "./orderStock";
+import { exchangeLockMessage, getExchangeLocks } from "./exchangeLock";
 
 export interface UpdateOrderData {
   status?: OrderStatus;
@@ -76,6 +77,11 @@ export async function updateOrder(
     };
     const denied = checkOrderChange(storeResult.actor, change);
     if (denied) return { success: false, error: denied };
+
+    if ((change.toStatus && change.toStatus !== change.fromStatus) || change.paymentStatusChanged) {
+      const lock = (await getExchangeLocks([orderId])).get(orderId);
+      if (lock) return { success: false, error: exchangeLockMessage(lock) };
+    }
 
     // A paid order becoming returned auto-flips to refunded — this is what
     // makes the dashboard's payment_status-keyed revenue math correctly

@@ -1,3 +1,4 @@
+import { printableLines, returnedName } from "@/lib/utils/exchange";
 import { StoreOrder } from "@/lib/types/order";
 import { getCurrencySymbol, getValidCurrency } from "@/lib/utils/currency";
 import { InvoicePdfData } from "@/lib/utils/invoicePdfHelpers";
@@ -31,8 +32,9 @@ export function buildInvoiceRequestData(
       contact: customerPhone,
       address: customerAddress,
     },
-    products: order.order_items.map((item) => ({
-      name: giftName(item.product_name, item, getCurrencySymbol(order.currency)),
+    exchangeOf: order.exchange_of_order_number ?? null,
+    products: printableLines(order.order_items).map((item) => ({
+      name: returnedName(giftName(item.product_name, item, getCurrencySymbol(order.currency)), item),
       qty: item.quantity,
       price: invoiceUnitPrice(item),
     })),

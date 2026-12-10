@@ -1,5 +1,6 @@
 "use client";
 
+import { exchangeTotalLabel } from "@/lib/utils/exchange";
 import React, { useRef, useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -213,6 +214,8 @@ interface InvoiceModalProps {
   showPDFButton?: boolean;
   /** Called after the invoice was printed, POS-printed or downloaded (e.g. to mark the order printed). */
   onPrinted?: () => void;
+  /** A return / exchange: the original order number. totalDue may then be negative (money given back). */
+  exchangeOf?: string | null;
 }
 
 // ─── Main Component ───────────────────────────────────────────────────────────
@@ -244,6 +247,7 @@ export default function InvoiceModal(props: InvoiceModalProps) {
     showPOSButton = true,
     showPDFButton = true,
     onPrinted,
+    exchangeOf = null,
   } = props;
 
   const { notification } = App.useApp();
@@ -266,6 +270,11 @@ export default function InvoiceModal(props: InvoiceModalProps) {
 
   const formattedPaymentStatus = formatStatus(paymentStatus);
   const formattedOrderStatus = formatStatus(orderStatus);
+
+  // A return / exchange says which way the money went, so its total prints without a sign.
+  const invoiceTitle = exchangeOf ? "EXCHANGE INVOICE" : "INVOICE";
+  const totalLabel = exchangeOf ? exchangeTotalLabel(totalDue) : null;
+  const shownTotal = exchangeOf ? Math.abs(totalDue) : totalDue;
 
   // Only worth showing when there's a genuine partial situation — an order
   // with no advance recorded (the common case) stays exactly as it was.
@@ -327,8 +336,9 @@ export default function InvoiceModal(props: InvoiceModalProps) {
             ${store.email ? `<p>✉️ ${store.email}</p>` : ""}
           </div>
           <div class="invoice-info">
-            <h2>INVOICE</h2>
+            <h2>${invoiceTitle}</h2>
             <p><strong>Invoice #:</strong> ${orderId}</p>
+            ${exchangeOf ? `<p><strong>Exchange of:</strong> ${exchangeOf}</p>` : ""}
             <p><strong>Payment:</strong> ${formattedPaymentStatus}</p>
             <p><strong>Order:</strong> ${formattedOrderStatus}</p>
           </div>
@@ -412,8 +422,8 @@ export default function InvoiceModal(props: InvoiceModalProps) {
           }
           ${additionalChargesHTML}
           <div class="summary-row total">
-            <span>GRAND TOTAL:</span>
-            <span>${currencyIcon}${totalDue.toFixed(2)}</span>
+            <span>${totalLabel ?? "GRAND TOTAL"}:</span>
+            <span>${currencyIcon}${shownTotal.toFixed(2)}</span>
           </div>
           ${
             hasAdvancePayment
@@ -575,6 +585,7 @@ export default function InvoiceModal(props: InvoiceModalProps) {
           memberNumber,
           additionalCharges,
           totalDue,
+          exchangeOf,
           paymentStatus,
           paymentMethod,
           orderStatus,
@@ -744,6 +755,7 @@ export default function InvoiceModal(props: InvoiceModalProps) {
 
     <div class="center bold" style="margin-bottom:3px">RECEIPT</div>
     <div class="row"><span>Invoice #:</span><span>${orderId}</span></div>
+    ${exchangeOf ? `<div class="row"><span>Exchange of:</span><span>${exchangeOf}</span></div>` : ""}
     <div class="row"><span>Date:</span><span>${dateStr}</span></div>
     <div class="row"><span>Time:</span><span>${timeStr}</span></div>
 
@@ -778,8 +790,8 @@ export default function InvoiceModal(props: InvoiceModalProps) {
     ${additionalChargesRows}
 
     <div class="total-row">
-      <span>TOTAL:</span>
-      <span>${displayCurrency}${totalDue.toFixed(2)}</span>
+      <span>${totalLabel ?? "TOTAL"}:</span>
+      <span>${displayCurrency}${shownTotal.toFixed(2)}</span>
     </div>
     ${
       hasAdvancePayment
@@ -929,7 +941,7 @@ export default function InvoiceModal(props: InvoiceModalProps) {
                     <div className="inline-flex items-center gap-2 bg-white/20 rounded-xl px-3 py-1.5 mb-3">
                       <FileText className="w-4 h-4 text-white" />
                       <span className="text-white font-bold text-sm tracking-wide">
-                        INVOICE
+                        {invoiceTitle}
                       </span>
                     </div>
                     <div className="space-y-1.5">
@@ -939,6 +951,9 @@ export default function InvoiceModal(props: InvoiceModalProps) {
                           {orderId}
                         </span>
                       </div>
+                      {exchangeOf && (
+                        <p className="text-xs text-blue-100">Exchange of #{exchangeOf}</p>
+                      )}
                       <div className="flex sm:justify-end items-center gap-2">
                         <StatusBadge
                           status={paymentStatus}
@@ -1137,11 +1152,11 @@ export default function InvoiceModal(props: InvoiceModalProps) {
 
                       <div className="pt-3 mt-1 border-t border-border flex justify-between items-center">
                         <span className="font-semibold text-foreground text-sm sm:text-base">
-                          Grand Total
+                          {totalLabel ?? "Grand Total"}
                         </span>
                         <span className="font-bold text-blue-600 dark:text-blue-400 text-base sm:text-lg font-mono">
                           {currencyIcon}
-                          {totalDue.toFixed(2)}
+                          {shownTotal.toFixed(2)}
                         </span>
                       </div>
 

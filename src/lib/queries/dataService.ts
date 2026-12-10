@@ -192,6 +192,7 @@ const getStoreOrdersImpl = async (
   }
   if (filters?.customerPhone) normalizedFilters.customerPhone = filters.customerPhone;
   if (filters?.dueOnly) normalizedFilters.dueOnly = true;
+  if (filters?.courier) normalizedFilters.courier = filters.courier;
 
   return originalGetStoreOrders(
     storeId,

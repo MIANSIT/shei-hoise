@@ -15,6 +15,7 @@ import {
 import { recordOrderOutcome } from "@/lib/utils/riskScoring";
 import { handleOrderReturned } from "@/lib/queries/orders/handleOrderReturned";
 import { moveOrderStock, stockOpsForStatusChange } from "./orderStock";
+import { exchangeLockMessage, getExchangeLocks } from "./exchangeLock";
 
 export interface BulkUpdateData {
   orderIds: string[];
@@ -119,6 +120,14 @@ export async function bulkUpdateOrders(
     for (const { order, change } of changesByOrder) {
       const denied = checkOrderChange(storeResult.actor, change);
       if (denied) return { success: false, error: `#${order.order_number}: ${denied}` };
+    }
+
+    if (status || payment_status) {
+      const locks = await getExchangeLocks(updateData.orderIds);
+      for (const { order } of changesByOrder) {
+        const lock = locks.get(order.id);
+        if (lock) return { success: false, error: `#${order.order_number}: ${exchangeLockMessage(lock)}` };
+      }
     }
 
     // Prepare update data with proper typing

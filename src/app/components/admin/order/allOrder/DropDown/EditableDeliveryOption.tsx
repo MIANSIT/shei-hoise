@@ -15,6 +15,7 @@ const DELIVERY_OPTIONS = [
   { value: "other", label: "Other" },
   { value: "inside dhaka", label: "Inside Dhaka" },
   { value: "outside dhaka", label: "Outside Dhaka" },
+  { value: "in shop", label: "In shop" },
 ];
 
 const DeliveryOptionSelect: React.FC<{

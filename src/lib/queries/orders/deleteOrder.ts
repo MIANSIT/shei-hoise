@@ -9,6 +9,7 @@ import {
 } from "@/lib/permissions/server";
 import { OrderStatus } from "@/lib/types/enums";
 import { moveOrderStock } from "./orderStock";
+import { exchangeLockMessage, getExchangeLocks } from "./exchangeLock";
 
 // Statuses whose stock still sits in quantity_reserved (order creation
 // reserves it immediately, regardless of payment status — see
@@ -57,7 +58,14 @@ export async function deleteOrder(
       return { success: false, error: BRANCH_SCOPE_ERROR };
     }
 
-    if (RESERVED_STATUSES.includes(order.status)) {
+    const lock = (await getExchangeLocks([orderId])).get(orderId);
+    if (lock === "original") return { success: false, error: exchangeLockMessage(lock) };
+
+    if (lock === "exchange") {
+      // Deleting an exchange undoes it: adding every line's quantity back to stock reverses both sides
+      // (replacements return to the shelf, returned items leave it again).
+      await moveOrderStock(orderId, order.order_items ?? [], "restock");
+    } else if (RESERVED_STATUSES.includes(order.status)) {
       await releaseReservedStock(orderId);
     }
 

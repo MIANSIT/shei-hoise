@@ -52,6 +52,10 @@ export interface ReceiptPdfData {
   /** Tax on the order — printed only when > 0. */
   tax?: number;
   total: number;
+  /** A return / exchange: the original order number, printed above the items. */
+  exchangeOf?: string;
+  /** Replaces the word "TOTAL". */
+  totalLabel?: string;
   paymentLabel: string;
   /** A split payment: what came in by each method, one line each under "Payment". */
   paymentParts?: { label: string; amount: number }[];
@@ -215,6 +219,7 @@ function drawReceiptCopy(
   const block = data.customerBlock;
   const dueRepeatsCustomer = data.due != null && data.due > 0.01 && !!(data.customerName || data.customerPhone);
   const blockLines = [
+    data.exchangeOf ? { text: `Exchange of #${data.exchangeOf}`, bold: true } : null,
     block?.memberNumber ? { text: `Member ID: ${block.memberNumber}`, bold: true } : null,
     !dueRepeatsCustomer && block?.name ? { text: block.name, bold: true } : null,
     !dueRepeatsCustomer && block?.phone ? { text: `Phone: ${block.phone}`, bold: false } : null,
@@ -264,7 +269,7 @@ function drawReceiptCopy(
   // clearance above its baseline than the ~3.6mm row height those use, or
   // its taller glyphs poke up through the dashed line just above.
   y += 3.2;
-  y = totalRow(doc, y, "TOTAL", amountText(data.currencyIcon, data.total), true, 9, bengaliLoaded);
+  y = totalRow(doc, y, data.totalLabel ?? "TOTAL", amountText(data.currencyIcon, data.total), true, 9, bengaliLoaded);
   y = totalRow(doc, y, "Payment", data.paymentLabel, false, 7.5, bengaliLoaded);
   for (const part of data.paymentParts ?? []) {
     y = totalRow(doc, y, `  ${part.label}`, amountText(data.currencyIcon, part.amount), false, 7.5, bengaliLoaded);

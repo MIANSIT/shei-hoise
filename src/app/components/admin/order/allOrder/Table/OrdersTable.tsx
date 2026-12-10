@@ -30,6 +30,7 @@ import DataTable from "@/app/components/admin/common/DataTable";
 import { getCurrencySymbol, getValidCurrency } from "@/lib/utils/currency";
 import {
   EditOutlined,
+  SwapOutlined,
   DeleteOutlined,
   FileTextOutlined,
   CopyOutlined,
@@ -45,6 +46,7 @@ import BulkInvoiceAction from "./BulkInvoiceAction";
 import { Check, MapPin, Trash2 } from "lucide-react";
 // import AnimatedInvoice from "@/app/components/invoice/AnimatedInvoice";
 import InvoiceModal from "@/app/components/invoice/invoice";
+import { printableLines, returnedName } from "@/lib/utils/exchange";
 import { useInvoiceData } from "@/lib/hook/useInvoiceData";
 import dataService from "@/lib/queries/dataService";
 import { useUserCurrencyIcon } from "@/lib/hook/currecncyStore/useUserCurrencyIcon";
@@ -279,8 +281,17 @@ const OrdersTable: React.FC<Props> = ({
     );
   };
 
+  const handleExchange = (order: StoreOrder) => {
+    router.push(`/dashboard/orders/exchange/${order.order_number}`);
+  };
+
   const handleDelete = (order: StoreOrder) => {
-    if (order.status !== OrderStatus.CANCELLED && order.status !== OrderStatus.RETURNED) {
+    // A return / exchange is undone by deleting it, so it needs no cancel step first.
+    if (
+      !order.exchange_of_order_id &&
+      order.status !== OrderStatus.CANCELLED &&
+      order.status !== OrderStatus.RETURNED
+    ) {
       notification.warning({
         title: t.admin.orderCannotDeleteTitle,
         description: `Order #${order.order_number} is "${order.status}". Please cancel or mark the order returned first to restore stock before deleting.`,
@@ -539,8 +550,16 @@ const OrdersTable: React.FC<Props> = ({
   );
 
   const renderActionButtons = (order: StoreOrder) => {
+    const canTakeReturn =
+      order.status === OrderStatus.DELIVERED &&
+      order.payment_status === PaymentStatus.PAID &&
+      can("pos.add") &&
+      (can("orders.edit") || can("orders.change_status"));
     const menuItems = [
-      ...(can("orders.edit")
+      ...(canTakeReturn
+        ? [{ key: "exchange", icon: <SwapOutlined />, label: t.admin.exAction, onClick: () => handleExchange(order) }]
+        : []),
+      ...(can("orders.edit") && !order.exchange_of_order_id
         ? [{ key: "edit", icon: <EditOutlined />, label: t.admin.orderEditAction, onClick: () => handleEdit(order) }]
         : []),
       ...(can("orders.delete")
@@ -1390,8 +1409,12 @@ const OrdersTable: React.FC<Props> = ({
             contact: getCustomerPhone(selectedOrderForInvoice),
             address: getFullAddress(selectedOrderForInvoice),
           }}
-          products={selectedOrderForInvoice.order_items.map((item) => ({
-            name: giftName(item.product_name, item, getCurrencySymbol(selectedOrderForInvoice.currency)),
+          exchangeOf={selectedOrderForInvoice.exchange_of_order_number}
+          products={printableLines(selectedOrderForInvoice.order_items).map((item) => ({
+            name: returnedName(
+              giftName(item.product_name, item, getCurrencySymbol(selectedOrderForInvoice.currency)),
+              item,
+            ),
             qty: item.quantity,
             price: invoiceUnitPrice(item),
           }))}

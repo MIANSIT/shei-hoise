@@ -15,6 +15,7 @@ import {
 } from "@/lib/utils/invoicePdfHelpers";
 import { enableBengaliText } from "@/lib/pdf/bengaliPdfText";
 import { splitGiftNote } from "@/lib/utils/giftLine";
+import { exchangeTotalLabel } from "@/lib/utils/exchange";
 import { loadBengaliFontServer } from "@/lib/pdf/bengaliFontServer";
 
 import { formatDate } from "@/lib/utils/formatDate";
@@ -34,6 +35,8 @@ interface InvoiceRequest {
   memberNumber?: string | null;
   additionalCharges?: AdditionalCharge[];
   totalDue: number;
+  /** A return / exchange: the original order number. totalDue may then be negative. */
+  exchangeOf?: string | null;
   paymentStatus?: string;
   paymentMethod?: string;
   orderStatus?: string;
@@ -90,6 +93,7 @@ async function generateA4PDF(body: Omit<InvoiceRequest, "type">) {
     memberNumber = null,
     additionalCharges = [],
     totalDue,
+    exchangeOf = null,
     paymentStatus = "Pending",
     paymentMethod = "N/A",
     orderStatus = "Processing",
@@ -163,7 +167,7 @@ async function generateA4PDF(body: Omit<InvoiceRequest, "type">) {
   pdf.setFontSize(20);
   pdf.setFont("helvetica", "bold");
   pdf.setTextColor(29, 78, 216);
-  const invoiceTitle = "INVOICE";
+  const invoiceTitle = exchangeOf ? "EXCHANGE INVOICE" : "INVOICE";
   const invoiceTitleWidth = pdf.getTextWidth(invoiceTitle);
   pdf.text(invoiceTitle, pageWidth - margin - invoiceTitleWidth, margin);
 
@@ -173,6 +177,7 @@ async function generateA4PDF(body: Omit<InvoiceRequest, "type">) {
 
   const invoiceDetails = [
     { label: "Invoice #", value: orderId },
+    ...(exchangeOf ? [{ label: "Exchange of", value: exchangeOf }] : []),
     {
       label: "Currency",
       value: CURRENCY_NAMES[currency as Currency] || "Taka",
@@ -329,8 +334,8 @@ async function generateA4PDF(body: Omit<InvoiceRequest, "type">) {
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(14);
   pdf.setTextColor(29, 78, 216);
-  pdf.text("GRAND TOTAL", summaryX, summaryY);
-  pdf.text(`${totalDue.toFixed(2)}`, pageWidth - margin, summaryY, {
+  pdf.text(exchangeOf ? exchangeTotalLabel(totalDue).toUpperCase() : "GRAND TOTAL", summaryX, summaryY);
+  pdf.text(`${(exchangeOf ? Math.abs(totalDue) : totalDue).toFixed(2)}`, pageWidth - margin, summaryY, {
     align: "right",
   });
 
@@ -440,6 +445,7 @@ async function generatePOSPDF(body: Omit<InvoiceRequest, "type">) {
     memberDiscount = 0,
     additionalCharges = [],
     totalDue,
+    exchangeOf = null,
     paymentStatus = "Pending",
     paymentMethod = "N/A",
     orderStatus = "Processing",
@@ -515,13 +521,18 @@ async function generatePOSPDF(body: Omit<InvoiceRequest, "type">) {
   // ==================== INVOICE HEADER ====================
   pdf.setFontSize(10);
   pdf.setFont("courier", "bold");
-  pdf.text("INVOICE", pageWidth / 2, y, { align: "center" });
+  pdf.text(exchangeOf ? "EXCHANGE" : "INVOICE", pageWidth / 2, y, { align: "center" });
   y += 4;
 
   pdf.setFontSize(8);
   pdf.setFont("courier", "normal");
   pdf.text(`#${orderId}`, pageWidth / 2, y, { align: "center" });
   y += 3;
+
+  if (exchangeOf) {
+    pdf.text(`Exchange of #${exchangeOf}`, pageWidth / 2, y, { align: "center" });
+    y += 3;
+  }
 
   pdf.text(
     `${orderDateStr} ${orderTimeStr}`,
@@ -692,8 +703,8 @@ async function generatePOSPDF(body: Omit<InvoiceRequest, "type">) {
 
   pdf.setFont("courier", "bold");
   pdf.setFontSize(10);
-  pdf.text("TOTAL:", summaryLabelX, y);
-  pdf.text(`${totalDue.toFixed(2)}`, summaryValueX, y, { align: "right" });
+  pdf.text(exchangeOf ? `${exchangeTotalLabel(totalDue)}:` : "TOTAL:", summaryLabelX, y);
+  pdf.text(`${(exchangeOf ? Math.abs(totalDue) : totalDue).toFixed(2)}`, summaryValueX, y, { align: "right" });
   y += 4;
 
   y += 2;

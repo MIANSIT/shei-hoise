@@ -32,6 +32,8 @@ export enum DeliveryOption {
   OTHER = "other",
   INSIDE_DHAKA = "inside dhaka",
   OUTSIDE_DHAKA = "outside dhaka",
+  /** Bought at the counter (Quick Sale, return / exchange): nothing to deliver. */
+  IN_SHOP = "in shop",
 }
 export enum StockFilter {
   ALL = "all",

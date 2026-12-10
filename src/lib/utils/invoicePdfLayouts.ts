@@ -1,3 +1,4 @@
+import { exchangeTotalLabel } from "@/lib/utils/exchange";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { CURRENCY_NAMES } from "@/lib/types/enums";
@@ -30,6 +31,13 @@ function fitItemName(pdf: jsPDF, name: string, maxChars: number, width: number):
 // Shared across all three densities — an order counts as "having an
 // advance" only when something's been paid but it doesn't cover the full
 // total; a fully-paid or fully-unpaid order shows just the normal total.
+/** The total's wording: an exchange says which way the money went and drops the sign. */
+function totalText(data: InvoicePdfData): { label: string; amount: string } {
+  return data.exchangeOf
+    ? { label: exchangeTotalLabel(data.totalDue).toUpperCase(), amount: Math.abs(data.totalDue).toFixed(2) }
+    : { label: "GRAND TOTAL", amount: data.totalDue.toFixed(2) };
+}
+
 function getAdvanceInfo(data: InvoicePdfData) {
   const amountPaid = data.amountPaid ?? 0;
   const hasAdvance = amountPaid > 0 && amountPaid < data.totalDue;
@@ -82,7 +90,7 @@ export function drawFullInvoice(
   pdf.setFontSize(20);
   pdf.setFont("helvetica", "bold");
   pdf.setTextColor(29, 78, 216);
-  const invoiceTitle = "INVOICE";
+  const invoiceTitle = data.exchangeOf ? "EXCHANGE INVOICE" : "INVOICE";
   const invoiceTitleWidth = pdf.getTextWidth(invoiceTitle);
   pdf.text(invoiceTitle, pageWidth - margin - invoiceTitleWidth, margin);
 
@@ -92,6 +100,7 @@ export function drawFullInvoice(
 
   const invoiceDetails = [
     { label: "Invoice #", value: data.orderId },
+    ...(data.exchangeOf ? [{ label: "Exchange of", value: data.exchangeOf }] : []),
     { label: "Currency", value: CURRENCY_NAMES[data.currency] || "Taka" },
     { label: "Payment Status", value: formatStatus(data.paymentStatus ?? "pending") },
     { label: "Order Status", value: formatStatus(data.orderStatus ?? "processing") },
@@ -228,8 +237,8 @@ export function drawFullInvoice(
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(14);
   pdf.setTextColor(29, 78, 216);
-  pdf.text("GRAND TOTAL", summaryX, summaryY);
-  pdf.text(`${data.totalDue.toFixed(2)}`, pageWidth - margin, summaryY, { align: "right" });
+  pdf.text(totalText(data).label, summaryX, summaryY);
+  pdf.text(`${totalText(data).amount}`, pageWidth - margin, summaryY, { align: "right" });
   summaryY += 6;
 
   const { hasAdvance, amountPaid, remainingBalance } = getAdvanceInfo(data);
@@ -338,7 +347,7 @@ export function drawCompactInvoice(
 
   pdf.setFontSize(10);
   pdf.setTextColor(0, 0, 0);
-  const invoiceLabel = `Invoice #${data.orderId}`;
+  const invoiceLabel = `${data.exchangeOf ? "Exchange" : "Invoice"} #${data.orderId}`;
   pdf.text(invoiceLabel, pageWidth - margin - pdf.getTextWidth(invoiceLabel), y);
   y += 5;
 
@@ -427,8 +436,8 @@ export function drawCompactInvoice(
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(10.5);
   pdf.setTextColor(29, 78, 216);
-  pdf.text("GRAND TOTAL", margin, y);
-  pdf.text(data.totalDue.toFixed(2), pageWidth - margin, y, { align: "right" });
+  pdf.text(totalText(data).label, margin, y);
+  pdf.text(totalText(data).amount, pageWidth - margin, y, { align: "right" });
   pdf.setTextColor(0, 0, 0);
   pdf.setFont("helvetica", "normal");
   y += 4.5;
@@ -541,7 +550,7 @@ export function drawMiniSlip(
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(10.5);
   pdf.setTextColor(29, 78, 216);
-  pdf.text(`Total: ${data.totalDue.toFixed(2)}`, cellX + pad, y);
+  pdf.text(`${data.exchangeOf ? totalText(data).label : "Total"}: ${totalText(data).amount}`, cellX + pad, y);
   pdf.setTextColor(0, 0, 0);
   pdf.setFont("helvetica", "normal");
 

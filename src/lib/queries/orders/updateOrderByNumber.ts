@@ -11,6 +11,7 @@ import {
   type OrderChange,
 } from "@/lib/permissions/server";
 import { adjustOrderLineStock, moveOrderStock, stockOpsForStatusChange } from "./orderStock";
+import { exchangeLockMessage, getExchangeLocks } from "./exchangeLock";
 import { computeMemberDiscount } from "@/lib/queries/membership/memberDiscountCore";
 import { evaluateAutoMembership } from "@/lib/queries/membership/memberAutoAssign";
 import { asFreeLine, giftValue, isGiftLine } from "@/lib/utils/giftLine";
@@ -115,6 +116,9 @@ export async function updateOrderByNumber(
         error: `Order not found: ${fetchError.message}`,
       };
     }
+
+    const lock = (await getExchangeLocks([orderId])).get(orderId);
+    if (lock) return { success: false, error: exchangeLockMessage(lock) };
 
     // A member discount is re-worked out from the customer's membership and the
     // order's items as saved here: what the screen sent can be at most what it is worth.

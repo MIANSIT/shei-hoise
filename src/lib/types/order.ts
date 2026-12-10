@@ -78,6 +78,8 @@ export interface OrderItem {
   invoice_unit_price?: number | null;
   /** Set on a gift line: the usual price of one unit — see OrderProduct.gift_unit_price. */
   gift_unit_price?: number | null;
+  /** The original line a returned (negative) or written-off line belongs to — see exchange.ts. */
+  return_of_item_id?: string | null;
   products?: OrderItemProduct | null;
   product_variants?: OrderItemVariant | null;
   discounted_price?: number;
@@ -94,6 +96,9 @@ export interface StoreOrder {
   order_number: string;
   customer_id: string | null;
   store_id: string;
+  /** Set on a return / exchange order: the order the items came back from. */
+  exchange_of_order_id?: string | null;
+  exchange_of_order_number?: string | null;
   /** Stores with branches: the branch fulfilling this order. */
   branch_id?: string | null;
   /** No branch had every item when the order came in. */

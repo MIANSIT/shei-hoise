@@ -8,6 +8,7 @@ import { resolveOrderInvoiceDate } from "./orderInvoiceDate";
 import { branchReceiptLines, type InvoiceBranch } from "./invoiceStore";
 import { invoiceTotals, invoiceUnitPrice } from "./invoicePrice";
 import { giftName } from "./giftLine";
+import { exchangeTotalLabel, printableLines, returnedName } from "./exchange";
 
 /**
  * Rebuilds the same 58mm thermal receipt Quick Sale printed at checkout,
@@ -65,12 +66,21 @@ export async function buildReceiptPdfSetForOrder(
       resolveOrderInvoiceDate(order.order_date, order.created_at) ?? order.created_at,
     ).toLocaleString(),
     orderNumber: order.order_number,
-    items: order.order_items.map((item) => ({
-      name: giftName(
-        item.product_name +
-          (item.variant_details?.variant_name ? ` (${item.variant_details.variant_name})` : ""),
+    ...(order.exchange_of_order_number
+      ? {
+          exchangeOf: order.exchange_of_order_number,
+          totalLabel: exchangeTotalLabel(order.total_amount),
+        }
+      : {}),
+    items: printableLines(order.order_items).map((item) => ({
+      name: returnedName(
+        giftName(
+          item.product_name +
+            (item.variant_details?.variant_name ? ` (${item.variant_details.variant_name})` : ""),
+          item,
+          currencyIcon,
+        ),
         item,
-        currencyIcon,
       ),
       qty: item.quantity,
       amount: invoiceUnitPrice(item) * item.quantity,
@@ -82,7 +92,7 @@ export async function buildReceiptPdfSetForOrder(
     additionalCharges: printed.additionalCharges,
     deliveryCharge: order.shipping_fee ?? 0,
     tax: order.tax_amount ?? 0,
-    total: order.total_amount,
+    total: order.exchange_of_order_number ? Math.abs(order.total_amount) : order.total_amount,
     paymentLabel:
       (order.payment_method && PAYMENT_LABELS[order.payment_method]) ||
       order.payment_method ||
