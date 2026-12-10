@@ -1,5 +1,6 @@
 "use client";
 
+import { invoiceDue } from "@/lib/utils/invoiceDue";
 import { exchangeTotalLabel } from "@/lib/utils/exchange";
 import React, { useRef, useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
@@ -276,10 +277,7 @@ export default function InvoiceModal(props: InvoiceModalProps) {
   const totalLabel = exchangeOf ? exchangeTotalLabel(totalDue, paymentMethod, paymentStatus) : null;
   const shownTotal = exchangeOf ? Math.abs(totalDue) : totalDue;
 
-  // Only worth showing when there's a genuine partial situation — an order
-  // with no advance recorded (the common case) stays exactly as it was.
-  const hasAdvancePayment = amountPaid > 0 && amountPaid < totalDue;
-  const remainingBalance = Math.max(0, totalDue - amountPaid);
+  const payment = invoiceDue(totalDue, amountPaid, paymentStatus);
 
   // Reset copied
   useEffect(() => {
@@ -426,14 +424,14 @@ export default function InvoiceModal(props: InvoiceModalProps) {
             <span>${currencyIcon}${shownTotal.toFixed(2)}</span>
           </div>
           ${
-            hasAdvancePayment
+            payment.show
               ? `<div class="summary-row">
             <span>Paid:</span>
             <span>${currencyIcon}${amountPaid.toFixed(2)}</span>
           </div>
           <div class="summary-row" style="font-weight:bold;color:#dc2626;">
-            <span>Remaining Balance:</span>
-            <span>${currencyIcon}${remainingBalance.toFixed(2)}</span>
+            <span>Due:</span>
+            <span>${currencyIcon}${payment.due.toFixed(2)}</span>
           </div>`
               : ""
           }
@@ -585,6 +583,7 @@ export default function InvoiceModal(props: InvoiceModalProps) {
           memberNumber,
           additionalCharges,
           totalDue,
+          amountPaid,
           exchangeOf,
           paymentStatus,
           paymentMethod,
@@ -794,9 +793,9 @@ export default function InvoiceModal(props: InvoiceModalProps) {
       <span>${displayCurrency}${shownTotal.toFixed(2)}</span>
     </div>
     ${
-      hasAdvancePayment
+      payment.show
         ? `<div class="row"><span>Paid:</span><span>${displayCurrency}${amountPaid.toFixed(2)}</span></div>
-    <div class="row bold"><span>Remaining Balance:</span><span>${displayCurrency}${remainingBalance.toFixed(2)}</span></div>`
+    <div class="row bold"><span>Due:</span><span>${displayCurrency}${payment.due.toFixed(2)}</span></div>`
         : ""
     }
 
@@ -1160,7 +1159,7 @@ export default function InvoiceModal(props: InvoiceModalProps) {
                         </span>
                       </div>
 
-                      {hasAdvancePayment && (
+                      {payment.show && (
                         <>
                           <div className="flex justify-between items-center text-sm text-muted-foreground">
                             <span>Paid</span>
@@ -1170,10 +1169,10 @@ export default function InvoiceModal(props: InvoiceModalProps) {
                             </span>
                           </div>
                           <div className="flex justify-between items-center text-sm font-semibold text-rose-600 dark:text-rose-400">
-                            <span>Remaining Balance</span>
+                            <span>Due</span>
                             <span className="font-mono">
                               {currencyIcon}
-                              {remainingBalance.toFixed(2)}
+                              {payment.due.toFixed(2)}
                             </span>
                           </div>
                         </>

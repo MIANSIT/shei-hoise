@@ -1,3 +1,4 @@
+import { invoiceDue } from "@/lib/utils/invoiceDue";
 import { exchangeTotalLabel } from "@/lib/utils/exchange";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -36,12 +37,6 @@ function totalText(data: InvoicePdfData): { label: string; amount: string } {
   return data.exchangeOf
     ? { label: exchangeTotalLabel(data.totalDue, data.paymentMethod, data.paymentStatus).toUpperCase(), amount: Math.abs(data.totalDue).toFixed(2) }
     : { label: "GRAND TOTAL", amount: data.totalDue.toFixed(2) };
-}
-
-function getAdvanceInfo(data: InvoicePdfData) {
-  const amountPaid = data.amountPaid ?? 0;
-  const hasAdvance = amountPaid > 0 && amountPaid < data.totalDue;
-  return { hasAdvance, amountPaid, remainingBalance: Math.max(0, data.totalDue - amountPaid) };
 }
 
 // ==================== 1-PER-PAGE: FULL INVOICE ====================
@@ -241,19 +236,19 @@ export function drawFullInvoice(
   pdf.text(`${totalText(data).amount}`, pageWidth - margin, summaryY, { align: "right" });
   summaryY += 6;
 
-  const { hasAdvance, amountPaid, remainingBalance } = getAdvanceInfo(data);
-  if (hasAdvance) {
+  const payment = invoiceDue(data.totalDue, data.amountPaid, data.paymentStatus);
+  if (payment.show) {
     pdf.setFont("helvetica", "normal");
     pdf.setFontSize(11);
     pdf.setTextColor(0, 0, 0);
     pdf.text("Paid", summaryX, summaryY);
-    pdf.text(`${amountPaid.toFixed(2)}`, pageWidth - margin, summaryY, { align: "right" });
+    pdf.text(`${payment.paid.toFixed(2)}`, pageWidth - margin, summaryY, { align: "right" });
     summaryY += 5;
 
     pdf.setFont("helvetica", "bold");
     pdf.setTextColor(220, 38, 38);
-    pdf.text("Remaining Balance", summaryX, summaryY);
-    pdf.text(`${remainingBalance.toFixed(2)}`, pageWidth - margin, summaryY, { align: "right" });
+    pdf.text("Due", summaryX, summaryY);
+    pdf.text(`${payment.due.toFixed(2)}`, pageWidth - margin, summaryY, { align: "right" });
     summaryY += 6;
   }
 
@@ -411,7 +406,7 @@ export function drawCompactInvoice(
   y += 4.5;
 
   // Totals
-  const { hasAdvance, amountPaid, remainingBalance } = getAdvanceInfo(data);
+  const payment = invoiceDue(data.totalDue, data.amountPaid, data.paymentStatus);
   pdf.setFontSize(9);
   pdf.text("Subtotal", margin, y);
   pdf.text(data.subtotal.toFixed(2), pageWidth - margin, y, { align: "right" });
@@ -442,12 +437,12 @@ export function drawCompactInvoice(
   pdf.setFont("helvetica", "normal");
   y += 4.5;
 
-  if (hasAdvance) {
+  if (payment.show) {
     pdf.setFontSize(8.5);
-    pdf.text(`Paid: ${amountPaid.toFixed(2)}`, margin, y);
+    pdf.text(`Paid: ${payment.paid.toFixed(2)}`, margin, y);
     pdf.setFont("helvetica", "bold");
     pdf.setTextColor(220, 38, 38);
-    const remainingText = `Remaining: ${remainingBalance.toFixed(2)}`;
+    const remainingText = `Due: ${payment.due.toFixed(2)}`;
     pdf.text(remainingText, pageWidth - margin - pdf.getTextWidth(remainingText), y);
     pdf.setTextColor(0, 0, 0);
     pdf.setFont("helvetica", "normal");
@@ -546,7 +541,7 @@ export function drawMiniSlip(
   }
   y += 1.5;
 
-  const { hasAdvance, remainingBalance } = getAdvanceInfo(data);
+  const payment = invoiceDue(data.totalDue, data.amountPaid, data.paymentStatus);
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(10.5);
   pdf.setTextColor(29, 78, 216);
@@ -559,11 +554,11 @@ export function drawMiniSlip(
   pdf.text(formatStatus(data.paymentStatus ?? "pending"), cellX + cellW - pad - pdf.getTextWidth(formatStatus(data.paymentStatus ?? "pending")), y);
   pdf.setTextColor(0, 0, 0);
 
-  if (hasAdvance) {
+  if (payment.show) {
     y += 4;
     pdf.setFontSize(7.5);
     pdf.setTextColor(220, 38, 38);
-    pdf.text(`Due: ${remainingBalance.toFixed(2)}`, cellX + pad, y);
+    pdf.text(`Due: ${payment.due.toFixed(2)}`, cellX + pad, y);
     pdf.setTextColor(0, 0, 0);
   }
 }

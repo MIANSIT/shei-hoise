@@ -1,3 +1,4 @@
+import { invoiceDue } from "@/lib/utils/invoiceDue";
 import { getActor } from "@/lib/permissions/server";
 import { NextRequest, NextResponse } from "next/server";
 import { jsPDF } from "jspdf";
@@ -35,6 +36,7 @@ interface InvoiceRequest {
   memberNumber?: string | null;
   additionalCharges?: AdditionalCharge[];
   totalDue: number;
+  amountPaid?: number;
   /** A return / exchange: the original order number. totalDue may then be negative. */
   exchangeOf?: string | null;
   paymentStatus?: string;
@@ -93,6 +95,7 @@ async function generateA4PDF(body: Omit<InvoiceRequest, "type">) {
     memberNumber = null,
     additionalCharges = [],
     totalDue,
+    amountPaid,
     exchangeOf = null,
     paymentStatus = "Pending",
     paymentMethod = "N/A",
@@ -342,6 +345,23 @@ async function generateA4PDF(body: Omit<InvoiceRequest, "type">) {
   pdf.setTextColor(0, 0, 0);
   summaryY += 6;
 
+  const payment = invoiceDue(totalDue, amountPaid, paymentStatus);
+  if (payment.show) {
+    ensureSpace(12);
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(11);
+    pdf.text("Paid", summaryX, summaryY);
+    pdf.text(payment.paid.toFixed(2), pageWidth - margin, summaryY, { align: "right" });
+    summaryY += 5;
+
+    pdf.setFont("helvetica", "bold");
+    pdf.setTextColor(220, 38, 38);
+    pdf.text("Due", summaryX, summaryY);
+    pdf.text(payment.due.toFixed(2), pageWidth - margin, summaryY, { align: "right" });
+    pdf.setTextColor(0, 0, 0);
+    summaryY += 6;
+  }
+
   // ==================== PAYMENT METHOD ====================
   if (paymentMethod && paymentMethod !== "N/A") {
     ensureSpace(8);
@@ -445,6 +465,7 @@ async function generatePOSPDF(body: Omit<InvoiceRequest, "type">) {
     memberDiscount = 0,
     additionalCharges = [],
     totalDue,
+    amountPaid,
     exchangeOf = null,
     paymentStatus = "Pending",
     paymentMethod = "N/A",
@@ -706,6 +727,16 @@ async function generatePOSPDF(body: Omit<InvoiceRequest, "type">) {
   pdf.text(exchangeOf ? `${exchangeTotalLabel(totalDue, paymentMethod, paymentStatus)}:` : "TOTAL:", summaryLabelX, y);
   pdf.text(`${(exchangeOf ? Math.abs(totalDue) : totalDue).toFixed(2)}`, summaryValueX, y, { align: "right" });
   y += 4;
+
+  const payment = invoiceDue(totalDue, amountPaid, paymentStatus);
+  if (payment.show) {
+    pdf.text("Paid:", summaryLabelX, y);
+    pdf.text(payment.paid.toFixed(2), summaryValueX, y, { align: "right" });
+    y += 4;
+    pdf.text("Due:", summaryLabelX, y);
+    pdf.text(payment.due.toFixed(2), summaryValueX, y, { align: "right" });
+    y += 4;
+  }
 
   y += 2;
   pdf.line(margin, y, pageWidth - margin, y);
