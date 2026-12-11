@@ -1,5 +1,6 @@
 "use client";
 
+import { PaymentHistoryDrawer, type PaymentHistoryCustomer } from "@/app/components/admin/dashboard/customers/PaymentHistoryDrawer";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Table, Button, Spin, Empty, Input } from "antd";
 import { Wallet } from "lucide-react";
@@ -42,6 +43,7 @@ export default function CustomerDues() {
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerWithDue | null>(null);
   const [orderOptions, setOrderOptions] = useState<CustomerOrderBalance[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
+  const [historyFor, setHistoryFor] = useState<PaymentHistoryCustomer | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const fetchDues = useCallback(async () => {
@@ -246,6 +248,12 @@ export default function CustomerDues() {
               dueSince={record.oldest_due_date}
             />
           )}
+          <Button
+            size="small"
+            onClick={() => setHistoryFor({ id: record.customer_id, name: record.name || "", phone: record.phone })}
+          >
+            {t.admin.phTitle}
+          </Button>
           <Button size="small" type="primary" onClick={() => openPaymentModal(record)}>
             Collect Payment
           </Button>
@@ -299,6 +307,8 @@ export default function CustomerDues() {
           />
         )}
       </div>
+
+      <PaymentHistoryDrawer customer={historyFor} onClose={() => setHistoryFor(null)} onChanged={fetchDues} />
 
       <CustomerQuickPaymentModal
         open={modalOpen}

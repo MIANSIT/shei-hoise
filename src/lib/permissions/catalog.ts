@@ -80,7 +80,10 @@ export const PERMISSION_AREAS: readonly PermissionArea[] = [
     hint: "Customer list and the money they owe",
     hintBn: "কাস্টমার তালিকা ও তাদের বকেয়া",
     actions: ["view", "add", "edit", "delete"],
-    extras: [{ key: "collect_payment", label: "Collect due payment", labelBn: "বকেয়া আদায়" }],
+    extras: [
+      { key: "collect_payment", label: "Collect due payment", labelBn: "বকেয়া আদায়" },
+      { key: "edit_payment", label: "Edit or delete due payment", labelBn: "বকেয়া আদায় সংশোধন বা মোছা" },
+    ],
   },
   {
     key: "memberships",
