@@ -28,3 +28,29 @@ export function exchangeLockMessage(lock: "exchange" | "original"): string {
     ? "This is a return / exchange order, so it can't be changed. To undo it, delete it."
     : "Items from this order were returned or exchanged, so its status and items can't be changed. Delete the exchange order first.";
 }
+
+interface LockedOrder {
+  status: string;
+  payment_status: string;
+  channel?: string | null;
+}
+
+/**
+ * Why this status / payment change is refused on an exchange or its original, or null when it is allowed.
+ * Marking a due or cash-on-delivery order paid is allowed on both. A courier exchange can also move forward to
+ * delivered; cancelling it is done by deleting it, which puts the stock right.
+ */
+export function exchangeChangeError(
+  lock: "exchange" | "original" | undefined,
+  order: LockedOrder,
+  toStatus?: string,
+  toPaymentStatus?: string,
+): string | null {
+  if (!lock) return null;
+  const statusChanged = !!toStatus && toStatus !== order.status;
+  const paymentChanged = !!toPaymentStatus && toPaymentStatus !== order.payment_status;
+  const settling = order.payment_status === "pending" && toPaymentStatus === "paid";
+  const courier = lock === "exchange" && order.channel === "online";
+  const statusOk = !statusChanged || (courier && toStatus !== "cancelled" && toStatus !== "returned");
+  return statusOk && (!paymentChanged || settling) ? null : exchangeLockMessage(lock);
+}

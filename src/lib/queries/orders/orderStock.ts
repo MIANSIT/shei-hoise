@@ -128,6 +128,35 @@ export async function moveOrderStock(
 }
 
 /**
+ * A courier exchange whose old items travel back with the courier: they go into stock once, when it is delivered.
+ * Does nothing for every other order, and before 20261222000000 is applied.
+ */
+export async function receiveExchangeReturns(orderId: string): Promise<void> {
+  // Claiming the flag first means a repeated "delivered" can't restock twice.
+  const { data: claimed } = await supabaseAdmin
+    .from("orders")
+    .update({ return_restock_pending: false })
+    .eq("id", orderId)
+    .eq("return_restock_pending", true)
+    .select("id");
+  if (!claimed?.length) return;
+
+  const { data } = await supabaseAdmin
+    .from("order_items")
+    .select("product_id, variant_id, quantity, return_of_item_id")
+    .eq("order_id", orderId)
+    .not("return_of_item_id", "is", null);
+  // A damaged item has a second, positive line that cancels the return out of stock.
+  const net = new Map<string, StockLine>();
+  for (const row of (data ?? []) as (StockLine & { return_of_item_id: string })[]) {
+    const line = net.get(row.return_of_item_id);
+    net.set(row.return_of_item_id, { ...row, quantity: (line?.quantity ?? 0) + row.quantity });
+  }
+  const back = [...net.values()].filter((l) => l.quantity < 0).map((l) => ({ ...l, quantity: -l.quantity }));
+  await moveOrderStock(orderId, back, "restock");
+}
+
+/**
  * A line's quantity changed on an existing order. "reserved": the order is
  * still holding stock (pending → shipped); "available": it was delivered, so
  * the change comes straight out of (or back into) available stock.

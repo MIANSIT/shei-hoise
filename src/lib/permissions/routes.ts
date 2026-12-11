@@ -22,7 +22,6 @@ const ROUTE_REQUIREMENTS: ReadonlyArray<readonly [string, RouteRequirement]> = [
   ["/dashboard/orders/quick-sale", "pos.view"],
   ["/dashboard/orders/create-order", "orders.add"],
   ["/dashboard/orders/edit-order", "orders.edit"],
-  ["/dashboard/orders/exchange", "pos.add"],
   ["/dashboard/orders", "orders.view"],
 
   ["/dashboard/memberships", "memberships.view"],

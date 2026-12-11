@@ -389,6 +389,8 @@ CREATE TABLE IF NOT EXISTS "public"."orders" (
     -- A return / exchange order: where the items came back from (20261221000000).
     "exchange_of_order_id" uuid REFERENCES "public"."orders"("id") ON DELETE SET NULL,
     "exchange_of_order_number" text,
+    -- A courier exchange whose old items are not back in stock yet (20261222000000).
+    "return_restock_pending" boolean DEFAULT false NOT NULL,
     CONSTRAINT "orders_payment_status_check" CHECK ((("payment_status")::"text" = ANY (ARRAY[('pending'::character varying)::"text", ('paid'::character varying)::"text", ('failed'::character varying)::"text", ('refunded'::character varying)::"text"]))),
     CONSTRAINT "orders_status_check" CHECK ((("status")::"text" = ANY (ARRAY[('pending'::character varying)::"text", ('confirmed'::character varying)::"text", ('shipped'::character varying)::"text", ('delivered'::character varying)::"text", ('cancelled'::character varying)::"text", ('returned'::character varying)::"text"]))),
     CONSTRAINT "orders_fb_purchase_event_status_check" CHECK ((("fb_purchase_event_status")::"text" = ANY (ARRAY[('sent'::character varying)::"text", ('held'::character varying)::"text", ('suppressed'::character varying)::"text"])))

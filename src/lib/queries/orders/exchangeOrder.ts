@@ -25,10 +25,27 @@ import { explodeBundleOrderProducts } from "./bundleExplosion";
 import { bundleItemKey } from "./bundleItemKey";
 import { getOrderDue } from "./orderDue";
 
-const MIGRATION_ERROR = "Return / exchange needs a database update (20261221000000_order_exchange.sql).";
+const MIGRATION_ERROR =
+  "Return / exchange needs a database update (20261221000000_order_exchange.sql and 20261222000000_exchange_delivery.sql).";
+
+/** The replacements go out by courier instead of being handed over in the shop. */
+export interface ExchangeDelivery {
+  courier: string;
+  deliveryOption: DeliveryOption;
+  /** Charged to the customer; 0 when the shop pays for delivery. */
+  charge: number;
+  name: string;
+  phone: string;
+  address: string;
+  /** The courier brings the old items back: they go into stock when the exchange is delivered. */
+  oldWithCourier: boolean;
+  /** The courier collects what the customer has to pay. */
+  cashOnDelivery: boolean;
+}
 
 export interface ExchangeSourceLine {
   itemId: string;
+  productId: string | null;
   name: string;
   variantName: string | null;
   soldQuantity: number;
@@ -47,6 +64,8 @@ export interface ExchangeSource {
   customerPhone: string;
   /** A due can only be recorded against a saved customer. */
   hasCustomer: boolean;
+  address: string;
+  paymentStatus: string;
   /** What the customer still owes on this order; 0 when it is paid. */
   orderDue: number;
   lines: ExchangeSourceLine[];
@@ -71,6 +90,7 @@ export interface CreateExchangeInput {
   customerPhone?: string;
   /** Stores with branches: the counter the exchange happens at. Defaults to the original order's branch. */
   branchId?: string | null;
+  delivery?: ExchangeDelivery;
 }
 
 export type CreateExchangeResult =
@@ -111,7 +131,14 @@ interface OrderRow {
   channel?: string | null;
   discount_amount: number | null;
   currency: string | null;
-  shipping_address: { customer_name?: string; phone?: string } | null;
+  shipping_address: {
+    customer_name?: string;
+    phone?: string;
+    address_line_1?: string;
+    address?: string;
+    city?: string;
+    country?: string;
+  } | null;
   order_items: ItemRow[];
 }
 
@@ -185,9 +212,14 @@ export async function getExchangeSource(
         customerName: order.shipping_address?.customer_name ?? "",
         customerPhone: order.shipping_address?.phone ?? "",
         hasCustomer: !!order.customer_id,
+        address: [order.shipping_address?.address_line_1 ?? order.shipping_address?.address, order.shipping_address?.city]
+          .filter((part) => part && part !== "N/A")
+          .join(", "),
+        paymentStatus: order.payment_status,
         orderDue,
         lines: sold.map((i) => ({
           itemId: i.id,
+          productId: i.product_id,
           name: i.product_name,
           variantName: typeof i.variant_details?.variant_name === "string" ? i.variant_details.variant_name : null,
           soldQuantity: i.quantity,
@@ -200,6 +232,52 @@ export async function getExchangeSource(
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Could not load the order" };
   }
+}
+
+export interface ExchangeCandidate {
+  orderNumber: string;
+  customerName: string;
+  phone: string;
+  total: number;
+  date: string;
+}
+
+/** Delivered sales a return can start from: the latest ones, or those matching an order number or phone. */
+export async function findExchangeOrders(
+  storeId: string,
+  search: string,
+  branchId?: string | null,
+): Promise<{ data: ExchangeCandidate[] } | { error: string }> {
+  const auth = await authorizeForStore(storeId, "pos.add");
+  if (!auth.ok) return { error: auth.error };
+  if (!canReturn(auth.actor)) return { error: NO_RETURN_PERMISSION };
+
+  // Only characters an order number or phone can have, so the filter text can't be broken out of.
+  const term = search.replace(/[^\p{L}\p{N}+-]/gu, "");
+  let query = supabaseAdmin
+    .from("orders")
+    .select("*")
+    .eq("store_id", storeId)
+    .eq("status", OrderStatus.DELIVERED)
+    .in("payment_status", [PaymentStatus.PAID, PaymentStatus.PENDING])
+    .order("created_at", { ascending: false })
+    .limit(10);
+  if (branchId) query = query.eq("branch_id", branchId);
+  if (term) query = query.or(`order_number.ilike.%${term}%,shipping_address->>phone.ilike.%${term}%`);
+  const { data, error } = await query;
+  if (error) return { error: error.message };
+
+  return {
+    data: ((data ?? []) as (OrderRow & { total_amount: number; created_at: string; order_date?: string | null })[])
+      .filter((o) => !o.branch_id || canUseBranch(auth.actor, o.branch_id))
+      .map((o) => ({
+        orderNumber: o.order_number,
+        customerName: o.shipping_address?.customer_name ?? "",
+        phone: o.shipping_address?.phone ?? "",
+        total: Number(o.total_amount),
+        date: o.order_date ?? o.created_at.slice(0, 10),
+      })),
+  };
 }
 
 interface NewLine {
@@ -321,6 +399,22 @@ export async function createExchange(input: CreateExchangeInput): Promise<Create
 
     const newLines = await priceNewItems(storeId, input.items);
 
+    const delivery = input.delivery;
+    let charge = 0;
+    if (delivery) {
+      if (newLines.length === 0) return { success: false, error: "There is nothing to send by courier." };
+      if (!delivery.courier || delivery.courier === "shop") return { success: false, error: "Choose a courier." };
+      const options = Object.values(DeliveryOption) as string[];
+      if (!options.includes(delivery.deliveryOption) || delivery.deliveryOption === DeliveryOption.IN_SHOP) {
+        return { success: false, error: "Choose a delivery area." };
+      }
+      if (!delivery.name.trim() || !delivery.phone.trim() || !delivery.address.trim()) {
+        return { success: false, error: "Delivery needs a name, phone and address." };
+      }
+      charge = roundMoney(Number(delivery.charge));
+      if (!(charge >= 0)) return { success: false, error: "The delivery charge is not a valid amount." };
+    }
+
     const branchId = input.branchId || order.branch_id || null;
     if (branchId && !canUseBranch(auth.actor, branchId)) return { success: false, error: BRANCH_SCOPE_ERROR };
     // A bundle's stock is its parts'.
@@ -348,16 +442,22 @@ export async function createExchange(input: CreateExchangeInput): Promise<Create
       if (denied) return { success: false, error: denied };
     }
     const subtotal = roundMoney(sale - credited);
-    const total = roundMoney(subtotal - discount);
+    const total = roundMoney(subtotal - discount + charge);
+    const cashOnDelivery = !!delivery?.cashOnDelivery && total > 0;
 
-    let paidNow = Math.max(total, 0);
-    if (total > 0 && input.paidNow != null) {
+    let paidNow = cashOnDelivery ? 0 : Math.max(total, 0);
+    if (total > 0 && !cashOnDelivery && input.paidNow != null) {
       paidNow = roundMoney(Number(input.paidNow));
       if (!(paidNow >= 0 && paidNow <= total)) {
         return { success: false, error: "The amount received can't be more than the customer has to pay." };
       }
+      // The courier would collect the whole total from an unpaid order, so a delivery is paid now or on delivery.
+      if (delivery && paidNow !== total) {
+        return { success: false, error: "A courier exchange is paid now or cash on delivery." };
+      }
     }
-    const due = roundMoney(Math.max(total, 0) - paidNow);
+    // Cash on delivery is the courier's to hand over (COD Settlements), not a customer due.
+    const due = cashOnDelivery ? 0 : roundMoney(Math.max(total, 0) - paidNow);
     // Money owed to the customer comes off their due on the original order first.
     const offDue = total < 0 ? roundMoney(Math.min(orderDue, -total)) : 0;
     const givenBack = total < 0 ? roundMoney(-total - offDue) : 0;
@@ -399,6 +499,15 @@ export async function createExchange(input: CreateExchangeInput): Promise<Create
     const today = new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString().slice(0, 10);
     let paymentMethod = isSplit && !paymentSplit ? PaymentMethod.CASH : input.paymentMethod;
     if (offDue > 0) paymentMethod = givenBack > 0 ? EXCHANGE_CREDIT_CASH_METHOD : EXCHANGE_CREDIT_METHOD;
+    if (cashOnDelivery) paymentMethod = PaymentMethod.COD;
+    if (delivery) {
+      shippingAddress = {
+        customer_name: delivery.name.trim(),
+        phone: delivery.phone.trim(),
+        address_line_1: delivery.address.trim(),
+        country: shippingAddress?.country ?? "Bangladesh",
+      };
+    }
 
     const { data: created, error: orderError } = await supabaseAdmin
       .from("orders")
@@ -406,23 +515,26 @@ export async function createExchange(input: CreateExchangeInput): Promise<Create
         order_number: input.orderNumber,
         store_id: storeId,
         customer_id: customerId,
-        status: OrderStatus.DELIVERED,
+        status: delivery ? OrderStatus.PENDING : OrderStatus.DELIVERED,
         subtotal,
         tax_amount: 0,
         discount_amount: discount,
         additional_charges: 0,
-        shipping_fee: 0,
+        shipping_fee: charge,
         total_amount: total,
         currency: order.currency ?? "BDT",
-        payment_status: due > 0 ? PaymentStatus.PENDING : PaymentStatus.PAID,
+        payment_status: due > 0 || cashOnDelivery ? PaymentStatus.PENDING : PaymentStatus.PAID,
         // A split needs money to move; an even exchange is just recorded as cash.
         payment_method: paymentMethod,
         ...(paymentSplit && offDue === 0 ? { payment_split: paymentSplit } : {}),
         shipping_address: shippingAddress,
         billing_address: shippingAddress,
-        delivery_option: DeliveryOption.IN_SHOP,
-        courier: "shop",
-        channel: "pos",
+        delivery_option: delivery?.deliveryOption ?? DeliveryOption.IN_SHOP,
+        courier: delivery?.courier ?? "shop",
+        // "online" is what lets a delivery order be collected through COD Settlements.
+        channel: delivery ? "online" : "pos",
+        // Only written when needed, so a shop exchange works before 20261222000000 is applied.
+        ...(delivery?.oldWithCourier ? { return_restock_pending: true } : {}),
         order_date: today,
         exchange_of_order_id: order.id,
         exchange_of_order_number: order.order_number,
@@ -561,11 +673,12 @@ export async function createExchange(input: CreateExchangeInput): Promise<Create
       if (error) console.error("Exchange saved but the original order was not marked paid:", error.message);
     }
 
-    // Returned goods go back on the shelf, then the replacements leave it.
+    // Returned goods go back on the shelf, then the replacements leave it. A delivery only holds them until it
+    // is delivered, and old items the courier is bringing are put back then too.
     const stockMoves = [
-      await moveOrderStock(created.id, restock, "restock"),
+      await moveOrderStock(created.id, delivery?.oldWithCourier ? [] : restock, "restock"),
       await moveOrderStock(created.id, stockRelevantItems, "reserve"),
-      await moveOrderStock(created.id, stockRelevantItems, "finalize"),
+      ...(delivery ? [] : [await moveOrderStock(created.id, stockRelevantItems, "finalize")]),
     ];
     for (const move of stockMoves) {
       if (!move.success) console.error("Exchange saved but stock did not update:", move.error);

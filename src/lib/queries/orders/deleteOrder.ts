@@ -112,9 +112,18 @@ export async function deleteOrder(
     if (lock === "exchange") {
       const undone = await undoExchangePayments(storeResult.storeId, order);
       if (undone) return { success: false, error: undone };
-      // Deleting an exchange undoes it: adding every line's quantity back to stock reverses both sides
-      // (replacements return to the shelf, returned items leave it again).
-      await moveOrderStock(orderId, order.order_items ?? [], "restock");
+      // Deleting an exchange undoes it: replacements return to the shelf (or stop being held, if not delivered
+      // yet), and returned items that had been put back leave it again.
+      const lines: { product_id: string; variant_id: string | null; quantity: number; return_of_item_id?: string | null }[] =
+        order.order_items ?? [];
+      await moveOrderStock(
+        orderId,
+        lines.filter((l) => !l.return_of_item_id),
+        RESERVED_STATUSES.includes(order.status) ? "release" : "restock",
+      );
+      if (!order.return_restock_pending) {
+        await moveOrderStock(orderId, lines.filter((l) => l.return_of_item_id), "restock");
+      }
     } else if (RESERVED_STATUSES.includes(order.status)) {
       await releaseReservedStock(orderId);
     }

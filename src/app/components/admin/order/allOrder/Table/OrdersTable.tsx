@@ -46,6 +46,7 @@ import BulkInvoiceAction from "./BulkInvoiceAction";
 import { Check, MapPin, Trash2 } from "lucide-react";
 // import AnimatedInvoice from "@/app/components/invoice/AnimatedInvoice";
 import InvoiceModal from "@/app/components/invoice/invoice";
+import { ExchangeDrawer } from "@/app/components/admin/order/exchange/ExchangeDrawer";
 import { isOffDueMethod, printableLines, returnedName } from "@/lib/utils/exchange";
 import { useInvoiceData } from "@/lib/hook/useInvoiceData";
 import dataService from "@/lib/queries/dataService";
@@ -281,9 +282,8 @@ const OrdersTable: React.FC<Props> = ({
     );
   };
 
-  const handleExchange = (order: StoreOrder) => {
-    router.push(`/dashboard/orders/exchange/${order.order_number}`);
-  };
+  const [exchangeNumber, setExchangeNumber] = useState<string | null>(null);
+  const handleExchange = (order: StoreOrder) => setExchangeNumber(order.order_number);
 
   const handleDelete = (order: StoreOrder) => {
     // A return / exchange is undone by deleting it, so it needs no cancel step first.
@@ -1393,6 +1393,11 @@ const OrdersTable: React.FC<Props> = ({
       })()}
 
       {/* Invoice Modal */}
+      <ExchangeDrawer
+        orderNumber={exchangeNumber}
+        onClose={() => setExchangeNumber(null)}
+        onSaved={() => onRefresh?.()}
+      />
       {showInvoice && selectedOrderForInvoice && storeData && (
         <InvoiceModal
           open={showInvoice}

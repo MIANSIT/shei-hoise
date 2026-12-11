@@ -68,6 +68,8 @@ import ScanToAddModal, { type ScanResult } from "./ScanToAddModal";
 import { PAYMENT_LABELS } from "@/lib/utils/paymentLabels";
 import { SPLIT_METHODS, type PaymentSplitPart } from "@/lib/utils/paymentSplit";
 import FeatureLocked from "@/app/components/admin/common/FeatureLocked";
+import { ExchangeDrawer } from "@/app/components/admin/order/exchange/ExchangeDrawer";
+import { ExchangeFinder } from "@/app/components/admin/order/exchange/ExchangeFinder";
 import { usePermissions } from "@/lib/context/PermissionsContext";
 import { useBranches } from "@/lib/context/BranchContext";
 import { WorkBranchPicker } from "@/app/components/admin/branches/WorkBranchPicker";
@@ -207,6 +209,8 @@ export default function QuickSale() {
   const [variantPickerProduct, setVariantPickerProduct] =
     useState<ProductWithVariants | null>(null);
   const [scanOpen, setScanOpen] = useState(false);
+  const [finderOpen, setFinderOpen] = useState(false);
+  const [exchangeNumber, setExchangeNumber] = useState<string | null>(null);
 
   const [receiptPdfBlob, setReceiptPdfBlob] = useState<Blob | null>(null);
   const [customerCopyBlob, setCustomerCopyBlob] = useState<Blob | null>(null);
@@ -621,6 +625,7 @@ export default function QuickSale() {
   // Staff: the role's discount cap (amount and/or % of subtotal). The server
   // enforces the same cap; this just stops the cashier typing past it.
   const canDiscount = can("pos.discount");
+  const canTakeReturn = can("pos.add") && (can("orders.edit") || can("orders.change_status"));
   const discountCap = Math.min(
     limits.max_discount_amount ?? Infinity,
     limits.max_discount_percent !== undefined
@@ -986,9 +991,16 @@ export default function QuickSale() {
             }}
           />
         </div>
-        <Button onClick={() => router.push("/dashboard/orders/quick-sale/audit")}>
-          <MenuLabel labelKey="menuRegisterAudit" />
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {canTakeReturn && (
+            <Button icon={<SwapOutlined />} onClick={() => setFinderOpen(true)}>
+              {t.admin.exAction}
+            </Button>
+          )}
+          <Button onClick={() => router.push("/dashboard/orders/quick-sale/audit")}>
+            <MenuLabel labelKey="menuRegisterAudit" />
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-4">
@@ -1863,6 +1875,17 @@ export default function QuickSale() {
         onClose={() => setScanOpen(false)}
         onCodeScanned={handleBarcodeScanned}
       />
+
+      <ExchangeFinder
+        open={finderOpen}
+        branchId={saleBranchId}
+        onClose={() => setFinderOpen(false)}
+        onSelect={(orderNumber) => {
+          setFinderOpen(false);
+          setExchangeNumber(orderNumber);
+        }}
+      />
+      <ExchangeDrawer orderNumber={exchangeNumber} onClose={() => setExchangeNumber(null)} onSaved={fetchProducts} />
 
       <ReceiptPreviewModal
         open={receiptPreviewOpen}

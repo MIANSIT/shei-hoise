@@ -11,8 +11,8 @@ import {
   type OrderChange,
 } from "@/lib/permissions/server";
 import { handleOrderReturned } from "@/lib/queries/orders/handleOrderReturned";
-import { moveOrderStock, stockOpsForStatusChange, type OrderStockOp } from "./orderStock";
-import { exchangeLockMessage, getExchangeLocks } from "./exchangeLock";
+import { moveOrderStock, receiveExchangeReturns, stockOpsForStatusChange, type OrderStockOp } from "./orderStock";
+import { exchangeChangeError, getExchangeLocks } from "./exchangeLock";
 
 export interface UpdateOrderData {
   status?: OrderStatus;
@@ -78,15 +78,10 @@ export async function updateOrder(
     const denied = checkOrderChange(storeResult.actor, change);
     if (denied) return { success: false, error: denied };
 
-    // Collecting a due only marks the order paid, which an exchange or its original allows.
-    const statusChanged = !!change.toStatus && change.toStatus !== change.fromStatus;
-    const settlingDue =
-      !statusChanged &&
-      existingOrder.payment_status === PaymentStatus.PENDING &&
-      change.toPaymentStatus === PaymentStatus.PAID;
-    if (statusChanged || (change.paymentStatusChanged && !settlingDue)) {
+    if (updates.status !== undefined || updates.payment_status !== undefined) {
       const lock = (await getExchangeLocks([orderId])).get(orderId);
-      if (lock) return { success: false, error: exchangeLockMessage(lock) };
+      const locked = exchangeChangeError(lock, existingOrder, updates.status, updates.payment_status);
+      if (locked) return { success: false, error: locked };
     }
 
     // A paid order becoming returned auto-flips to refunded — this is what
@@ -297,9 +292,11 @@ export async function handleInventoryUpdates(
     // Bundle header rows carry no product_inventory of their own — the real
     // stock lives on their exploded component rows, which pass through
     // untouched (they look like ordinary line items to the code below).
+    // An exchange's returned lines never follow its status: receiveExchangeReturns handles them.
     const orderItems = (fetchedItems || []).filter(
-      (item: any) => item.products?.product_type !== 'bundle'
+      (item: any) => item.products?.product_type !== 'bundle' && !item.return_of_item_id
     );
+    if (updates.status === "delivered") await receiveExchangeReturns(orderId);
 
     if (!orderItems || orderItems.length === 0) {
       return;
