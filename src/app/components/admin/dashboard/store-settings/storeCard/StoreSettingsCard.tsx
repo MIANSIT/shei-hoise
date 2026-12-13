@@ -145,6 +145,17 @@ function SettingRow({
   );
 }
 
+function GroupHeading({ title, desc }: { title: string; desc: string }) {
+  return (
+    <div className="px-3 pt-3 pb-1">
+      <p className="text-[11px] font-bold uppercase tracking-wider text-primary">
+        {title}
+      </p>
+      <p className="text-xs text-muted-foreground mt-0.5">{desc}</p>
+    </div>
+  );
+}
+
 interface StoreSettingsCardProps {
   settings: StoreSettings;
   onUpdate?: (updatedSettings: UpdatedStoreSettings) => Promise<void>;
@@ -289,6 +300,10 @@ export function StoreSettingsCard({
 
       <CardContent className="p-2.5">
         <div className="space-y-0">
+          <GroupHeading
+            title={t.admin.storeMgmtGroupOrders}
+            desc={t.admin.storeMgmtGroupOrdersDesc}
+          />
           <SettingRow
             label={t.admin.storeMgmtCurrency}
             value={formData.currency}
@@ -357,6 +372,12 @@ export function StoreSettingsCard({
               handleChange("free_shipping_threshold", Number(val))
             }
           />
+          <div id="tracking" className="scroll-mt-20 mt-2 border-t border-border/60">
+            <GroupHeading
+              title={t.admin.storeMgmtGroupTracking}
+              desc={t.admin.storeMgmtGroupTrackingDesc}
+            />
+          </div>
           <SettingRow
             label={t.admin.storeMgmtFbPixel}
             value={formData.facebook_pixel_id ?? ""}

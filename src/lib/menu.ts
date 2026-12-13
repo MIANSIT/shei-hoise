@@ -38,7 +38,6 @@ import {
   Share2,
   Layers,
   Search,
-  UserCog,
   Users,
   History,
   ArrowLeftRight,
@@ -81,7 +80,9 @@ export interface MenuItem {
 }
 
 // Ordered by how often a shop uses each area: daily selling first, setup
-// last. Labels (translations.admin.menu*) are short, unique across the whole
+// last. Related pages share one group (money owed sits with Orders and
+// Customers, expenses with Accounts, marketing with Online Store) so the
+// sidebar stays short. Labels (translations.admin.menu*) are short, unique across the whole
 // menu, and named the way a shop owner says them.
 export const sideMenu: MenuItem[] = [
   { title: "Dashboard", labelKey: "menuDashboard", href: "/dashboard", icon: Home },
@@ -103,6 +104,8 @@ export const sideMenu: MenuItem[] = [
       { title: "Create Order", labelKey: "menuCreateOrder", href: "/dashboard/orders/create-order", icon: PlusCircle },
       { title: "All Orders", labelKey: "menuAllOrders", href: "/dashboard/orders", icon: Clipboard },
       { title: "Generate Order Link", labelKey: "menuGenerateOrderLink", href: "/generate-orders-link", icon: Link2 },
+      // Cash couriers are holding for delivered COD orders — part of following an order through to the money.
+      { title: "COD Settlements", labelKey: "menuCodSettlements", href: "/dashboard/cod-settlements", icon: HandCoins },
     ],
   },
   {
@@ -165,6 +168,8 @@ export const sideMenu: MenuItem[] = [
       { title: "Create Users", labelKey: "menuCreateUsers", href: "/dashboard/customers/create-customer", icon: UserPlus },
       // Hidden from the sidebar (and not found on the page) unless the plan has customer_membership.
       { title: "Memberships", labelKey: "menuMemberships", href: "/dashboard/memberships", icon: Crown, requiredFeature: "customer_membership" },
+      { title: "Customer Dues", labelKey: "menuCustomerDues", href: "/dashboard/customers/dues", icon: Wallet },
+      { title: "Reviews", labelKey: "menuReviews", href: "/dashboard/reviews", icon: Star },
     ],
   },
   {
@@ -188,24 +193,7 @@ export const sideMenu: MenuItem[] = [
       { title: "Money Overview", labelKey: "menuMoneyOverview", href: "/dashboard/financial/money", icon: PiggyBank, requiredFeature: "money_tracker" },
       { title: "Balance Sheet", labelKey: "menuBalanceSheet", href: "/dashboard/balance-sheet", icon: Scale, requiredFeature: "balance_sheet" },
       { title: "Investor Money", labelKey: "menuInvestorMoney", href: "/dashboard/financial/investor-money", icon: Landmark, requiredAnyFeature: ["opening_cash", "investor_money"], ownerOnly: true },
-    ],
-  },
-  {
-    // Money that is owed to the shop and not in hand yet: customers who have not paid, and couriers holding COD cash.
-    title: "To Collect",
-    labelKey: "menuToCollect",
-    icon: HandCoins,
-    children: [
-      { title: "Customer Dues", labelKey: "menuCustomerDues", href: "/dashboard/customers/dues", icon: Wallet },
-      { title: "COD Settlements", labelKey: "menuCodSettlements", href: "/dashboard/cod-settlements", icon: HandCoins },
-    ],
-  },
-  {
-    // What the shop spends.
-    title: "Expenses",
-    labelKey: "menuExpensesGroup",
-    icon: CreditCard,
-    children: [
+      // What the shop spends sits beside what it holds.
       { title: "Expense", labelKey: "menuExpense", href: "/dashboard/expense", icon: CreditCard },
       { title: "Category", labelKey: "menuCategory", href: "/dashboard/expense/category", icon: BarChart2 },
     ],
@@ -236,15 +224,7 @@ export const sideMenu: MenuItem[] = [
     ],
   },
   {
-    title: "Marketing",
-    labelKey: "menuMarketing",
-    icon: Tag,
-    children: [
-      { title: "Coupons", labelKey: "menuCoupons", href: "/dashboard/marketing/coupons", icon: Tag },
-      { title: "Pixel Analytics", labelKey: "menuPixelAnalytics", href: "/dashboard/pixel-analytics", icon: TrendingUp },
-    ],
-  },
-  {
+    // Everything that changes what shoppers see or how they find the shop: look, banners, offers and ad tracking.
     title: "Storefront",
     labelKey: "menuStorefront",
     icon: Layers,
@@ -253,19 +233,8 @@ export const sideMenu: MenuItem[] = [
       { title: "Hero Slider", labelKey: "menuHeroSlider", href: "/dashboard/hero-slides", icon: GalleryHorizontal },
       { title: "Promo Banners", labelKey: "menuPromoBanners", href: "/dashboard/promo-banners", icon: Images },
       { title: "Announcements", labelKey: "menuAnnouncements", href: "/dashboard/announcements", icon: Megaphone },
-    ],
-  },
-  { title: "Reviews", labelKey: "menuReviews", href: "/dashboard/reviews", icon: Star },
-  {
-    // Hidden unless the store's plan has staff_accounts. Staff & Roles is
-    // owner-only; Activity Log is visible to staff given activity.view.
-    title: "Staff",
-    labelKey: "menuStaff",
-    icon: UserCog,
-    requiredFeature: "staff_accounts",
-    children: [
-      { title: "Staff & Roles", labelKey: "menuStaffAndRoles", href: "/dashboard/staff", icon: Users, ownerOnly: true },
-      { title: "Activity Log", labelKey: "menuActivityLog", href: "/dashboard/activity", icon: History },
+      { title: "Coupons", labelKey: "menuCoupons", href: "/dashboard/marketing/coupons", icon: Tag },
+      { title: "Pixel Analytics", labelKey: "menuPixelAnalytics", href: "/dashboard/pixel-analytics", icon: TrendingUp },
     ],
   },
   {
@@ -285,13 +254,11 @@ export const sideMenu: MenuItem[] = [
       { title: "Store SEO", labelKey: "menuStoreSeo", href: "/dashboard/store-seo", icon: Search },
       { title: "Social Platform", labelKey: "menuSocialPlatform", href: "/dashboard/social-media", icon: Share2 },
       { title: "Shipping", labelKey: "menuShipping", href: "/dashboard/shipping-Management", icon: Truck },
+      // Both hidden unless the store's plan has staff_accounts. Staff & Roles is
+      // owner-only; Activity Log is visible to staff given activity.view.
+      { title: "Staff & Roles", labelKey: "menuStaffAndRoles", href: "/dashboard/staff", icon: Users, requiredFeature: "staff_accounts", ownerOnly: true },
+      { title: "Activity Log", labelKey: "menuActivityLog", href: "/dashboard/activity", icon: History, requiredFeature: "staff_accounts" },
+      { title: "Subscription", labelKey: "menuSubscription", href: "/dashboard/subscription", icon: BadgeCheck, ownerOnly: true },
     ],
-  },
-  {
-    title: "Subscription",
-    labelKey: "menuSubscription",
-    href: "/dashboard/subscription",
-    icon: BadgeCheck,
-    ownerOnly: true,
   },
 ];

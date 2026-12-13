@@ -1062,7 +1062,7 @@ const OrdersTable: React.FC<Props> = ({
     <div className={selectedRowKeys.length > 0 ? "pb-40 sm:pb-24" : undefined}>
       {/* Bulk actions — float at the bottom while orders are ticked. */}
       {selectedRowKeys.length > 0 && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-4xl rounded-2xl border border-indigo-200 dark:border-indigo-500/30 bg-card/95 backdrop-blur shadow-2xl p-3">
+        <div className="fixed bottom-4 max-md:bottom-20 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-4xl rounded-2xl border border-indigo-200 dark:border-indigo-500/30 bg-card/95 backdrop-blur shadow-2xl p-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="text-sm font-semibold text-indigo-700 dark:text-indigo-300 text-center sm:text-left whitespace-nowrap">
               {n(selectedRowKeys.length)} {t.admin.orderSelected}

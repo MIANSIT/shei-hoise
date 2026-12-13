@@ -3,7 +3,9 @@
 import React, { useState, useEffect, useRef } from "react";
 // import Image from "next/image";
 import Sidebar from "../components/admin/sidebar/Sidebar";
+import MobileBottomNav from "../components/admin/sidebar/MobileBottomNav";
 import SidebarProfile from "../components/admin/sidebar/SidebarProfile";
+import { HeaderSearch } from "../components/admin/common/HeaderSearch";
 import Breadcrumb from "@/app/components/admin/common/Breadcrumb";
 import { Toaster } from "@/app/components/ui/sheiSonner/sonner";
 import { Moon, PanelLeft, Sun, ArrowUp } from "lucide-react";
@@ -469,6 +471,8 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
               </button>
             </div>
 
+            <HeaderSearch />
+
             <div className="flex items-center gap-2 sm:gap-4 shrink-0">
               <BranchSwitcher />
               <LanguageSwitcher />
@@ -577,7 +581,8 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
               </div>
 
               <div
-                className="flex-1 p-3 bg-background"
+                // On phones the fixed tab bar covers the bottom ~64px, so leave room for it.
+                className={`flex-1 p-3 bg-background ${isMobile ? "pb-24" : ""}`}
                 ref={mainContentRef}
               >
                 <StaffAccessGuard>{children}</StaffAccessGuard>
@@ -585,11 +590,13 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
             </main>
           </div>
 
+          {isMobile && <MobileBottomNav onOpenMenu={() => setMobileDrawerOpen(true)} />}
+
           {/* Back to Top Button - Only visible after scrolling down */}
           {showBackToTop && (
             <button
               onClick={scrollToTop}
-              className="fixed bottom-4 right-2 p-4 rounded-full shadow-2xl hover:shadow-xl transition-all duration-300 hover:scale-110"
+              className={`fixed ${isMobile ? "bottom-20" : "bottom-4"} right-2 p-4 rounded-full shadow-2xl hover:shadow-xl transition-all duration-300 hover:scale-110`}
               style={{
                 background: "#3b82f6",
                 color: "#ffffff",

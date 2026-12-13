@@ -12,7 +12,7 @@ import { FacebookCatalogCard } from "@/app/components/admin/dashboard/store-sett
 import { ShippingFeesCard } from "@/app/components/admin/dashboard/store-settings/storeCard/ShippingFeesCard";
 import { PoliciesCard } from "@/app/components/admin/dashboard/store-settings/storeCard/PoliciesCard";
 import { SheiSkeleton } from "@/app/components/ui/shei-skeleton";
-import { Store, Info, Settings, Truck, Shield } from "lucide-react";
+import { Store, Info, Settings, Truck, Shield, Facebook, Activity } from "lucide-react";
 
 import type {
   StoreData,
@@ -123,6 +123,8 @@ export default function StorePage() {
   const navItems = [
     { id: "store-info", label: t.admin.storeMgmtNavInfo, icon: <Info className="h-3.5 w-3.5" /> },
     { id: "store-settings", label: t.admin.storeMgmtNavSettings, icon: <Settings className="h-3.5 w-3.5" /> },
+    { id: "tracking", label: t.admin.storeMgmtNavTracking, icon: <Activity className="h-3.5 w-3.5" /> },
+    { id: "facebook-catalog", label: t.admin.storeMgmtNavFacebook, icon: <Facebook className="h-3.5 w-3.5" /> },
     { id: "shipping", label: t.admin.storeMgmtNavShipping, icon: <Truck className="h-3.5 w-3.5" /> },
     { id: "policies", label: t.admin.storeMgmtNavPolicies, icon: <Shield className="h-3.5 w-3.5" /> },
   ];
@@ -187,7 +189,9 @@ export default function StorePage() {
                 await handleUpdateStore({}, updatedSettings);
               }}
             />
-            <FacebookCatalogCard storeSlug={store.store_slug} />
+            <div id="facebook-catalog" className="scroll-mt-20">
+              <FacebookCatalogCard storeSlug={store.store_slug} />
+            </div>
           </div>
         )}
       </div>

@@ -7,6 +7,8 @@ import { PasswordField } from "@/app/components/common/PasswordField";
 import { useTranslation } from "@/lib/hook/useTranslation";
 import { useSheiNotification } from "@/lib/hook/useSheiNotification";
 import { changeOwnPassword } from "@/lib/queries/staff/changeOwnPassword";
+import { OwnerPasswordCard } from "@/app/components/user-profile/OwnerPasswordCard";
+import { useCurrentUser } from "@/lib/hook/useCurrentUser";
 import { usePermissions } from "@/lib/context/PermissionsContext";
 import { STAFF_MIN_PASSWORD_LENGTH } from "@/lib/permissions/staffIdentity";
 
@@ -14,7 +16,8 @@ import { STAFF_MIN_PASSWORD_LENGTH } from "@/lib/permissions/staffIdentity";
 export default function ChangePasswordPage() {
   const t = useTranslation();
   const notify = useSheiNotification();
-  const { refresh } = usePermissions();
+  const { refresh, isOwner } = usePermissions();
+  const { user } = useCurrentUser();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [saving, setSaving] = useState(false);
@@ -43,6 +46,15 @@ export default function ChangePasswordPage() {
     await refresh();
     window.location.assign("/dashboard");
   };
+
+  // Owners change it from their menu with the current password; staff arrive here after a reset.
+  if (isOwner) {
+    return (
+      <div className="mx-auto w-full max-w-md px-1 py-6">
+        <OwnerPasswordCard email={user?.email} />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-[70vh] flex items-center justify-center px-4">
