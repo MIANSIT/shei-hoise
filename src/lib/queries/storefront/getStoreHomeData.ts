@@ -1,4 +1,5 @@
 import { getStoreBySlugFull, type StoreFull } from "@/lib/queries/stores/getStoreBySlugFull";
+import { getStoreWhatsApp } from "@/lib/queries/stores/getStoreWhatsApp";
 import { getStoreSettings } from "@/lib/queries/stores/getStoreSettings";
 import { getFeaturedProducts } from "@/lib/queries/products/getFeaturedProducts";
 import { getActiveFlashSaleProducts } from "@/lib/queries/products/getActiveFlashSaleProducts";
@@ -21,6 +22,8 @@ import type { StoreSettings } from "@/lib/types/store/store";
 
 export interface StoreHomeData {
   store: StoreFull;
+  /** Number for the WhatsApp banner; null when the owner turned chat off or has no number. */
+  whatsappPhone: string | null;
   settings: StoreSettings | null;
   categories: Category[];
   brands: StorefrontBrand[];
@@ -71,8 +74,11 @@ export async function getStoreHomeData(storeSlug: string): Promise<StoreHomeData
       ? featured
       : (await clientGetProducts(storeSlug, 1, 5, undefined, undefined, "newest")).products;
 
+  const whatsapp = await getStoreWhatsApp(store.id, store.contact_phone);
+
   return {
     store,
+    whatsappPhone: whatsapp.phone,
     settings,
     categories: categories.data ?? [],
     brands,

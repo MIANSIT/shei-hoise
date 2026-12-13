@@ -1144,7 +1144,8 @@ CREATE TABLE IF NOT EXISTS "public"."store_social_media" (
     "twitter_link" "text",
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "youtube_link" "text",
-    "updated_at" timestamp with time zone DEFAULT "now"()
+    "updated_at" timestamp with time zone DEFAULT "now"(),
+    "links" "jsonb"
 );
 
 
@@ -1187,6 +1188,8 @@ CREATE TABLE IF NOT EXISTS "public"."stores" (
     "banner_url" "text",
     "contact_email" character varying(255),
     "contact_phone" character varying(20),
+    "whatsapp_number" character varying(20),
+    "whatsapp_chat_enabled" boolean DEFAULT true NOT NULL,
     "business_address" "text",
     "business_license" character varying(100),
     "tax_id" character varying(50),

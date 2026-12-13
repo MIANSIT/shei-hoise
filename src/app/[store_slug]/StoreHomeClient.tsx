@@ -10,6 +10,7 @@ import { ShoppingBag, ArrowRight, Loader2, Sparkles, Tag, Truck, RefreshCw, Shie
 import { HeroSlider } from "@/app/components/storefront/HeroSlider";
 import { CouponStrip } from "@/app/components/storefront/CouponStrip";
 import { CustomerReviewsTeaser } from "@/app/components/storefront/CustomerReviewsTeaser";
+import { WhatsAppCta } from "@/app/components/storefront/WhatsAppCta";
 import { PromoBannerSplit } from "@/app/components/storefront/PromoBannerSplit";
 import { StarRating } from "@/app/components/products/reviews/StarRating";
 import { Product } from "@/lib/types/product";
@@ -557,6 +558,8 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
           averageRating={storeRatingSummary.average}
           totalRatings={storeRatingSummary.total}
         />}
+
+      <WhatsAppCta phone={data.whatsappPhone} storeName={storeName} />
 
       {/* Plain, server-rendered text from the store's own description — gives
           search engines real copy to read on a page that is otherwise only

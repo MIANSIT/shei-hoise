@@ -14,6 +14,9 @@ import { getStoreSettings } from "@/lib/queries/stores/getStoreSettings";
 import { getActiveAnnouncements } from "@/lib/queries/storefront/announcements/getActiveAnnouncements";
 import { getStoreAccessStateAdmin } from "@/lib/utils/getStoreAccessStateAdmin";
 import { buildStoreThemeCss, deriveStoreThemeVars, isBrandPalette } from "@/lib/utils/storeTheme";
+import { WhatsAppChatButton } from "@/app/components/storefront/WhatsAppChatButton";
+import { getStoreSocialLinks } from "@/lib/queries/stores/getStoreSocialLinks";
+import { getStoreWhatsApp } from "@/lib/queries/stores/getStoreWhatsApp";
 import { AnnouncementBar } from "@/app/components/common/AnnouncementBar";
 import { safeJsonLd } from "@/lib/utils/safeJsonLd";
 
@@ -110,11 +113,13 @@ export default async function StoreLayout({
 
   // Storefront stays live through the trial and its grace period — only goes
   // offline once the grace period has fully lapsed with no payment.
-  const [access, branding, settings, announcements] = await Promise.all([
+  const [access, branding, settings, announcements, whatsapp, socialLinks] = await Promise.all([
     getStoreAccessStateAdmin(storeData.id),
     getStoreBranding(storeData.id),
     getStoreSettings(storeData.id),
     getActiveAnnouncements(storeData.id),
+    getStoreWhatsApp(storeData.id, storeData.contact_phone),
+    getStoreSocialLinks(storeData.id),
   ]);
   if (access.state === "locked") {
     return <StoreOffline storeName={storeData.store_name} />;
@@ -137,12 +142,7 @@ export default async function StoreLayout({
   // named seller (not just a page on Shei Hoise) so it can surface the store
   // itself for brand and category searches.
   const storeUrl = `${baseUrl}/${store_slug}`;
-  const sameAs = [
-    storeData.social?.facebook_link,
-    storeData.social?.instagram_link,
-    storeData.social?.twitter_link,
-    storeData.social?.youtube_link,
-  ].filter((url): url is string => !!url);
+  const sameAs = socialLinks.map((link) => link.url);
 
   const storeJsonLd = {
     "@context": "https://schema.org",
@@ -188,6 +188,7 @@ export default async function StoreLayout({
       <main className="grow">
         {children}
       </main>
+      <WhatsAppChatButton phone={whatsapp.phone} storeName={storeData.store_name} />
       <StoreFooter
         storeLogo={storeData.logo_url}
         storeName={storeData.store_name}
@@ -199,12 +200,7 @@ export default async function StoreLayout({
         contactPhone={storeData.contact_phone ?? undefined}
         contactAddress={storeData.business_address ?? undefined}
         aboutLink={`/${store_slug}/about-us`}
-        socialLinks={{
-          facebook: storeData.social?.facebook_link?.trim() || undefined,
-          instagram: storeData.social?.instagram_link?.trim() || undefined,
-          twitter: storeData.social?.twitter_link?.trim() || undefined,
-          youtube: storeData.social?.youtube_link?.trim() || undefined,
-        }}
+        socialLinks={socialLinks}
       />
     </div>
   );

@@ -1,8 +1,11 @@
 // src/app/[store_slug]/about-us/page.tsx
 import Image from "next/image";
 import Link from "next/link";
-import { MapPin, Mail, Phone, Facebook, Instagram, Twitter, Youtube, ShoppingBag } from "lucide-react";
+import { MapPin, Mail, Phone, ShoppingBag } from "lucide-react";
 import { getStoreBySlugFull } from "@/lib/queries/stores/getStoreBySlugFull";
+import { getStoreSocialLinks } from "@/lib/queries/stores/getStoreSocialLinks";
+import { SocialIcon } from "@/app/components/common/SocialIcon";
+import { getPlatform, socialLinkName } from "@/lib/social/socialPlatforms";
 
 interface AboutPageProps {
   params: Promise<{ store_slug: string }>;
@@ -23,11 +26,8 @@ export default async function AboutPage({ params }: AboutPageProps) {
   const storeName = store.store_name.toUpperCase();
   const hasBanner = !!store.banner_url;
   const hasContact = store.contact_email || store.contact_phone || store.business_address;
-  const hasSocial =
-    store.social?.facebook_link ||
-    store.social?.instagram_link ||
-    store.social?.twitter_link ||
-    store.social?.youtube_link;
+  const socialLinks = await getStoreSocialLinks(store.id);
+  const hasSocial = socialLinks.length > 0;
 
   return (
     <div className="min-h-screen bg-[#F8F8F6] dark:bg-gray-950">
@@ -153,46 +153,19 @@ export default async function AboutPage({ params }: AboutPageProps) {
                     Follow Us
                   </h2>
                   <div className="flex flex-wrap gap-2">
-                    {store.social?.facebook_link && (
+                    {socialLinks.map((link) => (
                       <a
-                        href={store.social.facebook_link}
+                        key={`${link.platform}-${link.url}`}
+                        href={link.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gray-50 dark:bg-gray-800 border border-gray-100 dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/20 dark:hover:text-blue-400 transition-colors"
+                        style={{ ["--social-brand" as string]: getPlatform(link.platform).color } as React.CSSProperties}
+                        className="group flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gray-50 dark:bg-gray-800 border border-gray-100 dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:border-(--social-brand) hover:text-(--social-brand) transition-colors"
                       >
-                        <Facebook className="h-3.5 w-3.5" /> Facebook
+                        <SocialIcon platform={link.platform} className="h-3.5 w-3.5" />
+                        {socialLinkName(link)}
                       </a>
-                    )}
-                    {store.social?.instagram_link && (
-                      <a
-                        href={store.social.instagram_link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gray-50 dark:bg-gray-800 border border-gray-100 dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-pink-50 hover:text-pink-600 dark:hover:bg-pink-900/20 dark:hover:text-pink-400 transition-colors"
-                      >
-                        <Instagram className="h-3.5 w-3.5" /> Instagram
-                      </a>
-                    )}
-                    {store.social?.twitter_link && (
-                      <a
-                        href={store.social.twitter_link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gray-50 dark:bg-gray-800 border border-gray-100 dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-sky-50 hover:text-sky-500 dark:hover:bg-sky-900/20 dark:hover:text-sky-400 transition-colors"
-                      >
-                        <Twitter className="h-3.5 w-3.5" /> Twitter
-                      </a>
-                    )}
-                    {store.social?.youtube_link && (
-                      <a
-                        href={store.social.youtube_link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gray-50 dark:bg-gray-800 border border-gray-100 dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400 transition-colors"
-                      >
-                        <Youtube className="h-3.5 w-3.5" /> YouTube
-                      </a>
-                    )}
+                    ))}
                   </div>
                 </div>
               )}
