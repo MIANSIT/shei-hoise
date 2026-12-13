@@ -300,6 +300,8 @@ services:
         # same bridge, because prerendering a storefront page touches
         # supabaseAdmin, which throws when the key is unset.
         SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+        # Keeps Server Action IDs stable across builds — see docker/Dockerfile.
+        NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: ${NEXT_SERVER_ACTIONS_ENCRYPTION_KEY}
     restart: unless-stopped
     depends_on:
       kong:

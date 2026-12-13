@@ -37,6 +37,7 @@ import {
   previewStorefrontMemberDiscount,
   type StorefrontMemberPreview,
 } from "@/lib/queries/membership/memberStorefront";
+import { recoverFromStaleDeploy } from "@/lib/utils/staleDeployRecovery";
 
 export default function CheckoutPage() {
   const [isMounted, setIsMounted] = useState(false);
@@ -726,6 +727,7 @@ export default function CheckoutPage() {
         );
 
         if (!result.success) {
+          if (recoverFromStaleDeploy(result.error)) return;
           return notify.error(result.error || t.checkout.failedPlaceOrder);
         }
 
@@ -785,6 +787,7 @@ export default function CheckoutPage() {
         setTimeout(() => clearStoreCart(store_slug), 3000);
       } catch (error: any) {
         console.error("❌ Checkout error:", error);
+        if (recoverFromStaleDeploy(error?.message)) return;
         notify.error(error.message || t.checkout.unexpectedError);
       } finally {
         setIsProcessing(false);
