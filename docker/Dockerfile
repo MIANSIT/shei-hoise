@@ -22,11 +22,19 @@ ARG NEXT_PUBLIC_SUPABASE_URL
 ARG NEXT_PUBLIC_SUPABASE_ANON_KEY
 ARG NEXT_PUBLIC_SITE_URL
 ARG SUPABASE_SERVICE_ROLE_KEY
+# Next.js salts every Server Action ID with this key. Left unset, each build
+# generates a random one, so every deploy renames every action and any tab
+# opened before the deploy fails with 'Server Action "..." was not found'
+# (customers could not place orders). A fixed key keeps IDs stable across
+# builds. It is embedded in the server output, so it reaches the runner via
+# the build artifacts — it does not need to be set at runtime.
+ARG NEXT_SERVER_ACTIONS_ENCRYPTION_KEY
 
 ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL \
     NEXT_PUBLIC_SUPABASE_ANON_KEY=$NEXT_PUBLIC_SUPABASE_ANON_KEY \
     NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL \
     SUPABASE_SERVICE_ROLE_KEY=$SUPABASE_SERVICE_ROLE_KEY \
+    NEXT_SERVER_ACTIONS_ENCRYPTION_KEY=$NEXT_SERVER_ACTIONS_ENCRYPTION_KEY \
     HUSKY=0 \
     NEXT_SKIP_VALIDATE_SERVER_COMPONENT_ROUTES=1
 

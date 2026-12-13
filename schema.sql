@@ -1663,6 +1663,14 @@ CREATE INDEX "idx_expenses_category_id" ON "public"."expenses" USING "btree" ("c
 
 
 
+CREATE INDEX IF NOT EXISTS "order_items_order_id_idx" ON "public"."order_items" USING "btree" ("order_id");
+
+
+
+CREATE INDEX IF NOT EXISTS "orders_store_id_created_at_idx" ON "public"."orders" USING "btree" ("store_id", "created_at" DESC);
+
+
+
 CREATE INDEX "idx_expenses_date" ON "public"."expenses" USING "btree" ("expense_date");
 
 
