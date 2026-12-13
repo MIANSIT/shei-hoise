@@ -7,6 +7,7 @@ import { Home, LayoutGrid, Package, Plus, ShoppingCart } from "lucide-react";
 import { useTranslation } from "@/lib/hook/useTranslation";
 import { usePermissions } from "@/lib/context/PermissionsContext";
 import { routeRequirement } from "@/lib/permissions/routes";
+import { useNewButtonTarget } from "@/lib/hook/useNewButtonTarget";
 
 interface MobileBottomNavProps {
   /** Opens the full menu drawer (the "More" tab). */
@@ -31,6 +32,8 @@ export default function MobileBottomNav({ onOpenMenu }: MobileBottomNavProps) {
   const t = useTranslation();
   const pathname = usePathname();
   const { can, isOwner } = usePermissions();
+  // The centre button follows the choice made in the menu: New Order or Quick Sale.
+  const newButton = useNewButtonTarget();
 
   const allowed = (href: string): boolean => {
     if (isOwner) return true;
@@ -48,8 +51,7 @@ export default function MobileBottomNav({ onOpenMenu }: MobileBottomNavProps) {
     { href: "/dashboard/products", label: t.admin.menuProducts, icon: Package },
   ].filter((link) => allowed(link.href));
 
-  const newOrderHref = "/dashboard/orders/create-order";
-  const showNewOrder = allowed(newOrderHref);
+  const showNewOrder = newButton.show;
 
   const tabClass = (active: boolean) =>
     `flex flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-semibold transition-colors ${
@@ -75,14 +77,14 @@ export default function MobileBottomNav({ onOpenMenu }: MobileBottomNavProps) {
 
         {showNewOrder && (
           <Link
-            href={newOrderHref}
-            aria-label={t.admin.menuCreateOrder}
+            href={newButton.href}
+            aria-label={newButton.label}
             className="flex flex-1 flex-col items-center justify-center text-[11px] font-semibold text-primary"
           >
             <span className="-mt-5 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-card">
               <Plus className="h-6 w-6" />
             </span>
-            {t.admin.menuCreateOrder}
+            {newButton.label}
           </Link>
         )}
 

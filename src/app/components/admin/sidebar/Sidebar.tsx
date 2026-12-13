@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { Layout, Dropdown } from "antd";
 import { Plus, ChevronDown, Check, LogOut } from "lucide-react";
 import SidebarMenu from "./SidebarMenu";
@@ -9,16 +9,9 @@ import { useCurrentUser } from "@/lib/hook/useCurrentUser";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "@/lib/hook/useTranslation";
 import { useLogout } from "@/lib/hook/useLogout";
-import { usePermissions } from "@/lib/context/PermissionsContext";
+import { useNewButtonTarget } from "@/lib/hook/useNewButtonTarget";
 
 const { Sider } = Layout;
-
-type NewButtonTarget = "order" | "quick-sale";
-const NEW_BUTTON_KEY = "sidebar-new-button-target";
-const NEW_BUTTON_ROUTES: Record<NewButtonTarget, string> = {
-  order: "/dashboard/orders/create-order",
-  "quick-sale": "/dashboard/orders/quick-sale",
-};
 
 interface SidebarProps {
   collapsed?: boolean;
@@ -36,29 +29,16 @@ export default function Sidebar({
   const { storeSlug } = useCurrentUser();
   const router = useRouter();
   const t = useTranslation();
-  const { can, isOwner } = usePermissions();
   const { logout, loading: loggingOut } = useLogout();
-  const canAddOrder = isOwner || can("orders.add");
-  const canQuickSale = isOwner || can("pos.view");
-  // The owner picks what the main button opens; remembered on this device.
-  const [target, setTarget] = useState<NewButtonTarget>("order");
-  useEffect(() => {
-    const saved = window.localStorage.getItem(NEW_BUTTON_KEY);
-    if (saved === "quick-sale" || saved === "order") setTarget(saved);
-  }, []);
-  const chooseTarget = (next: NewButtonTarget) => {
-    setTarget(next);
-    window.localStorage.setItem(NEW_BUTTON_KEY, next);
-  };
-  const effectiveTarget: NewButtonTarget =
-    target === "quick-sale" && canQuickSale
-      ? "quick-sale"
-      : canAddOrder
-        ? "order"
-        : "quick-sale";
-  const showNewButton = canAddOrder || canQuickSale;
-  const newButtonLabel =
-    effectiveTarget === "quick-sale" ? t.admin.menuQuickSale : t.admin.menuCreateOrder;
+  const {
+    target: effectiveTarget,
+    setTarget: chooseTarget,
+    canOrder: canAddOrder,
+    canQuickSale,
+    show: showNewButton,
+    href: newButtonHref,
+    label: newButtonLabel,
+  } = useNewButtonTarget();
   const newButtonMenu = {
     items: [
       { key: "order" as const, label: t.admin.menuCreateOrderTitle, disabled: !canAddOrder },
@@ -100,7 +80,7 @@ export default function Sidebar({
                 type="button"
                 aria-label={newButtonLabel}
                 onClick={() => {
-                  router.push(NEW_BUTTON_ROUTES[effectiveTarget]);
+                  router.push(newButtonHref);
                   onMobileMenuClick?.();
                 }}
                 className="flex flex-1 items-center justify-center gap-2 px-3 py-2.5 text-sm font-bold text-primary-foreground transition hover:bg-primary-hover active:scale-[0.98]"

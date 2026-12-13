@@ -189,21 +189,21 @@ export default function SidebarProfile() {
         },
       }}
     >
-      <button className="flex items-center gap-2.5 rounded-full border border-border py-1 pl-1 pr-3 hover:bg-muted transition-colors duration-200 active:scale-95">
+      <button className="flex items-center gap-2.5 rounded-full border border-transparent p-0.5 hover:bg-muted transition-colors duration-200 active:scale-95 sm:border-border sm:py-1 sm:pl-1 sm:pr-3">
         {storeLoading ? (
-          <div className="w-8 h-8 rounded-full bg-muted animate-pulse" />
+          <div className="w-9 h-9 rounded-full bg-muted animate-pulse" />
         ) : store?.logo_url ? (
-          <div className="w-8 h-8 rounded-full overflow-hidden shrink-0">
+          <div className="w-9 h-9 rounded-full overflow-hidden shrink-0 ring-1 ring-border">
             <Image
               src={store.logo_url}
               alt={store.store_name || "Store Logo"}
-              width={32}
-              height={32}
+              width={36}
+              height={36}
               className="w-full h-full object-cover"
             />
           </div>
         ) : (
-          <div className="flex items-center justify-center w-8 h-8 rounded-full bg-blue-500 text-white font-medium">
+          <div className="flex items-center justify-center w-9 h-9 rounded-full bg-blue-500 text-white font-medium">
             {user?.first_name ? user.first_name.charAt(0).toUpperCase() : "U"}
           </div>
         )}

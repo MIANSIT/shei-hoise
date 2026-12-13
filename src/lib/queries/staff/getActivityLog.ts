@@ -3,6 +3,7 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { BRANCH_SCOPE_ERROR, canUseBranch, requirePermission } from "@/lib/permissions/server";
 import type { ActivityPerson, ActivityRow } from "./types";
+import { collectRefIds, type ActivityRefNames } from "@/lib/activity/activityDetails";
 
 export interface ActivityLogFilters {
   page?: number;
@@ -130,5 +131,54 @@ export async function getActivityLog(filters: ActivityLogFilters = {}): Promise<
   } catch (err) {
     console.error("getActivityLog failed:", err);
     return { ok: false, error: "Could not load the activity log." };
+  }
+}
+
+/**
+ * Names for the suppliers, customers and membership levels one activity entry mentions, so the
+ * log can say "Rahim Traders" instead of an id. Takes the entry's id (not a list of ids) and
+ * reads the ids from that entry, so it can only reveal names the store's own log already points at.
+ */
+export async function getActivityRefNames(entryId: string): Promise<ActivityRefNames> {
+  const none: ActivityRefNames = { suppliers: {}, customers: {}, plans: {} };
+  try {
+    const auth = await requirePermission("activity.view");
+    if (!auth.ok) return none;
+    const { storeId } = auth.actor;
+
+    const { data: entry } = await supabaseAdmin
+      .from("store_activity_log")
+      .select("details")
+      .eq("id", entryId)
+      .eq("store_id", storeId)
+      .maybeSingle();
+    const ids = collectRefIds((entry?.details as Record<string, unknown> | null) ?? null);
+
+    const [suppliers, customers, plans] = await Promise.all([
+      ids.suppliers.length
+        ? supabaseAdmin.from("suppliers").select("id, name").eq("store_id", storeId).in("id", ids.suppliers.slice(0, 50))
+        : Promise.resolve({ data: [] }),
+      ids.customers.length
+        ? supabaseAdmin.from("store_customers").select("id, name, phone").in("id", ids.customers.slice(0, 50))
+        : Promise.resolve({ data: [] }),
+      ids.plans.length
+        ? supabaseAdmin.from("membership_plans").select("id, name").eq("store_id", storeId).in("id", ids.plans.slice(0, 50))
+        : Promise.resolve({ data: [] }),
+    ]);
+
+    const byId = (rows: Array<{ id: string; name: string | null; phone?: string | null }> | null) =>
+      Object.fromEntries(
+        (rows ?? [])
+          .map((r) => [r.id, (r.name?.trim() || r.phone?.trim() || "")] as const)
+          .filter(([, label]) => label),
+      );
+
+    return {
+      suppliers: byId(suppliers.data as Array<{ id: string; name: string | null }> | null),
+      customers: byId(customers.data as Array<{ id: string; name: string | null; phone: string | null }> | null),
+      plans: byId(plans.data as Array<{ id: string; name: string | null }> | null),
+    };
+  } catch {
+    return none;
   }
 }

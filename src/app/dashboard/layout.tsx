@@ -447,34 +447,40 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         <div className="h-screen flex flex-col overflow-x-hidden">
           {/* Header */}
           <header
-            className="flex flex-wrap items-center justify-between gap-2 p-1 shadow-md sticky top-0 z-50 shrink-0"
+            className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1.5 py-1.5 shadow-md sticky top-0 z-50 shrink-0"
             style={{
               background: "var(--card)",
               color: "var(--card-foreground)",
             }}
           >
-            <div className="flex items-center gap-2 px-2 min-w-0">
-              <h1 className="text-lg font-bold truncate max-w-[45vw] sm:max-w-[50vw]">
+            <div className="flex items-center gap-2 min-w-0 flex-1 sm:flex-none px-1">
+              {/* Phones open the menu from the bottom tab bar, so the button is only for the desktop sidebar. */}
+              {!isMobile && (
+                <button
+                  onClick={handleSidebarToggle}
+                  aria-label={t.admin.menu}
+                  className="p-2 rounded hover:opacity-70 transition-transform duration-300 shrink-0"
+                  style={{ background: "var(--muted)" }}
+                >
+                  <PanelLeft
+                    className={`w-5 h-5 transition-transform duration-300 ${
+                      !isSidebarOpen ? "rotate-0" : "rotate-180"
+                    }`}
+                  />
+                </button>
+              )}
+
+              <h1 className="text-lg font-extrabold tracking-tight leading-none truncate sm:max-w-[50vw]">
                 {store?.store_name ? `${store.store_name} ` : t.admin.dashboardFallback}
               </h1>
-
-              <button
-                onClick={handleSidebarToggle}
-                className="p-2 rounded hover:opacity-70 transition-transform duration-300 shrink-0"
-                style={{ background: "var(--muted)" }}
-              >
-                <PanelLeft
-                  className={`w-5 h-5 transition-transform duration-300 ${
-                    isMobile || !isSidebarOpen ? "rotate-0" : "rotate-180"
-                  }`}
-                />
-              </button>
             </div>
 
             <HeaderSearch />
 
             <div className="flex items-center gap-2 sm:gap-4 shrink-0">
-              <BranchSwitcher />
+              <div className="hidden sm:block">
+                <BranchSwitcher />
+              </div>
               <LanguageSwitcher />
               {/* Theme toggle button */}
               <button
@@ -498,6 +504,11 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
 
               {/* User profile + logout */}
               <SidebarProfile />
+            </div>
+
+            {/* Phones: the branch picker gets its own row (nothing shows when the store has no branches). */}
+            <div className="order-last w-full sm:hidden empty:hidden">
+              <BranchSwitcher />
             </div>
           </header>
 
