@@ -6,6 +6,8 @@ import Link from "next/link";
 import { preload } from "react-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { HeroButtonPosition, HeroSlide } from "@/lib/types/heroSlide";
+import { useTranslation } from "@/lib/hook/useTranslation";
+import { useLocalNum } from "@/lib/hook/useLocalNum";
 
 interface HeroSliderProps {
   slides: HeroSlide[];
@@ -51,6 +53,66 @@ function HeroButton({ slide, className = "" }: { slide: HeroSlide; className?: s
     >
       {slide.button_text}
     </Link>
+  );
+}
+
+/**
+ * Countdown pill at the top of a banner. Only mounted for the slide on screen,
+ * so one timer ticks at a time. Renders nothing until the client has mounted
+ * (server and first client render must match) and again once the time is up.
+ */
+function HeroCountdown({ endsAt }: { endsAt: string }) {
+  const t = useTranslation();
+  const n = useLocalNum();
+  const [now, setNow] = useState<number | null>(null);
+
+  useEffect(() => {
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  if (now === null) return null;
+  const diff = new Date(endsAt).getTime() - now;
+  if (Number.isNaN(diff) || diff <= 0) return null;
+
+  const pad = (v: number) => n(String(v).padStart(2, "0"));
+  const DAY_MS = 1000 * 60 * 60 * 24;
+  const days = Math.floor(diff / DAY_MS);
+  const hours = Math.floor((diff % DAY_MS) / (1000 * 60 * 60));
+  const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+  const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+
+  const units = [
+    ...(days > 0 ? [{ value: n(days), label: t.home.daysLabel }] : []),
+    { value: pad(hours), label: t.home.hoursLabel },
+    { value: pad(minutes), label: t.home.minutesLabel },
+    { value: pad(seconds), label: t.home.secondsLabel },
+  ];
+
+  return (
+    <div
+      role="timer"
+      aria-label={t.home.endsIn}
+      // Fixed light card (not theme-coloured) so it reads over any banner in light or dark mode.
+      className="absolute z-2 top-2 sm:top-4 left-1/2 -translate-x-1/2 pointer-events-none flex items-center gap-2 sm:gap-4 rounded-2xl bg-white/95 text-stone-900 shadow-lg ring-1 ring-black/5 px-3 py-1.5 sm:px-6 sm:py-3 whitespace-nowrap"
+    >
+      <span className="text-[10px] sm:text-sm font-extrabold uppercase tracking-wide leading-tight max-w-14 sm:max-w-none whitespace-normal sm:whitespace-nowrap">
+        {t.home.endsIn}
+      </span>
+      <div className="flex items-start gap-1.5 sm:gap-3">
+        {units.map((unit, idx) => (
+          <div key={idx} className="flex flex-col items-center min-w-7 sm:min-w-11">
+            <span className="font-mono tabular-nums text-lg sm:text-3xl font-black leading-none text-primary">
+              {unit.value}
+            </span>
+            <span className="mt-0.5 text-[8px] sm:text-[10px] font-bold uppercase tracking-wider text-stone-500">
+              {unit.label}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -163,7 +225,7 @@ export function HeroSlider({ slides, storeName }: HeroSliderProps) {
         // Phones fall back to the desktop position when no mobile one is set.
         const mobilePos = slide.button_position_mobile ?? slide.button_position;
         // The under-the-text button shows on any screen size that has no positioned button.
-        const inlineClass = `mt-6 ${mobilePos ? "max-sm:hidden" : ""} ${desktopPos ? "sm:hidden" : ""}`;
+        const inlineClass = `mt-6 pointer-events-auto ${mobilePos ? "max-sm:hidden" : ""} ${desktopPos ? "sm:hidden" : ""}`;
         return (
         <div
           key={slide.id}
@@ -195,12 +257,22 @@ export function HeroSlider({ slides, storeName }: HeroSliderProps) {
               }}
             />
           )}
+          {/* The whole banner is a link whenever one is set — with or without a visible button. Only the slide on screen gets it. */}
+          {i === current && slide.button_link && (
+            <Link
+              href={slide.button_link}
+              {...(slide.button_new_tab ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+              aria-label={slide.headline || slide.button_text || `${storeName} – featured offer ${i + 1}`}
+              className="absolute inset-0 z-1"
+            />
+          )}
+          {i === current && slide.ends_at && <HeroCountdown endsAt={slide.ends_at} />}
           {(slide.headline || slide.subtext) && (
             <div className="absolute inset-0 bg-linear-to-r from-black/65 via-black/30 to-black/5" />
           )}
 
           {(slide.headline || slide.subtext || (hasButton && !(mobilePos && desktopPos))) && (
-            <div className="relative z-2 h-full flex items-center">
+            <div className="relative z-2 h-full flex items-center pointer-events-none">
               <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
                 <div className="max-w-lg text-white">
                   {slide.headline && (

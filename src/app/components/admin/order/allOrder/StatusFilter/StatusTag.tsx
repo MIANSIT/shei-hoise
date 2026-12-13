@@ -33,6 +33,7 @@ const statusColors: Record<StatusType, string> = {
   other: "geekblue",
   "inside dhaka": "geekblue",
   "outside dhaka": "volcano",
+  "in shop": "green",
 
   // Payment methods
   cod: "magenta",
@@ -66,6 +67,7 @@ const statusLabels: Record<StatusType, string> = {
   other: "Other",
   "inside dhaka": "Inside Dhaka",
   "outside dhaka": "Outside Dhaka",
+  "in shop": "In shop",
 
   // Payment methods
   cod: "COD",

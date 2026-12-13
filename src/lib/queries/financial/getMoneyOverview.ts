@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { EXCHANGE_CREDIT_METHOD } from "@/lib/utils/exchange";
 import { fetchAllPaged } from "@/lib/queries/utils/fetchAllPaged";
 import { loadPaymentSplits } from "@/lib/queries/orders/loadPaymentSplits";
 import { shareByMethod } from "@/lib/utils/paymentSplit";
@@ -316,7 +317,8 @@ export async function getMoneyOverview(
       if (!day || day < fromDate || day > toDate) continue;
       const amount =
         Number(order.subtotal ?? 0) - Number(order.discount_amount ?? 0) + Number(order.additional_charges ?? 0);
-      if (amount <= 0) continue;
+      // Below zero: an exchange where money was given back.
+      if (amount === 0) continue;
       // A COD order paid by a courier settlement lands on the balance the courier paid into.
       if (normalizeMethod(order.payment_method) === "cod" && order.cod_settlement_id) {
         rowFor(normalizeMethod(codMethod.get(order.cod_settlement_id) ?? "cash")).fromOrders += amount;
@@ -401,7 +403,7 @@ export async function getMoneyOverview(
       })
       .filter(
         (row) =>
-          row.total > 0.005 ||
+          Math.abs(row.total) > 0.005 ||
           // A refund paid back to a vendor is a negative vendor payment, so this can be below zero.
           Math.abs(row.fromVendors) > 0.005 ||
           row.withdrawn > 0.005 ||
@@ -456,7 +458,7 @@ export async function getMoneyOverview(
           spent: t.spent,
           left: t.received - t.withdrawn - t.refunded - t.spent,
         }))
-        .filter((b) => b.received > 0.005 || b.withdrawn > 0.005 || b.refunded > 0.005 || b.spent > 0.005)
+        .filter((b) => Math.abs(b.received) > 0.005 || b.withdrawn > 0.005 || b.refunded > 0.005 || b.spent > 0.005)
         .sort((a, b) => b.received - a.received),
       byMethod,
       pending: {
@@ -545,6 +547,8 @@ function loadPayments(
       .gte("payment_date", fromDate)
       .lte("payment_date", toDate);
     if (branchId) query = query.eq("branch_id", branchId);
+    // A returned item's value moved onto an old due is not money.
+    if (table === "customer_payments") query = query.neq("payment_method", EXCHANGE_CREDIT_METHOD);
     return query.order("id").range(from, to) as unknown as PromiseLike<{
       data: PaymentRow[] | null;
       error: { message: string } | null;

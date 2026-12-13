@@ -201,6 +201,7 @@ export default function UpdateOrderButton({
           quantity: product.quantity,
           unit_price: product.unit_price,
           total_price: product.total_price,
+          gift_unit_price: product.gift_unit_price ?? null,
         })),
         subtotal: Number(subtotal),
         taxAmount: Number(taxAmount),

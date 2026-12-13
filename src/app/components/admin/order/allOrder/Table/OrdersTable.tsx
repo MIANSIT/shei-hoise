@@ -27,9 +27,10 @@ import OrderProductTable from "./OrderProductTable";
 import DetailedOrderView from "../TableData/DetailedOrderView";
 import OrdersFilterTabs from "../StatusFilter/OrdersFilterTabs";
 import DataTable from "@/app/components/admin/common/DataTable";
-import { getValidCurrency } from "@/lib/utils/currency";
+import { getCurrencySymbol, getValidCurrency } from "@/lib/utils/currency";
 import {
   EditOutlined,
+  SwapOutlined,
   DeleteOutlined,
   FileTextOutlined,
   CopyOutlined,
@@ -45,6 +46,8 @@ import BulkInvoiceAction from "./BulkInvoiceAction";
 import { Check, MapPin, Trash2 } from "lucide-react";
 // import AnimatedInvoice from "@/app/components/invoice/AnimatedInvoice";
 import InvoiceModal from "@/app/components/invoice/invoice";
+import { ExchangeDrawer } from "@/app/components/admin/order/exchange/ExchangeDrawer";
+import { isOffDueMethod, printableLines, returnedName } from "@/lib/utils/exchange";
 import { useInvoiceData } from "@/lib/hook/useInvoiceData";
 import dataService from "@/lib/queries/dataService";
 import { useUserCurrencyIcon } from "@/lib/hook/currecncyStore/useUserCurrencyIcon";
@@ -60,6 +63,7 @@ import type { CustomerHistoryEntry } from "@/lib/types/orders/customerHistory";
 import ReceiptPreviewModal from "@/app/components/admin/order/quick-sale/ReceiptPreviewModal";
 import { buildReceiptPdfSetForOrder } from "@/lib/utils/receiptFromOrder";
 import { invoiceTotals, invoiceUnitPrice } from "@/lib/utils/invoicePrice";
+import { giftName } from "@/lib/utils/giftLine";
 import { getCustomerMemberNumber } from "@/lib/queries/membership/memberDiscount";
 import { sanitizeFilename } from "@/lib/utils/printWindow";
 import { resolveOrderInvoiceDate } from "@/lib/utils/orderInvoiceDate";
@@ -278,8 +282,16 @@ const OrdersTable: React.FC<Props> = ({
     );
   };
 
+  const [exchangeNumber, setExchangeNumber] = useState<string | null>(null);
+  const handleExchange = (order: StoreOrder) => setExchangeNumber(order.order_number);
+
   const handleDelete = (order: StoreOrder) => {
-    if (order.status !== OrderStatus.CANCELLED && order.status !== OrderStatus.RETURNED) {
+    // A return / exchange is undone by deleting it, so it needs no cancel step first.
+    if (
+      !order.exchange_of_order_id &&
+      order.status !== OrderStatus.CANCELLED &&
+      order.status !== OrderStatus.RETURNED
+    ) {
       notification.warning({
         title: t.admin.orderCannotDeleteTitle,
         description: `Order #${order.order_number} is "${order.status}". Please cancel or mark the order returned first to restore stock before deleting.`,
@@ -538,8 +550,20 @@ const OrdersTable: React.FC<Props> = ({
   );
 
   const renderActionButtons = (order: StoreOrder) => {
+    const canTakeReturn =
+      order.status === OrderStatus.DELIVERED &&
+      (order.payment_status === PaymentStatus.PAID ||
+        // A due order: it needs a customer, and online COD money is still with the courier.
+        (order.payment_status === PaymentStatus.PENDING &&
+          !!order.customer_id &&
+          !(order.payment_method === "cod" && order.channel !== "pos"))) &&
+      can("pos.add") &&
+      (can("orders.edit") || can("orders.change_status"));
     const menuItems = [
-      ...(can("orders.edit")
+      ...(canTakeReturn
+        ? [{ key: "exchange", icon: <SwapOutlined />, label: t.admin.exAction, onClick: () => handleExchange(order) }]
+        : []),
+      ...(can("orders.edit") && !order.exchange_of_order_id
         ? [{ key: "edit", icon: <EditOutlined />, label: t.admin.orderEditAction, onClick: () => handleEdit(order) }]
         : []),
       ...(can("orders.delete")
@@ -1038,7 +1062,7 @@ const OrdersTable: React.FC<Props> = ({
     <div className={selectedRowKeys.length > 0 ? "pb-40 sm:pb-24" : undefined}>
       {/* Bulk actions — float at the bottom while orders are ticked. */}
       {selectedRowKeys.length > 0 && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-4xl rounded-2xl border border-indigo-200 dark:border-indigo-500/30 bg-card/95 backdrop-blur shadow-2xl p-3">
+        <div className="fixed bottom-4 max-md:bottom-20 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-4xl rounded-2xl border border-indigo-200 dark:border-indigo-500/30 bg-card/95 backdrop-blur shadow-2xl p-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="text-sm font-semibold text-indigo-700 dark:text-indigo-300 text-center sm:text-left whitespace-nowrap">
               {n(selectedRowKeys.length)} {t.admin.orderSelected}
@@ -1369,6 +1393,11 @@ const OrdersTable: React.FC<Props> = ({
       })()}
 
       {/* Invoice Modal */}
+      <ExchangeDrawer
+        orderNumber={exchangeNumber}
+        onClose={() => setExchangeNumber(null)}
+        onSaved={() => onRefresh?.()}
+      />
       {showInvoice && selectedOrderForInvoice && storeData && (
         <InvoiceModal
           open={showInvoice}
@@ -1389,8 +1418,12 @@ const OrdersTable: React.FC<Props> = ({
             contact: getCustomerPhone(selectedOrderForInvoice),
             address: getFullAddress(selectedOrderForInvoice),
           }}
-          products={selectedOrderForInvoice.order_items.map((item) => ({
-            name: item.product_name,
+          exchangeOf={selectedOrderForInvoice.exchange_of_order_number}
+          products={printableLines(selectedOrderForInvoice.order_items).map((item) => ({
+            name: returnedName(
+              giftName(item.product_name, item, getCurrencySymbol(selectedOrderForInvoice.currency)),
+              item,
+            ),
             qty: item.quantity,
             price: invoiceUnitPrice(item),
           }))}
@@ -1420,7 +1453,7 @@ const OrdersTable: React.FC<Props> = ({
           amountPaid={paidAmountByOrderId[selectedOrderForInvoice.id]}
           paymentStatus={selectedOrderForInvoice.payment_status}
           paymentMethod={
-            selectedOrderForInvoice.payment_method === "split"
+            selectedOrderForInvoice.payment_method === "split" || isOffDueMethod(selectedOrderForInvoice.payment_method)
               ? paymentMethodSummary(selectedOrderForInvoice.payment_method, selectedOrderForInvoice.payment_split)
               : (selectedOrderForInvoice.payment_method ?? undefined)
           }

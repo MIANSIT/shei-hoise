@@ -58,6 +58,7 @@ interface TransferRow {
     variant_name: string | null;
     quantity: number;
     received_at: string | null;
+    sent_quantity?: number | null;
   }[];
 }
 
@@ -65,7 +66,7 @@ const TRANSFER_SELECT = `
   id, transfer_number, from_branch_id, to_branch_id, status, note, created_at, sent_at, received_at,
   from_branch:store_branches!branch_stock_transfers_from_branch_id_fkey (name),
   to_branch:store_branches!branch_stock_transfers_to_branch_id_fkey (name),
-  branch_stock_transfer_items (id, product_id, variant_id, product_name, variant_name, quantity, received_at)
+  branch_stock_transfer_items (*)
 `;
 
 function toListItem(row: TransferRow, withItems: boolean): TransferListItem {
@@ -77,6 +78,7 @@ function toListItem(row: TransferRow, withItems: boolean): TransferListItem {
     variantName: i.variant_name,
     quantity: i.quantity,
     receivedAt: i.received_at,
+    sentQuantity: i.sent_quantity ?? null,
   }));
   return {
     id: row.id,
@@ -218,6 +220,181 @@ const createSchema = z.object({
 
 export type CreateTransferInput = z.input<typeof createSchema>;
 
+/** Merges duplicate products and copies their names, checking every product is this store's. */
+async function buildTransferLines(storeId: string, items: z.output<typeof createSchema>["items"]) {
+  const merged = new Map<string, { productId: string; variantId: string | null; quantity: number }>();
+  for (const item of items) {
+    const key = `${item.productId}:${item.variantId ?? ""}`;
+    const current = merged.get(key);
+    merged.set(key, {
+      productId: item.productId,
+      variantId: item.variantId ?? null,
+      quantity: (current?.quantity ?? 0) + item.quantity,
+    });
+  }
+  const productIds = Array.from(new Set(Array.from(merged.values()).map((i) => i.productId)));
+  const { data: products } = await supabaseAdmin
+    .from("products")
+    .select("id, name, product_variants(id, variant_name)")
+    .eq("store_id", storeId)
+    .in("id", productIds);
+  type P = { id: string; name: string; product_variants: { id: string; variant_name: string | null }[] };
+  const byId = new Map(((products as P[]) ?? []).map((p) => [p.id, p]));
+  if (byId.size !== productIds.length) return { ok: false as const, error: "Product not found" };
+
+  const lines = Array.from(merged.values()).map((i) => {
+    const product = byId.get(i.productId)!;
+    return {
+      product_id: i.productId,
+      variant_id: i.variantId,
+      quantity: i.quantity,
+      product_name: product.name,
+      variant_name: i.variantId
+        ? (product.product_variants.find((v) => v.id === i.variantId)?.variant_name ?? null)
+        : null,
+    };
+  });
+  return { ok: true as const, lines };
+}
+
+/** Changes a saved draft (branches, products, note), and sends it too when asked. */
+export async function updateTransferDraft(
+  transferId: string,
+  input: CreateTransferInput,
+): Promise<BranchActionResult<{ id: string; transferNumber: string }>> {
+  try {
+    const auth = await authorize("transfers.add");
+    if (!auth.ok) return auth;
+    const { storeId, actor } = auth;
+
+    const parsed = createSchema.safeParse(input);
+    if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the transfer" };
+    const { fromBranchId, toBranchId, note, items, sendNow } = parsed.data;
+    if (fromBranchId === toBranchId) return { ok: false, error: "Choose two different branches." };
+
+    const transfer = await loadTransfer(storeId, transferId);
+    if (!transfer) return { ok: false, error: "Transfer not found" };
+    // The caller needs a side of the draft as it was, and of the draft as it will be.
+    const mine = (from: string, to: string) => canUseBranch(actor, from) || canUseBranch(actor, to);
+    if (!mine(transfer.from_branch_id, transfer.to_branch_id) || !mine(fromBranchId, toBranchId)) {
+      return { ok: false, error: BRANCH_SCOPE_ERROR };
+    }
+    if (sendNow && (!canUseBranch(actor, fromBranchId) || (actor.kind === "staff" && !actor.permissions.has("transfers.send")))) {
+      return { ok: false, error: "Your role can't send transfers from this branch. Save it as a draft instead." };
+    }
+
+    const { data: branches } = await supabaseAdmin
+      .from("store_branches")
+      .select("id, is_active")
+      .eq("store_id", storeId)
+      .in("id", [fromBranchId, toBranchId]);
+    if ((branches ?? []).length !== 2) return { ok: false, error: "Branch not found" };
+    if ((branches ?? []).some((b: { is_active: boolean }) => !b.is_active)) {
+      return { ok: false, error: "Both branches must be active." };
+    }
+
+    const built = await buildTransferLines(storeId, items);
+    if (!built.ok) return built;
+
+    const { error } = await supabaseAdmin.rpc("update_branch_transfer_draft", {
+      p_transfer_id: transferId,
+      p_caller_store_id: storeId,
+      p_from_branch_id: fromBranchId,
+      p_to_branch_id: toBranchId,
+      p_note: note ?? null,
+      p_items: built.lines,
+    });
+    const updated = toRpcResult("update_branch_transfer_draft", error);
+    if (!updated.ok) return updated;
+    await logActivity(actor, {
+      action: "transfers.add",
+      entityType: "transfer",
+      entityId: transferId,
+      summary: `Edited draft transfer ${transfer.transfer_number} (${built.lines.length} products)`,
+    });
+
+    if (sendNow) {
+      const sent = await runTransferRpc("send_branch_transfer", transferId, auth);
+      if (!sent.ok) return { ok: false, error: `${transfer.transfer_number} was saved as a draft but not sent: ${sent.error}` };
+      await logActivity(actor, {
+        action: "transfers.send",
+        entityType: "transfer",
+        entityId: transferId,
+        summary: `Sent transfer ${transfer.transfer_number}`,
+      });
+    }
+    return { ok: true, data: { id: transferId, transferNumber: transfer.transfer_number } };
+  } catch (err) {
+    console.error("updateTransferDraft failed:", err);
+    return { ok: false, error: "Could not save the transfer. Please try again." };
+  }
+}
+
+/** How many of each of a draft's products the sending branch has now, keyed "productId:variantId". */
+export async function getDraftSourceStock(transferId: string): Promise<BranchActionResult<Record<string, number>>> {
+  try {
+    const auth = await authorize("transfers.add");
+    if (!auth.ok) return auth;
+    const transfer = await loadTransfer(auth.storeId, transferId);
+    if (!transfer) return { ok: false, error: "Transfer not found" };
+    if (!canUseBranch(auth.actor, transfer.from_branch_id) && !canUseBranch(auth.actor, transfer.to_branch_id)) {
+      return { ok: false, error: BRANCH_SCOPE_ERROR };
+    }
+
+    const { data: items } = await supabaseAdmin.from("branch_stock_transfer_items").select("product_id").eq("transfer_id", transferId);
+    const productIds = ((items as { product_id: string }[] | null) ?? []).map((i) => i.product_id);
+    const { data, error } = await supabaseAdmin
+      .from("branch_inventory")
+      .select("product_id, variant_id, quantity_available")
+      .eq("store_id", auth.storeId)
+      .eq("branch_id", transfer.from_branch_id)
+      .in("product_id", productIds);
+    if (error) return { ok: false, error: "Could not load stock." };
+    const rows = (data as { product_id: string; variant_id: string | null; quantity_available: number }[] | null) ?? [];
+    return { ok: true, data: Object.fromEntries(rows.map((r) => [`${r.product_id}:${r.variant_id ?? ""}`, r.quantity_available])) };
+  } catch (err) {
+    console.error("getDraftSourceStock failed:", err);
+    return { ok: false, error: "Could not load stock." };
+  }
+}
+
+/**
+ * Records that fewer units arrived than were sent: that many go into (or stay in) the receiving branch and the
+ * rest goes back to the sending branch.
+ */
+export async function setTransferReceivedQuantity(transferId: string, itemId: string, quantity: number): Promise<BranchActionResult> {
+  const auth = await authorize("transfers.receive");
+  if (!auth.ok) return auth;
+  if (!Number.isInteger(quantity) || quantity < 0) return { ok: false, error: "Enter a whole number" };
+  const transfer = await loadTransfer(auth.storeId, transferId);
+  if (!transfer) return { ok: false, error: "Transfer not found" };
+  if (!canUseBranch(auth.actor, transfer.to_branch_id)) return { ok: false, error: BRANCH_SCOPE_ERROR };
+
+  const { data: item } = await supabaseAdmin
+    .from("branch_stock_transfer_items")
+    .select("id, product_name, quantity")
+    .eq("id", itemId)
+    .eq("transfer_id", transferId)
+    .maybeSingle();
+  if (!item) return { ok: false, error: "Transfer item not found" };
+
+  const { error } = await supabaseAdmin.rpc("set_branch_transfer_received_quantity", {
+    p_item_id: itemId,
+    p_quantity: quantity,
+    p_caller_store_id: auth.storeId,
+    p_user_id: auth.actor.userId,
+  });
+  const result = toRpcResult("set_branch_transfer_received_quantity", error);
+  if (!result.ok) return result;
+  await logActivity(auth.actor, {
+    action: "transfers.receive",
+    entityType: "transfer",
+    entityId: transferId,
+    summary: `${item.product_name ?? "A product"} on ${transfer.transfer_number}: received ${quantity} of ${item.quantity}, ${item.quantity - quantity} returned to the sending branch`,
+  });
+  return { ok: true };
+}
+
 export async function createTransfer(input: CreateTransferInput): Promise<BranchActionResult<{ id: string; transferNumber: string }>> {
   try {
     const auth = await authorize("transfers.add");
@@ -245,26 +422,8 @@ export async function createTransfer(input: CreateTransferInput): Promise<Branch
       return { ok: false, error: "Both branches must be active." };
     }
 
-    // Merge duplicate lines and snapshot names, checking every product is this store's.
-    const merged = new Map<string, { productId: string; variantId: string | null; quantity: number }>();
-    for (const item of items) {
-      const key = `${item.productId}:${item.variantId ?? ""}`;
-      const current = merged.get(key);
-      merged.set(key, {
-        productId: item.productId,
-        variantId: item.variantId ?? null,
-        quantity: (current?.quantity ?? 0) + item.quantity,
-      });
-    }
-    const productIds = Array.from(new Set(Array.from(merged.values()).map((i) => i.productId)));
-    const { data: products } = await supabaseAdmin
-      .from("products")
-      .select("id, name, product_variants(id, variant_name)")
-      .eq("store_id", storeId)
-      .in("id", productIds);
-    type P = { id: string; name: string; product_variants: { id: string; variant_name: string | null }[] };
-    const byId = new Map(((products as P[]) ?? []).map((p) => [p.id, p]));
-    if (byId.size !== productIds.length) return { ok: false, error: "Product not found" };
+    const built = await buildTransferLines(storeId, items);
+    if (!built.ok) return built;
 
     const { data: transfer, error } = await supabaseAdmin
       .from("branch_stock_transfers")
@@ -282,19 +441,7 @@ export async function createTransfer(input: CreateTransferInput): Promise<Branch
       return { ok: false, error: "Could not create the transfer. Please try again." };
     }
 
-    const lines = Array.from(merged.values()).map((i) => {
-      const product = byId.get(i.productId)!;
-      return {
-        transfer_id: transfer.id,
-        product_id: i.productId,
-        variant_id: i.variantId,
-        quantity: i.quantity,
-        product_name: product.name,
-        variant_name: i.variantId
-          ? (product.product_variants.find((v) => v.id === i.variantId)?.variant_name ?? null)
-          : null,
-      };
-    });
+    const lines = built.lines.map((line) => ({ transfer_id: transfer.id, ...line }));
     const { error: itemsError } = await supabaseAdmin.from("branch_stock_transfer_items").insert(lines);
     if (itemsError) {
       await supabaseAdmin.from("branch_stock_transfers").delete().eq("id", transfer.id);

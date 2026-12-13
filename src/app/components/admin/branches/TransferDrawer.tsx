@@ -8,13 +8,15 @@ import { usePermissions } from "@/lib/context/PermissionsContext";
 import { useTranslation } from "@/lib/hook/useTranslation";
 import { useLocalNum } from "@/lib/hook/useLocalNum";
 import { useSheiNotification } from "@/lib/hook/useSheiNotification";
-import { createTransfer, getBranchStockOptions } from "@/lib/queries/branches/transfers";
-import type { BranchStockOption } from "@/lib/queries/branches/types";
+import { createTransfer, getBranchStockOptions, getDraftSourceStock, updateTransferDraft } from "@/lib/queries/branches/transfers";
+import type { BranchStockOption, TransferListItem } from "@/lib/queries/branches/types";
 
 interface TransferDrawerProps {
   open: boolean;
   onClose: () => void;
   onCreated: () => void;
+  /** A saved draft to change; without one a new transfer is made. */
+  draft?: TransferListItem | null;
 }
 
 interface Line extends BranchStockOption {
@@ -23,8 +25,8 @@ interface Line extends BranchStockOption {
 
 const lineKey = (o: { productId: string; variantId: string | null }) => `${o.productId}:${o.variantId ?? ""}`;
 
-/** New stock transfer: pick two branches, add products from the source branch's stock, save or send. */
-export function TransferDrawer({ open, onClose, onCreated }: TransferDrawerProps) {
+/** New or draft stock transfer: pick two branches, add products from the source branch's stock, save or send. */
+export function TransferDrawer({ open, onClose, onCreated, draft }: TransferDrawerProps) {
   const t = useTranslation();
   const n = useLocalNum();
   const notify = useSheiNotification();
@@ -44,13 +46,40 @@ export function TransferDrawer({ open, onClose, onCreated }: TransferDrawerProps
 
   useEffect(() => {
     if (!open) return;
+    setSearch("");
+    if (draft) {
+      setFromId(draft.fromBranchId);
+      setToId(draft.toBranchId);
+      setNote(draft.note ?? "");
+      setLines([]);
+      let stale = false;
+      // The draft's lines appear once their current stock is known.
+      void getDraftSourceStock(draft.id).then((result) => {
+        if (stale) return;
+        if (!result.ok) return notify.error(result.error);
+        const stock = result.data ?? {};
+        setLines(
+          (draft.items ?? []).map((i) => ({
+            productId: i.productId,
+            variantId: i.variantId,
+            productName: i.productName,
+            variantName: i.variantName,
+            quantity: i.quantity,
+            available: stock[lineKey(i)] ?? 0,
+          })),
+        );
+      });
+      return () => {
+        stale = true;
+      };
+    }
     const from = activeBranches.find((b) => b.id === selectedBranchId)?.id ?? activeBranches[0]?.id;
     setFromId(from);
     setToId(activeBranches.find((b) => b.id !== from)?.id);
     setNote("");
     setLines([]);
-    setSearch("");
-  }, [open, activeBranches, selectedBranchId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- notify is not stable
+  }, [open, draft, activeBranches, selectedBranchId]);
 
   // Source branch stock, searched after a short pause; only the newest answer is used.
   useEffect(() => {
@@ -87,13 +116,14 @@ export function TransferDrawer({ open, onClose, onCreated }: TransferDrawerProps
   const submit = async (sendNow: boolean) => {
     if (!canSubmit || !fromId || !toId) return;
     setSaving(sendNow ? "send" : "draft");
-    const result = await createTransfer({
+    const input = {
       fromBranchId: fromId,
       toBranchId: toId,
       note,
       sendNow,
       items: lines.map((l) => ({ productId: l.productId, variantId: l.variantId, quantity: l.quantity })),
-    });
+    };
+    const result = draft ? await updateTransferDraft(draft.id, input) : await createTransfer(input);
     setSaving(null);
     if (!result.ok) {
       notify.error(result.error);
@@ -118,7 +148,7 @@ export function TransferDrawer({ open, onClose, onCreated }: TransferDrawerProps
       open={open}
       onClose={onClose}
       size={screens.md ? 640 : "100%"}
-      title={t.branches.newTransfer}
+      title={draft ? `${t.branches.editDraft} · ${draft.transferNumber}` : t.branches.newTransfer}
       destroyOnHidden
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2">

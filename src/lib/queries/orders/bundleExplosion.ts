@@ -143,10 +143,9 @@ export async function explodeBundleOrderProducts(
           cost_price: variant?.tp_price ?? product?.tp_price ?? null,
         };
       });
-      componentsByHeaderKey.set(
-        bundleItemKey(line.product_id, line.variant_id),
-        components
-      );
+      // The same bundle can be on two lines (paid and free): keep the parts of both.
+      const key = bundleItemKey(line.product_id, line.variant_id);
+      componentsByHeaderKey.set(key, [...(componentsByHeaderKey.get(key) ?? []), ...components]);
       explodedComponents.push(...components);
     }
   }

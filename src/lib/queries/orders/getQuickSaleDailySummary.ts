@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { EXCHANGE_CREDIT_METHOD } from "@/lib/utils/exchange";
 import { OrderStatus, PaymentMethod, PaymentStatus } from "@/lib/types/enums";
 import { computeOrderBalances } from "@/lib/queries/customers/customerDueMath";
 import { getCodCashSettledForDate, getCodMarkedPaidCashForDate } from "@/lib/queries/orders/codSettlements";
@@ -159,9 +160,13 @@ export async function getQuickSaleDailySummary(
   // would appear as collected twice, on two different days.
   const isCod = (o: { payment_method: string | null }) => o.payment_method === PaymentMethod.COD;
 
+  // Orders a due credit touched: their money is what their ledger entries say, not their total.
+  const creditedOrderIds = new Set(
+    payments.filter((p) => p.payment_method === EXCHANGE_CREDIT_METHOD && p.order_id).map((p) => p.order_id),
+  );
   const paidOrderIds = new Set(
     orders
-      .filter((o) => o.payment_status === PaymentStatus.PAID && !isCod(o))
+      .filter((o) => o.payment_status === PaymentStatus.PAID && !isCod(o) && !creditedOrderIds.has(o.id))
       .map((o) => o.id),
   );
 
@@ -192,7 +197,7 @@ export async function getQuickSaleDailySummary(
     grossSales += netRevenue;
     discountTotal += Number(order.discount_amount) || 0;
     additionalTotal += Number(order.additional_charges) || 0;
-    if (order.payment_status === PaymentStatus.PAID && !isCod(order)) {
+    if (paidOrderIds.has(order.id)) {
       for (const share of shareByMethod(order.payment_method, splits.get(order.id), total)) {
         addCollected(share.method, share.amount);
       }
@@ -221,6 +226,8 @@ export async function getQuickSaleDailySummary(
 
   let dueCollectedToday = 0;
   for (const payment of payments) {
+    // Not money: a returned item's value moved onto an old due.
+    if (payment.payment_method === EXCHANGE_CREDIT_METHOD) continue;
     const amount = Number(payment.amount) || 0;
     dueCollectedToday += amount;
     // Already folded in above via total_amount — see the function doc.

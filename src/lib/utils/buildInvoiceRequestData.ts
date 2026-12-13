@@ -1,9 +1,12 @@
+import { printableLines, returnedName } from "@/lib/utils/exchange";
 import { StoreOrder } from "@/lib/types/order";
-import { getValidCurrency } from "@/lib/utils/currency";
+import { getCurrencySymbol, getValidCurrency } from "@/lib/utils/currency";
 import { InvoicePdfData } from "@/lib/utils/invoicePdfHelpers";
 import { resolveOrderInvoiceDate } from "@/lib/utils/orderInvoiceDate";
 import { invoiceTotals, invoiceUnitPrice } from "@/lib/utils/invoicePrice";
 import { paymentMethodSummary } from "@/lib/utils/paymentSplit";
+import { isOffDueMethod } from "@/lib/utils/exchange";
+import { giftName } from "@/lib/utils/giftLine";
 
 /**
  * Maps a StoreOrder into the flat shape the invoice PDF endpoints expect.
@@ -30,8 +33,9 @@ export function buildInvoiceRequestData(
       contact: customerPhone,
       address: customerAddress,
     },
-    products: order.order_items.map((item) => ({
-      name: item.product_name,
+    exchangeOf: order.exchange_of_order_number ?? null,
+    products: printableLines(order.order_items).map((item) => ({
+      name: returnedName(giftName(item.product_name, item, getCurrencySymbol(order.currency)), item),
       qty: item.quantity,
       price: invoiceUnitPrice(item),
     })),
@@ -52,7 +56,7 @@ export function buildInvoiceRequestData(
     paymentStatus: order.payment_status,
     // A split sale prints what came in by each method.
     paymentMethod:
-      order.payment_method === "split"
+      order.payment_method === "split" || isOffDueMethod(order.payment_method)
         ? paymentMethodSummary(order.payment_method, order.payment_split)
         : (order.payment_method ?? undefined),
     orderStatus: order.status,

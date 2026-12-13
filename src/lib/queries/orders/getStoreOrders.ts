@@ -1,3 +1,4 @@
+import { NO_COURIER } from "./courierFilter";
 import { supabase } from "@/lib/supabase";
 import { StoreOrder as StoreOrderType } from "@/lib/types/order";
 import { OrderStatus, PaymentStatus } from "@/lib/types/enums";
@@ -18,6 +19,8 @@ export interface GetStoreOrdersOptions {
     needsBranch?: boolean;
     /** "no" = invoice not printed yet, "yes" = already printed. */
     printed?: "yes" | "no";
+    /** Only this delivery courier (the value saved on the order), or NO_COURIER for orders without one. */
+    courier?: string;
     /** Order date range (inclusive), YYYY-MM-DD — filters on order_date, the date shown on the order, not created_at. */
     dateFrom?: string;
     dateTo?: string;
@@ -119,6 +122,11 @@ export async function getStoreOrders(
     // Only added when asked for, so databases without the column still work.
     if (filters?.printed === "no") query = query.is("invoice_printed_at", null);
     if (filters?.printed === "yes") query = query.not("invoice_printed_at", "is", null);
+    // A cleared courier is saved as an empty string, so "no courier" covers both.
+    const courier = filters?.courier;
+    const noCourier = "courier.is.null,courier.eq.";
+    if (courier === NO_COURIER) query = query.or(noCourier);
+    else if (courier) query = query.eq("courier", courier);
 
     if (filters?.customerPhone) {
       // Last 10 digits, so 01712345678, +8801712345678 and 880 1712-345678 all match.
@@ -183,6 +191,8 @@ export async function getStoreOrders(
       // Tab counts follow the printed filter, so "Confirmed (10)" means 10 to print.
       if (filters?.printed === "no") q = q.is("invoice_printed_at", null);
       if (filters?.printed === "yes") q = q.not("invoice_printed_at", "is", null);
+      if (courier === NO_COURIER) q = q.or(noCourier);
+      else if (courier) q = q.eq("courier", courier);
       return q;
     };
 
@@ -217,6 +227,8 @@ export async function getStoreOrders(
       .is("invoice_printed_at", null)
       .not("status", "in", "(cancelled,returned)");
     if (branchIds.length > 0) notPrintedQuery = notPrintedQuery.in("branch_id", branchIds);
+    if (courier === NO_COURIER) notPrintedQuery = notPrintedQuery.or(noCourier);
+    else if (courier) notPrintedQuery = notPrintedQuery.eq("courier", courier);
     const notPrintedResult = await notPrintedQuery;
     const totalNotPrinted = notPrintedResult.error ? null : (notPrintedResult.count ?? 0);
 

@@ -14,7 +14,8 @@ import {
 } from "@/lib/permissions/server";
 import { recordOrderOutcome } from "@/lib/utils/riskScoring";
 import { handleOrderReturned } from "@/lib/queries/orders/handleOrderReturned";
-import { moveOrderStock, stockOpsForStatusChange } from "./orderStock";
+import { moveOrderStock, receiveExchangeReturns, stockOpsForStatusChange } from "./orderStock";
+import { exchangeChangeError, getExchangeLocks } from "./exchangeLock";
 
 export interface BulkUpdateData {
   orderIds: string[];
@@ -119,6 +120,14 @@ export async function bulkUpdateOrders(
     for (const { order, change } of changesByOrder) {
       const denied = checkOrderChange(storeResult.actor, change);
       if (denied) return { success: false, error: `#${order.order_number}: ${denied}` };
+    }
+
+    if (status || payment_status) {
+      const locks = await getExchangeLocks(updateData.orderIds);
+      for (const { order } of changesByOrder) {
+        const locked = exchangeChangeError(locks.get(order.id), order, status, payment_status);
+        if (locked) return { success: false, error: `#${order.order_number}: ${locked}` };
+      }
     }
 
     // Prepare update data with proper typing
@@ -323,8 +332,10 @@ async function handleBulkInventoryUpdates(
       if (!ops.has(item.order_id)) ops.set(item.order_id, stockOpsForStatusChange(previousStatusByOrderId[item.order_id] ?? "", newStatus));
     }
     for (const [orderId, orderOps] of ops) {
-      const items = orderItems.filter((item) => item.order_id === orderId);
+      // An exchange's returned lines never follow its status: receiveExchangeReturns handles them.
+      const items = orderItems.filter((item) => item.order_id === orderId && !item.return_of_item_id);
       for (const op of orderOps) await moveOrderStock(orderId, items, op);
+      if (newStatus === "delivered") await receiveExchangeReturns(orderId);
     }
   } catch (error) {
     console.error("Error in handleBulkInventoryUpdates:", error);

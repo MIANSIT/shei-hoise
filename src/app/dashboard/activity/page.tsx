@@ -25,7 +25,7 @@ const ACTION_GROUPS: Record<string, string[]> = {
   auth: ["auth."],
   orders: ["orders.", "pos.", "courier."],
   stock: ["stock.", "products.", "categories.", "transfers.", "branch."],
-  money: ["expenses.", "cod.", "register.", "customers.collect_payment", "vendors."],
+  money: ["expenses.", "cod.", "register.", "customers.collect_payment", "customers.edit_payment", "vendors."],
   staff: ["staff.", "role."],
 };
 

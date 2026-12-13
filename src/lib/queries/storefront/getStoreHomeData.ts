@@ -2,6 +2,7 @@ import { getStoreBySlugFull, type StoreFull } from "@/lib/queries/stores/getStor
 import { getStoreSettings } from "@/lib/queries/stores/getStoreSettings";
 import { getFeaturedProducts } from "@/lib/queries/products/getFeaturedProducts";
 import { getActiveFlashSaleProducts } from "@/lib/queries/products/getActiveFlashSaleProducts";
+import { getBestSellerProducts } from "@/lib/queries/products/getBestSellerProducts";
 import { clientGetProducts } from "@/lib/queries/products/clientGetProducts";
 import { getStorefrontBundles } from "@/lib/queries/bundles/getStorefrontBundles";
 import { getActiveHeroSlides } from "@/lib/queries/storefront/heroSlides/getActiveHeroSlides";
@@ -25,6 +26,8 @@ export interface StoreHomeData {
   brands: StorefrontBrand[];
   bundles: Product[];
   flashSaleProducts: Product[];
+  /** Top sellers of the last 90 days; empty when the store has too few sales to call any "best". */
+  bestSellerProducts: Product[];
   ratingSummary: { average: number; total: number };
   heroSlides: HeroSlide[];
   coupons: Coupon[];
@@ -44,7 +47,7 @@ export async function getStoreHomeData(storeSlug: string): Promise<StoreHomeData
   const store = await getStoreBySlugFull(storeSlug);
   if (!store) return null;
 
-  const [categories, brands, featured, bundles, settings, flashSaleProducts, ratingSummary, heroSlides, liveCoupons, promoBanners] =
+  const [categories, brands, featured, bundles, settings, flashSaleProducts, ratingSummary, heroSlides, liveCoupons, promoBanners, bestSellerProducts] =
     await Promise.all([
       getCategoriesQuery(store.id),
       getStorefrontBrands(storeSlug),
@@ -56,6 +59,8 @@ export async function getStoreHomeData(storeSlug: string): Promise<StoreHomeData
       getActiveHeroSlides(store.id),
       getStorefrontCoupons(store.id),
       getActivePromoBanners(store.id),
+      // A failed ranking must never take the home page down with it.
+      getBestSellerProducts(store.id, 8).catch((): Product[] => []),
     ]);
 
   // Explicitly newest — this block is the fallback for a store with no
@@ -73,6 +78,7 @@ export async function getStoreHomeData(storeSlug: string): Promise<StoreHomeData
     brands,
     bundles,
     flashSaleProducts,
+    bestSellerProducts,
     ratingSummary,
     heroSlides,
     // The strip rotates through these — capped so a store with many coupons

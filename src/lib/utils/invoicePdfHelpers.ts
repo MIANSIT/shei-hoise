@@ -48,6 +48,8 @@ export interface InvoicePdfData {
   memberNumber?: string | null;
   additionalCharges?: InvoicePdfAdditionalCharge[];
   totalDue: number;
+  /** A return / exchange: the original order number. totalDue may then be negative. */
+  exchangeOf?: string | null;
   /** Sum of any customer_payments recorded against this order (advance/partial payment). */
   amountPaid?: number;
   paymentStatus?: string;

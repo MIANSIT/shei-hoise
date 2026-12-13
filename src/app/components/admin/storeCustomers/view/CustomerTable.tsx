@@ -1,4 +1,6 @@
 // app/components/admin/customers/view/CustomerTable.tsx
+import { useState } from "react";
+import { PaymentHistoryDrawer, type PaymentHistoryCustomer } from "@/app/components/admin/dashboard/customers/PaymentHistoryDrawer";
 import {
   Table,
   Card,
@@ -13,6 +15,7 @@ import {
 import {
   EyeOutlined,
   EditOutlined,
+  HistoryOutlined,
   DeleteOutlined,
   MailOutlined,
   PhoneOutlined,
@@ -92,6 +95,10 @@ export function CustomerTable({
       },
     });
   };
+
+  const [historyFor, setHistoryFor] = useState<PaymentHistoryCustomer | null>(null);
+  const openHistory = (customer: DetailedCustomer) =>
+    setHistoryFor({ id: customer.id, name: customer.name || "", phone: customer.phone });
 
   const columns = [
     {
@@ -183,6 +190,9 @@ export function CustomerTable({
             onClick={() => onViewDetails(record)}
           >
             {t.admin.customerTableViewBtn}
+          </Button>
+          <Button icon={<HistoryOutlined />} size="small" onClick={() => openHistory(record)}>
+            {t.admin.phTitle}
           </Button>
           <Button
             icon={<EditOutlined />}
@@ -331,6 +341,13 @@ export function CustomerTable({
                   className="flex-1 flex items-center justify-center gap-1 h-9 text-sm font-medium"
                 />
                 <Button
+                  icon={<HistoryOutlined />}
+                  size="middle"
+                  aria-label={t.admin.phTitle}
+                  onClick={() => openHistory(customer)}
+                  className="flex-1 flex items-center justify-center gap-1 h-9 text-sm font-medium border-border text-foreground"
+                />
+                <Button
                   icon={<EditOutlined />}
                   size="middle"
                   onClick={() => onEdit(customer)}
@@ -348,6 +365,7 @@ export function CustomerTable({
           ))}
         </div>
       </div>
+      <PaymentHistoryDrawer customer={historyFor} onClose={() => setHistoryFor(null)} />
     </div>
   );
 }

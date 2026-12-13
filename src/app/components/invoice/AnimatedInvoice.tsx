@@ -3,6 +3,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { giftWorth } from "@/lib/utils/giftLine";
 import { m } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Printer, Download, X, Store } from "lucide-react";
@@ -521,6 +522,11 @@ export default function AnimatedInvoice({
                       ? item.product_name.substring(0, 25) + "..."
                       : item.product_name}
                     {item.quantity > 1 && ` x${item.quantity}`}
+                    {(item as { gift_unit_price?: number | null }).gift_unit_price != null && (
+                      <div className="text-xs font-medium text-emerald-600">
+                        Free gift, worth {giftWorth(item as { gift_unit_price?: number | null; quantity: number }, typeof displayCurrencyIconSafe === "string" ? displayCurrencyIconSafe : "৳")}
+                      </div>
+                    )}
                     {item.variant_details?.color && (
                       <div className="text-xs text-muted-foreground">
                         Color: {item.variant_details.color}

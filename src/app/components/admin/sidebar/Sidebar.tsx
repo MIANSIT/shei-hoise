@@ -1,15 +1,24 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Layout, Dropdown } from "antd";
-import { Home, Copy } from "lucide-react";
+import { Plus, ChevronDown, Check, LogOut } from "lucide-react";
 import SidebarMenu from "./SidebarMenu";
+import { SidebarPlanCard } from "./SidebarPlanCard";
 import { useCurrentUser } from "@/lib/hook/useCurrentUser";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import { useTranslation } from "@/lib/hook/useTranslation";
+import { useLogout } from "@/lib/hook/useLogout";
+import { usePermissions } from "@/lib/context/PermissionsContext";
 
 const { Sider } = Layout;
+
+type NewButtonTarget = "order" | "quick-sale";
+const NEW_BUTTON_KEY = "sidebar-new-button-target";
+const NEW_BUTTON_ROUTES: Record<NewButtonTarget, string> = {
+  order: "/dashboard/orders/create-order",
+  "quick-sale": "/dashboard/orders/quick-sale",
+};
 
 interface SidebarProps {
   collapsed?: boolean;
@@ -27,34 +36,45 @@ export default function Sidebar({
   const { storeSlug } = useCurrentUser();
   const router = useRouter();
   const t = useTranslation();
-
-  const storeMenu = {
+  const { can, isOwner } = usePermissions();
+  const { logout, loading: loggingOut } = useLogout();
+  const canAddOrder = isOwner || can("orders.add");
+  const canQuickSale = isOwner || can("pos.view");
+  // The owner picks what the main button opens; remembered on this device.
+  const [target, setTarget] = useState<NewButtonTarget>("order");
+  useEffect(() => {
+    const saved = window.localStorage.getItem(NEW_BUTTON_KEY);
+    if (saved === "quick-sale" || saved === "order") setTarget(saved);
+  }, []);
+  const chooseTarget = (next: NewButtonTarget) => {
+    setTarget(next);
+    window.localStorage.setItem(NEW_BUTTON_KEY, next);
+  };
+  const effectiveTarget: NewButtonTarget =
+    target === "quick-sale" && canQuickSale
+      ? "quick-sale"
+      : canAddOrder
+        ? "order"
+        : "quick-sale";
+  const showNewButton = canAddOrder || canQuickSale;
+  const newButtonLabel =
+    effectiveTarget === "quick-sale" ? t.admin.menuQuickSale : t.admin.menuCreateOrder;
+  const newButtonMenu = {
     items: [
-      {
-        key: "go",
-        icon: <Home className="w-5 h-5" />,
-        label: t.admin.menuViewStore,
-        onClick: () => {
-          router.push(`/${storeSlug}`);
-          onMobileMenuClick?.(); // Close drawer on mobile
-        },
-      },
-      {
-        key: "copy",
-        icon: <Copy className="w-5 h-5" />,
-        label: t.admin.menuCopyStoreLink,
-        onClick: () => {
-          const storeUrl = `${window.location.origin}/${storeSlug}`;
-          navigator.clipboard
-            .writeText(storeUrl)
-            .then(() => {
-              toast.success(t.admin.menuStoreLinkCopied);
-              onMobileMenuClick?.(); // Close drawer on mobile
-            })
-            .catch(() => toast.error(t.admin.menuStoreLinkCopyFailed));
-        },
-      },
-    ],
+      { key: "order" as const, label: t.admin.menuCreateOrderTitle, disabled: !canAddOrder },
+      { key: "quick-sale" as const, label: t.admin.menuQuickSaleTitle, disabled: !canQuickSale },
+    ].map((item) => ({
+      ...item,
+      icon:
+        effectiveTarget === item.key ? (
+          <Check className="h-4 w-4" />
+        ) : (
+          <span className="inline-block h-4 w-4" />
+        ),
+    })),
+    onClick: ({ key }: { key: string }) => {
+      if (key === "order" || key === "quick-sale") chooseTarget(key);
+    },
   };
 
   return (
@@ -72,6 +92,38 @@ export default function Sidebar({
       }}
     >
       <div className="flex flex-col flex-1 h-full min-h-0">
+        {/* Top: the one action an owner repeats all day */}
+        {showNewButton && (
+          <div className="px-2 pt-3 pb-1">
+            <div className="flex w-full overflow-hidden rounded-lg bg-primary shadow-sm">
+              <button
+                type="button"
+                aria-label={newButtonLabel}
+                onClick={() => {
+                  router.push(NEW_BUTTON_ROUTES[effectiveTarget]);
+                  onMobileMenuClick?.();
+                }}
+                className="flex flex-1 items-center justify-center gap-2 px-3 py-2.5 text-sm font-bold text-primary-foreground transition hover:bg-primary-hover active:scale-[0.98]"
+              >
+                <Plus className="h-4 w-4 shrink-0" />
+                {!collapsed && newButtonLabel}
+              </button>
+              {!collapsed && canAddOrder && canQuickSale && (
+                <Dropdown menu={newButtonMenu} trigger={["click"]}>
+                  <button
+                    type="button"
+                    aria-label={t.admin.menuNewButtonChoose}
+                    title={t.admin.menuNewButtonChoose}
+                    className="flex items-center border-l border-primary-foreground/25 px-2 text-primary-foreground transition hover:bg-primary-hover"
+                  >
+                    <ChevronDown className="h-4 w-4" />
+                  </button>
+                </Dropdown>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Middle: Menu */}
         <SidebarMenu
           themeMode={themeMode}
@@ -80,45 +132,21 @@ export default function Sidebar({
           onMobileMenuClick={onMobileMenuClick} // Pass to SidebarMenu
         />
 
-        {/* Bottom: Store Dropdown */}
-        <div className="mt-auto">
-          {storeSlug && (
-            <div className="p-2 flex items-center justify-center w-full">
-              <Dropdown
-                menu={storeMenu}
-                trigger={["click"]}
-                styles={{
-                  root: {
-                    minWidth: isMobile ? "calc(100vw - 32px)" : undefined,
-                  },
-                }}
-              >
-                <button className="flex items-center justify-center gap-3 px-4 py-3 bg-muted-foreground text-secondary rounded shadow transition-colors duration-200 cursor-pointer hover:bg-accent-foreground w-full">
-                  {/* Bigger Store / Copy Icon */}
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="h-4 w-4"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth={2}
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M3 9l9-6 9 6v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"
-                    />
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M9 22V12h6v10"
-                    />
-                  </svg>
-                  {!collapsed && <span>{t.admin.menuStoreOptions}</span>}
-                </button>
-              </Dropdown>
-            </div>
-          )}
+        {/* Bottom: plan and days left */}
+        <div className="mt-auto pb-2">
+          <SidebarPlanCard collapsed={collapsed} onNavigate={onMobileMenuClick} />
+          <div className="px-2">
+            <button
+              type="button"
+              onClick={logout}
+              disabled={loggingOut}
+              aria-label={t.admin.logout}
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold text-muted-foreground transition hover:bg-red-50 hover:text-red-600 disabled:opacity-60 dark:hover:bg-red-950/30"
+            >
+              <LogOut className="h-4 w-4 shrink-0" />
+              {!collapsed && <span>{t.admin.logout}</span>}
+            </button>
+          </div>
         </div>
       </div>
     </Sider>

@@ -72,6 +72,8 @@ export async function createHeroSlide(
       button_position: payload.button_position ?? null,
       button_position_mobile: payload.button_position_mobile ?? null,
       button_new_tab: payload.button_new_tab,
+      // Only sent when set, so a database without the column yet can still add slides.
+      ...(payload.ends_at ? { ends_at: payload.ends_at } : {}),
       is_active: payload.is_active,
       sort_order: nextSortOrder,
     })

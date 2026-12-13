@@ -386,6 +386,11 @@ CREATE TABLE IF NOT EXISTS "public"."orders" (
     "paid_at" timestamp with time zone,
     "membership_id" uuid REFERENCES "public"."customer_memberships"("id") ON DELETE SET NULL,
     "membership_discount" numeric(12,2) DEFAULT 0 NOT NULL,
+    -- A return / exchange order: where the items came back from (20261221000000).
+    "exchange_of_order_id" uuid REFERENCES "public"."orders"("id") ON DELETE SET NULL,
+    "exchange_of_order_number" text,
+    -- A courier exchange whose old items are not back in stock yet (20261222000000).
+    "return_restock_pending" boolean DEFAULT false NOT NULL,
     CONSTRAINT "orders_payment_status_check" CHECK ((("payment_status")::"text" = ANY (ARRAY[('pending'::character varying)::"text", ('paid'::character varying)::"text", ('failed'::character varying)::"text", ('refunded'::character varying)::"text"]))),
     CONSTRAINT "orders_status_check" CHECK ((("status")::"text" = ANY (ARRAY[('pending'::character varying)::"text", ('confirmed'::character varying)::"text", ('shipped'::character varying)::"text", ('delivered'::character varying)::"text", ('cancelled'::character varying)::"text", ('returned'::character varying)::"text"]))),
     CONSTRAINT "orders_fb_purchase_event_status_check" CHECK ((("fb_purchase_event_status")::"text" = ANY (ARRAY[('sent'::character varying)::"text", ('held'::character varying)::"text", ('suppressed'::character varying)::"text"])))
@@ -1043,6 +1048,7 @@ CREATE TABLE IF NOT EXISTS "public"."store_hero_slides" (
     "button_position" "text",
     "button_position_mobile" "text",
     "mobile_image_url" "text",
+    "ends_at" timestamp with time zone,
     "button_new_tab" boolean DEFAULT false NOT NULL,
     "sort_order" integer DEFAULT 0 NOT NULL,
     "is_active" boolean DEFAULT true NOT NULL,
@@ -2540,3 +2546,17 @@ DROP TRIGGER IF EXISTS "store_customers_normalize_phone" ON "public"."store_cust
 CREATE TRIGGER "store_customers_normalize_phone"
   BEFORE INSERT OR UPDATE OF "phone" ON "public"."store_customers"
   FOR EACH ROW EXECUTE FUNCTION "public"."store_customers_normalize_phone"();
+
+-- Returns to suppliers (see migration 20261218000000):
+--   supplier_returns (id, store_id, branch_id, supplier_id, return_no per store, return_date, total, note)
+--   supplier_return_items (return_id, product_id, variant_id, product_name, variant_name, quantity, unit_credit)
+--   supplier_ledger."supplier_return_id" links the 'credit' entry to its return
+--   save_supplier_return(...) writes the return, its lines and the credit in one transaction. service_role only.
+
+-- Stock transfers (see migration 20261219000000):
+--   branch_stock_transfer_items."sent_quantity" set when fewer arrived than were sent ("quantity" = what arrived)
+--   update_branch_transfer_draft(...) edits a draft; set_branch_transfer_received_quantity(...) returns the
+--     missing units to the sending branch. Both service_role only.
+
+-- Gift order lines (see migration 20261220000000):
+--   order_items."gift_unit_price" numeric(10,2): set = a free gift (unit_price 0); holds the usual price.

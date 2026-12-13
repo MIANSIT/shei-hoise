@@ -112,7 +112,10 @@ export default function CourierShipmentPanel({
   // Defaults to the order's full total — staff can still edit this down
   // (e.g. to 0) for an order that was genuinely paid in full up front, but
   // it should never be silently assumed on their behalf.
-  const [amountToCollect, setAmountToCollect] = useState(order.total_amount);
+  const [amountToCollect, setAmountToCollect] = useState(
+    // A paid return / exchange has nothing left to collect (its total can even be money given back).
+    order.exchange_of_order_id && order.payment_status === "paid" ? 0 : order.total_amount,
+  );
 
   const accountsForCourier = (accounts ?? []).filter(
     (a) => a.courier === order.courier && a.connected,
