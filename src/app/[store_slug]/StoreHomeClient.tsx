@@ -45,6 +45,7 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
     brands,
     bundles,
     flashSaleProducts,
+    bestSellerProducts,
     ratingSummary: storeRatingSummary,
     heroSlides,
     coupons: storefrontCoupons,
@@ -313,20 +314,36 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
       )}
 
       {/* ══════════════════════════════════════════
-          SHOP BY BRAND — logo cards, only for stores whose plan has brands
-          and who have added at least one active brand.
+          FLASH SALE — time-boxed discounts (discounted_price +
+          sale_starts_at/sale_ends_at set on a product in Add Product).
+          Leads before bundles/featured: urgency sells first.
       ══════════════════════════════════════════ */}
-      {brands.length > 0 && (
-        <section className="pb-6 sm:pb-8">
+      {flashSaleProducts.length > 0 && (
+        <section className="py-8 sm:py-12 bg-primary/5">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <SectionHeader
-              eyebrow={t.home.browseCollection}
-              title={t.home.shopByBrand}
-              href={`/${store_slug}/shop`}
-              ctaLabel={t.home.viewAll}
-            />
+            <FlashSaleHeader products={flashSaleProducts} />
 
-            <BrandStrip brands={brands} storeSlug={store_slug} />
+            <AdaptiveProductGrid
+              count={flashSaleProducts.length}
+              maxCols={4}
+              fluidClassName="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4"
+            >
+              {flashSaleProducts.map((product, i) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  store_slug={store_slug}
+                  onAddToCart={handleAddToCart}
+                  loadingProductId={loadingProductId}
+                  isProductInStock={isProductInStock}
+                  className=""
+                  imageClassName="aspect-square"
+                  isHero={false}
+                  index={i}
+                  currencyIcon={curr}
+                />
+              ))}
+            </AdaptiveProductGrid>
           </div>
         </section>
       )}
@@ -353,6 +370,16 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
               }
             />
 
+            {bundles.length === 1 ? (
+              <WideDealCard
+                product={bundles[0]}
+                store_slug={store_slug}
+                onAddToCart={handleAddToCart}
+                loadingProductId={loadingProductId}
+                isProductInStock={isProductInStock}
+                currencyIcon={curr}
+              />
+            ) : (
             <AdaptiveProductGrid
               count={bundles.length}
               maxCols={4}
@@ -374,6 +401,7 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
                 />
               ))}
             </AdaptiveProductGrid>
+            )}
           </div>
         </section>
       )}
@@ -381,21 +409,25 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
       <PromoBannerSplit banners={promoBanners} storeName={storeName} />
 
       {/* ══════════════════════════════════════════
-          FLASH SALE — time-boxed discounts (discounted_price +
-          sale_starts_at/sale_ends_at set on a product in Add Product).
-          Leads before bundles/featured: urgency sells first.
+          BEST SELLERS — top sellers of the last 90 days. Absent for a store
+          without enough sales, rather than shown half-empty.
       ══════════════════════════════════════════ */}
-      {flashSaleProducts.length > 0 && (
-        <section className="pt-6 sm:pt-8 pb-8 sm:pb-12">
+      {bestSellerProducts.length > 0 && (
+        <section className="py-8 sm:py-12 [content-visibility:auto] [contain-intrinsic-size:auto_none_auto_700px]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <FlashSaleHeader products={flashSaleProducts} />
+            <SectionHeader
+              eyebrow={t.home.bestSellersEyebrow}
+              title={t.home.bestSellers}
+              href={`/${store_slug}/shop`}
+              ctaLabel={t.home.seeAll}
+            />
 
             <AdaptiveProductGrid
-              count={flashSaleProducts.length}
+              count={bestSellerProducts.length}
               maxCols={4}
               fluidClassName="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4"
             >
-              {flashSaleProducts.map((product, i) => (
+              {bestSellerProducts.map((product, i) => (
                 <ProductCard
                   key={product.id}
                   product={product}
@@ -500,7 +532,31 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
         </div>
       </section>
 
-      {storeData.id && <CustomerReviewsTeaser storeId={storeData.id} storeSlug={store_slug} />}
+      {/* ══════════════════════════════════════════
+          SHOP BY BRAND — logo cards, only for stores whose plan has brands
+          and who have added at least one active brand.
+      ══════════════════════════════════════════ */}
+      {brands.length > 0 && (
+        <section className="py-8 sm:py-10">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <SectionHeader
+              eyebrow={t.home.browseCollection}
+              title={t.home.shopByBrand}
+              href={`/${store_slug}/shop`}
+              ctaLabel={t.home.viewAll}
+            />
+
+            <BrandStrip brands={brands} storeSlug={store_slug} />
+          </div>
+        </section>
+      )}
+
+      {storeData.id && <CustomerReviewsTeaser
+          storeId={storeData.id}
+          storeSlug={store_slug}
+          averageRating={storeRatingSummary.average}
+          totalRatings={storeRatingSummary.total}
+        />}
 
       {/* Plain, server-rendered text from the store's own description — gives
           search engines real copy to read on a page that is otherwise only
@@ -605,13 +661,13 @@ function FlashSaleHeader({ products }: { products: Product[] }) {
       initial={{ y: 10 }}
       animate={{ y: 0 }}
       transition={{ duration: 0.4 }}
-      className="flex items-center justify-between gap-3 mb-5 sm:mb-9 rounded-2xl bg-linear-to-r from-rose-600 to-orange-500 px-4 sm:px-6 py-3.5 sm:py-4.5 text-white shadow-lg"
+      className="flex items-center justify-between gap-3 mb-5 sm:mb-9 rounded-2xl bg-linear-to-r from-primary to-primary-hover px-4 sm:px-6 py-3.5 sm:py-4.5 text-primary-foreground shadow-md"
     >
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-        <Zap className="h-5 w-5 sm:h-6 sm:w-6 fill-white shrink-0" />
+        <Zap className="h-5 w-5 sm:h-6 sm:w-6 fill-current shrink-0" />
         <div className="min-w-0">
           <h2 className="text-base sm:text-xl font-black tracking-tight leading-none">Flash Sale</h2>
-          <p className="hidden sm:block text-xs text-white/80 mt-1">
+          <p className="hidden sm:block text-xs text-primary-foreground/80 mt-1">
             Limited-time prices — grab them before they&apos;re gone
           </p>
         </div>
@@ -622,6 +678,8 @@ function FlashSaleHeader({ products }: { products: Product[] }) {
 }
 
 function FlashSaleCountdown({ endsAt }: { endsAt: string }) {
+  const t = useTranslation();
+  const n = useLocalNum();
   // null until mounted so the server HTML and first client render match.
   const [now, setNow] = useState<number | null>(null);
 
@@ -635,18 +693,27 @@ function FlashSaleCountdown({ endsAt }: { endsAt: string }) {
   const diff = Math.max(0, new Date(endsAt).getTime() - now);
   if (diff <= 0) return null;
 
-  const pad = (v: number) => String(v).padStart(2, "0");
-  const hours = Math.floor(diff / (1000 * 60 * 60));
+  const pad = (v: number) => n(String(v).padStart(2, "0"));
+  const DAY_MS = 1000 * 60 * 60 * 24;
+  const days = Math.floor(diff / DAY_MS);
+  const hours = Math.floor((diff % DAY_MS) / (1000 * 60 * 60));
   const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
   const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+  const chip = "px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-md bg-primary-foreground/20";
 
   return (
     <div className="flex items-center gap-1 font-mono text-xs sm:text-sm font-bold shrink-0" aria-label="Time left in this flash sale">
-      <span className="px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-md bg-white/20">{pad(hours)}</span>
+      {days > 0 && (
+        <>
+          <span className={chip}>{n(days)}{t.home.daysShort}</span>
+          <span>:</span>
+        </>
+      )}
+      <span className={chip}>{pad(hours)}</span>
       <span>:</span>
-      <span className="px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-md bg-white/20">{pad(minutes)}</span>
+      <span className={chip}>{pad(minutes)}</span>
       <span>:</span>
-      <span className="px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-md bg-white/20">{pad(seconds)}</span>
+      <span className={chip}>{pad(seconds)}</span>
     </div>
   );
 }
@@ -692,6 +759,122 @@ function SectionHeader({ eyebrow, title, href, ctaLabel, badge }: SectionHeaderP
         <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 group-hover:translate-x-0.5 transition-transform duration-200" />
       </HoverPrefetchLink>
     </m.div>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────
+   WIDE DEAL CARD — a lone bundle gets a full-width horizontal card
+   (image left, details right) instead of one small card in a row
+   that is otherwise empty.
+───────────────────────────────────────────────────────── */
+interface WideDealCardProps {
+  product: Product;
+  store_slug: string;
+  onAddToCart: (p: Product) => void;
+  loadingProductId: string | null;
+  isProductInStock: (p: Product) => boolean;
+  currencyIcon: React.ReactNode;
+}
+
+function WideDealCard({
+  product,
+  store_slug,
+  onAddToCart,
+  loadingProductId,
+  isProductInStock,
+  currencyIcon,
+}: WideDealCardProps) {
+  const t = useTranslation();
+  const n = useLocalNum();
+  const inStock = isProductInStock(product);
+  const imageUrl = product.images?.[0] ?? product.primary_image?.image_url ?? null;
+  const href = `/${store_slug}/product/${product.slug}`;
+
+  const needsConfiguration =
+    (product.variants?.length ?? 0) > 0 ||
+    (product.product_type === "bundle" && product.bundle_has_options === true);
+  const firstVariant = product.variants?.[0];
+  const originalPrice = firstVariant?.base_price ?? product.base_price;
+  const price =
+    firstVariant?.discounted_price && firstVariant.discounted_price > 0
+      ? firstVariant.discounted_price
+      : (firstVariant?.base_price ?? product.discounted_price ?? product.base_price);
+  const hasDiscount = originalPrice > price;
+  const bundleSavings =
+    product.product_type === "bundle" && (product.component_value ?? 0) > price
+      ? product.component_value! - price
+      : 0;
+
+  const buttonClass =
+    "mt-3 inline-flex w-fit items-center gap-2 px-6 py-3 rounded-full bg-primary text-primary-foreground text-sm font-bold shadow-sm hover:bg-primary-hover active:scale-95 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed";
+
+  return (
+    <m.article
+      initial={{ y: 14 }}
+      animate={{ y: 0 }}
+      transition={{ duration: 0.38 }}
+      className="group flex flex-col sm:flex-row rounded-2xl overflow-hidden bg-card border border-border shadow-sm hover:shadow-lg transition-shadow duration-300"
+    >
+      <HoverPrefetchLink
+        href={href}
+        className="relative block shrink-0 aspect-4/3 sm:aspect-auto sm:w-2/5 sm:min-h-64 bg-muted overflow-hidden"
+      >
+        <ProductImage
+          src={imageUrl}
+          alt={product.name}
+          className="object-cover group-hover:scale-[1.04] transition-transform duration-500 ease-out"
+          sizes="(max-width: 640px) 100vw, 480px"
+        />
+      </HoverPrefetchLink>
+
+      <div className="flex flex-1 flex-col justify-center p-5 sm:p-8">
+        <span className="inline-flex w-fit items-center gap-1 px-2.5 py-1 rounded-full bg-primary/10 text-primary text-[11px] font-bold">
+          <Tag className="h-3 w-3" />
+          {t.home.bundleTag}
+        </span>
+        <HoverPrefetchLink href={href}>
+          <h3 className="mt-3 text-xl sm:text-2xl font-black tracking-tight text-foreground leading-snug line-clamp-3">
+            {product.name}
+          </h3>
+        </HoverPrefetchLink>
+        <div className="mt-2 flex items-baseline gap-2">
+          <span className="text-2xl sm:text-3xl font-black text-foreground">
+            {currencyIcon}{n(Number(price).toLocaleString())}
+          </span>
+          {hasDiscount && (
+            <span className="text-sm text-muted-foreground line-through">
+              {currencyIcon}{n(Number(originalPrice).toLocaleString())}
+            </span>
+          )}
+        </div>
+        {bundleSavings > 0 && (
+          <p className="mt-1 text-sm font-bold text-emerald-600 dark:text-emerald-400">
+            {t.home.save} {currencyIcon}{n(Number(bundleSavings).toLocaleString())} {t.home.vsSeparately}
+          </p>
+        )}
+
+        {needsConfiguration ? (
+          <HoverPrefetchLink href={href} className={buttonClass}>
+            <Eye className="h-4 w-4" />
+            {t.home.viewDeal}
+          </HoverPrefetchLink>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onAddToCart(product)}
+            disabled={!inStock || loadingProductId === product.id}
+            className={buttonClass}
+          >
+            {loadingProductId === product.id ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <ShoppingBag className="h-4 w-4" />
+            )}
+            {inStock ? t.home.quickAdd : t.home.outOfStock}
+          </button>
+        )}
+      </div>
+    </m.article>
   );
 }
 
@@ -820,7 +1003,7 @@ function TrustStrip({
   });
 
   return (
-    <div className="hidden sm:block bg-white dark:bg-gray-900/40 border-t border-stone-100 dark:border-gray-800/60 [content-visibility:auto] [contain-intrinsic-size:auto_none_auto_120px]">
+    <div className="bg-white dark:bg-gray-900/40 border-t border-stone-100 dark:border-gray-800/60 [content-visibility:auto] [contain-intrinsic-size:auto_none_auto_120px]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-y-5 gap-x-3">
           {items.map((item, i) => (
@@ -831,7 +1014,7 @@ function TrustStrip({
               transition={{ delay: i * 0.06, duration: 0.3 }}
               className="min-w-0 flex flex-col items-center text-center gap-1.5 sm:gap-2"
             >
-              <span className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-stone-50 dark:bg-gray-800 text-stone-500 dark:text-gray-400 shrink-0">
+              <span className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-primary/10 text-primary shrink-0">
                 {item.icon}
               </span>
               <div className="min-w-0">
@@ -1056,7 +1239,7 @@ function ProductCard({
 
         <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
           {hasDiscount && (
-            <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-rose-500 text-white shadow-sm tracking-wide">
+            <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-primary text-primary-foreground shadow-sm tracking-wide">
               -{n(discountPct)}%
             </span>
           )}

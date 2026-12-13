@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Modal, Button, Form, Input, Switch } from "antd";
+import { Modal, Button, Form, Input, Switch, DatePicker } from "antd";
+import dayjs from "dayjs";
 import { EditOutlined } from "@ant-design/icons";
 import { Plus } from "lucide-react";
 import { ImageUploader } from "@/app/components/admin/dashboard/store-settings/storeCard/ImageUploader";
@@ -17,6 +18,8 @@ export interface SlideFormValues {
   button_position?: HeroButtonPosition | null;
   button_position_mobile?: HeroButtonPosition | null;
   button_new_tab: boolean;
+  /** ISO time the sale ends; null = no countdown. */
+  ends_at?: string | null;
   is_active: boolean;
 }
 
@@ -101,11 +104,12 @@ export default function SlideFormModal({
         button_position: editingSlide.button_position,
         button_position_mobile: editingSlide.button_position_mobile,
         button_new_tab: editingSlide.button_new_tab ?? false,
+        ends_at: editingSlide.ends_at ?? null,
         is_active: editingSlide.is_active,
       });
     } else {
       form.resetFields();
-      form.setFieldsValue({ is_active: true, button_new_tab: false, button_position: null, button_position_mobile: null });
+      form.setFieldsValue({ is_active: true, button_new_tab: false, button_position: null, button_position_mobile: null, ends_at: null });
     }
   }, [open, mode, editingSlide, form]);
 
@@ -203,7 +207,8 @@ export default function SlideFormModal({
             </Form.Item>
             <Form.Item
               name="button_link"
-              label="Button Link"
+              label="Link"
+              extra="Clicking the banner goes here. Add Button Text to also show a button."
               dependencies={["button_text"]}
               rules={[
                 ({ getFieldValue }) => ({
@@ -229,6 +234,21 @@ export default function SlideFormModal({
           </div>
           <Form.Item name="button_new_tab" label="Open link in a new tab" valuePropName="checked">
             <Switch />
+          </Form.Item>
+          <Form.Item
+            name="ends_at"
+            label="Countdown ends at (optional)"
+            extra="Shows a countdown on this banner until then. It disappears by itself when the time passes."
+            getValueProps={(v: string | null | undefined) => ({ value: v ? dayjs(v) : null })}
+            normalize={(v: dayjs.Dayjs | null) => (v ? v.toISOString() : null)}
+          >
+            <DatePicker
+              showTime={{ format: "h:mm A" }}
+              format="DD MMM YYYY, h:mm A"
+              disabledDate={(d) => d.isBefore(dayjs(), "day")}
+              placeholder="No countdown"
+              className="w-full rounded-lg h-9.5"
+            />
           </Form.Item>
           <Form.Item name="is_active" label="Active" valuePropName="checked" style={{ marginBottom: 0 }}>
             <Switch />

@@ -75,6 +75,8 @@ export async function updateHeroSlide(
       button_position: payload.button_position ?? null,
       button_position_mobile: payload.button_position_mobile ?? null,
       button_new_tab: payload.button_new_tab,
+      // null clears the countdown; undefined leaves it. Skipped entirely on a database without the column yet.
+      ...("ends_at" in existing && payload.ends_at !== undefined ? { ends_at: payload.ends_at } : {}),
       is_active: payload.is_active,
       updated_at: new Date().toISOString(),
     })

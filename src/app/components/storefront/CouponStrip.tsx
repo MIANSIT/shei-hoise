@@ -56,9 +56,9 @@ export function CouponStrip({ coupons, storeSlug }: CouponStripProps) {
   };
 
   return (
-    <div className="bg-linear-to-r from-primary via-primary/85 to-primary text-primary-foreground shadow-md">
+    <div className="bg-primary/10 text-foreground border-b border-primary/15">
       <div className="max-w-7xl mx-auto px-4 h-11 flex items-center justify-center gap-2 sm:gap-3 text-xs sm:text-sm font-semibold overflow-hidden">
-        <span className="hidden sm:inline-flex bg-background text-primary text-[10px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-full shrink-0">
+        <span className="hidden sm:inline-flex bg-primary text-primary-foreground text-[10px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-full shrink-0">
           Offer
         </span>
 
@@ -99,7 +99,7 @@ export function CouponStrip({ coupons, storeSlug }: CouponStripProps) {
 
         <Link
           href={`/${storeSlug}/coupons`}
-          className="text-primary-foreground/90 hover:text-primary-foreground underline underline-offset-2 shrink-0"
+          className="text-primary hover:text-primary-hover underline underline-offset-2 shrink-0"
         >
           <span className="hidden sm:inline">{t.home.couponViewOffers}</span>
           <span className="sm:hidden">{t.home.viewAll}</span>

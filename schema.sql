@@ -1048,6 +1048,7 @@ CREATE TABLE IF NOT EXISTS "public"."store_hero_slides" (
     "button_position" "text",
     "button_position_mobile" "text",
     "mobile_image_url" "text",
+    "ends_at" timestamp with time zone,
     "button_new_tab" boolean DEFAULT false NOT NULL,
     "sort_order" integer DEFAULT 0 NOT NULL,
     "is_active" boolean DEFAULT true NOT NULL,
