@@ -1,7 +1,6 @@
 import {
   Home,
   Package,
-  ShoppingCart,
   UserPlus,
   User,
   PlusCircle,
@@ -14,7 +13,6 @@ import {
   Truck,
   // UserCircle,
   // Store,
-  DollarSign,
   CreditCard,
   BarChart2,
   TrendingUp,
@@ -29,14 +27,12 @@ import {
   Zap,
   Wallet,
   Calculator,
-  Receipt,
   Palette,
   Images,
   GalleryHorizontal,
   Megaphone,
   Store,
   Share2,
-  Layers,
   Search,
   Users,
   History,
@@ -99,7 +95,7 @@ export const sideMenu: MenuItem[] = [
   {
     title: "Orders",
     labelKey: "menuOrders",
-    icon: ShoppingCart,
+    icon: List,
     children: [
       { title: "Create Order", labelKey: "menuCreateOrder", href: "/dashboard/orders/create-order", icon: PlusCircle },
       { title: "All Orders", labelKey: "menuAllOrders", href: "/dashboard/orders", icon: Clipboard },
@@ -111,7 +107,7 @@ export const sideMenu: MenuItem[] = [
   {
     title: "POS",
     labelKey: "menuPos",
-    icon: Receipt,
+    icon: Zap,
     requiredFeature: "pos",
     children: [
       { title: "Quick Sale", labelKey: "menuQuickSale", href: "/dashboard/orders/quick-sale", icon: Zap },
@@ -147,9 +143,7 @@ export const sideMenu: MenuItem[] = [
       // Hidden from the sidebar (and locked on the page) unless the plan has stock_management.
       { title: "Stock Health", labelKey: "menuStockHealth", href: "/dashboard/stock/health", icon: Activity, requiredFeature: "stock_management" },
       { title: "Reorder List", labelKey: "menuReorderList", href: "/dashboard/stock/reorder", icon: ClipboardList, requiredFeature: "stock_management" },
-      { title: "Suppliers", labelKey: "menuSuppliers", href: "/dashboard/stock/suppliers", icon: Truck, requiredFeature: "stock_management" },
       { title: "Receive Stock", labelKey: "menuReceiveStock", href: "/dashboard/stock/receive", icon: PackageCheck, requiredFeature: "stock_management" },
-      { title: "Supplier Bills", labelKey: "menuSupplierBills", href: "/dashboard/stock/bills", icon: HandCoins, requiredFeature: "stock_management" },
       {
         title: "Stock Transfers",
         labelKey: "menuStockTransfers",
@@ -157,6 +151,17 @@ export const sideMenu: MenuItem[] = [
         icon: ArrowLeftRight,
         requiredFeature: "multi_branch",
       },
+    ],
+  },
+  {
+    // Who the shop buys from and what it owes them. Hidden unless the plan has stock_management.
+    title: "Suppliers",
+    labelKey: "menuSuppliers",
+    icon: Truck,
+    requiredFeature: "stock_management",
+    children: [
+      { title: "Supplier List", labelKey: "menuSupplierList", href: "/dashboard/stock/suppliers", icon: Truck, requiredFeature: "stock_management" },
+      { title: "Supplier Bills", labelKey: "menuSupplierBills", href: "/dashboard/stock/bills", icon: HandCoins, requiredFeature: "stock_management" },
     ],
   },
   {
@@ -187,7 +192,7 @@ export const sideMenu: MenuItem[] = [
     // Where the business's money is and where it stands: the money tracker, the balance sheet and investor money.
     title: "Financial",
     labelKey: "menuFinancial",
-    icon: DollarSign,
+    icon: Wallet,
     children: [
       // Hidden from the sidebar (and locked on the page) unless the plan has money_tracker.
       { title: "Money Overview", labelKey: "menuMoneyOverview", href: "/dashboard/financial/money", icon: PiggyBank, requiredFeature: "money_tracker" },
@@ -227,7 +232,7 @@ export const sideMenu: MenuItem[] = [
     // Everything that changes what shoppers see or how they find the shop: look, banners, offers and ad tracking.
     title: "Storefront",
     labelKey: "menuStorefront",
-    icon: Layers,
+    icon: Store,
     children: [
       { title: "Storefront Design", labelKey: "menuStorefrontDesign", href: "/dashboard/storefront-design", icon: Palette },
       { title: "Hero Slider", labelKey: "menuHeroSlider", href: "/dashboard/hero-slides", icon: GalleryHorizontal },

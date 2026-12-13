@@ -18,7 +18,6 @@ import {
   EmailInputStep,
   LoadingStep 
 } from "../../components/auth/Customer/LoginSteps";
-import { SheiLoader } from "../../components/ui/SheiLoader/loader";
 import { useTranslation } from "@/lib/hook/useTranslation";
 
 type LoginStep = "emailOrPhone" | "emailInput" | "password" | "loading";
@@ -272,7 +271,7 @@ export function LoginForm() {
       // Check if auth account already exists
       if (customerData?.auth_user_id) {
         // Account exists - login
-        const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+        const { error: authError } = await supabase.auth.signInWithPassword({
           email: email.toLowerCase(),
           password: password,
         });
