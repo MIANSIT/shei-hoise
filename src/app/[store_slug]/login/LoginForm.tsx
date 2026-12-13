@@ -377,6 +377,9 @@ export function LoginForm() {
       queryParams.set("email", inputValue);
     }
     
+    // Keep the page they came from, so a new customer is also sent back after signing up.
+    if (redirectParam) queryParams.set("redirect", redirectParam);
+
     router.push(`/${storeSlug}/signup?${queryParams.toString()}`);
   };
 

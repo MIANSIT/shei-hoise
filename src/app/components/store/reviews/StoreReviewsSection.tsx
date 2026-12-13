@@ -256,7 +256,8 @@ export function StoreReviewsSection({
       )}
       {eligibility && !eligibility.canReview && eligibility.reason === "not_logged_in" && (
         <a
-          href={`/${storeSlug}/login`}
+          // After logging in (or signing up) the customer lands back here, with the Write a review button ready.
+          href={`/${storeSlug}/login?redirect=${encodeURIComponent(`/${storeSlug}/reviews`)}`}
           className="mb-6 inline-block text-sm font-semibold text-violet-600 hover:underline"
         >
           {t.storeReviews.loginToReview}
