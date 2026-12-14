@@ -1080,24 +1080,28 @@ function CategoryScrollRow({ categories, store_slug }: { categories: Category[];
   return (
     <div className="relative">
       {overflowing && !atStart && (
-        <button
-          type="button"
-          onClick={() => scroll(-1)}
-          aria-label="Scroll categories left"
-          className="hidden sm:flex absolute -left-4 top-1/3 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-background border border-border shadow-md items-center justify-center text-foreground hover:bg-accent transition-colors"
-        >
-          <ChevronLeft className="h-4 w-4" />
-        </button>
+        <div className="pointer-events-none absolute -left-4 top-1 bottom-3 z-10 hidden items-center sm:flex">
+          <button
+            type="button"
+            onClick={() => scroll(-1)}
+            aria-label="Scroll categories left"
+            className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full bg-background border border-border shadow-md text-foreground hover:bg-accent transition-colors"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+        </div>
       )}
       {overflowing && !atEnd && (
-        <button
-          type="button"
-          onClick={() => scroll(1)}
-          aria-label="Scroll categories right"
-          className="hidden sm:flex absolute -right-4 top-1/3 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-background border border-border shadow-md items-center justify-center text-foreground hover:bg-accent transition-colors"
-        >
-          <ChevronRight className="h-4 w-4" />
-        </button>
+        <div className="pointer-events-none absolute -right-4 top-1 bottom-3 z-10 hidden items-center sm:flex">
+          <button
+            type="button"
+            onClick={() => scroll(1)}
+            aria-label="Scroll categories right"
+            className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full bg-background border border-border shadow-md text-foreground hover:bg-accent transition-colors"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
       )}
       <div
         ref={scrollRef}
