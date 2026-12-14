@@ -1,5 +1,6 @@
 "use client";
 
+import { getCategoriesQuery } from "@/lib/queries/categories/getCategories";
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import { Button, Input, Space, Pagination, notification, Popover, Select } from "antd";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -76,6 +77,10 @@ const Products: React.FC = () => {
     "ALL",
     (v) => v as ProductStatus | "ALL",
   );
+  // A category id, "none" for products without one, or "" for all.
+  const [category, setCategory] = useUrlSync<string>("category", "", (v) => v ?? "");
+  const categoryFilter = category === "none" ? { uncategorised: true } : category ? { categoryId: category } : {};
+  const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
   const [featuredOnly, setFeaturedOnly] = useUrlSync<boolean>(
     "featured",
     false,
@@ -95,6 +100,27 @@ const Products: React.FC = () => {
     { value: "store", label: t.admin.productSortStore },
     { value: "name", label: t.admin.productSortName },
   ];
+
+  const categorySelect = (className: string, size: "small" | "middle") => (
+    <Select
+      className={className}
+      size={size}
+      showSearch
+      allowClear
+      optionFilterProp="label"
+      aria-label={t.admin.productCategoryFilter}
+      placeholder={t.admin.productAllCategories}
+      value={category || undefined}
+      onChange={(value?: string) => {
+        setCategory(value ?? "");
+        setPage(1);
+      }}
+      options={[
+        { value: "none", label: t.admin.productUncategorised },
+        ...categories.map((c) => ({ value: c.id, label: c.name })),
+      ]}
+    />
+  );
 
   const [localSearch, setLocalSearch] = useState(search);
   // Transient, not URL-synced — reorder mode is a view toggle on this same
@@ -145,6 +171,7 @@ const Products: React.FC = () => {
         pageSize,
         status: status === "ALL" ? undefined : status,
         featured: featuredOnly ? true : undefined,
+        ...categoryFilter,
         excludeBundles: true,
         sort,
         branchId: stockBranchId,
@@ -160,7 +187,23 @@ const Products: React.FC = () => {
     } finally {
       if (requestId === latestRequestRef.current) setLoading(false);
     }
-  }, [user?.store_id, search, page, pageSize, status, featuredOnly, sort, stockBranchId, branchesLoading]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- categoryFilter is rebuilt from `category` each render
+  }, [user?.store_id, search, page, pageSize, status, featuredOnly, category, sort, stockBranchId, branchesLoading]);
+
+  useEffect(() => {
+    if (!user?.store_id) return;
+    getCategoriesQuery(user.store_id).then(({ data, error }) => {
+      if (error) {
+        console.error("Failed to load categories for the product filter:", error);
+        return;
+      }
+      setCategories(
+        (data ?? [])
+          .map((c: { id: string; name: string }) => ({ id: c.id, name: c.name }))
+          .sort((a, b) => a.name.localeCompare(b.name)),
+      );
+    });
+  }, [user?.store_id]);
 
   useEffect(() => {
     fetchProducts();
@@ -190,13 +233,15 @@ const Products: React.FC = () => {
         search,
         status: status === "ALL" ? undefined : status,
         featured: featuredOnly ? true : undefined,
+        ...categoryFilter,
         excludeBundles: true,
         sort,
         branchId: branchesOn ? (branches.find((b) => b.id === scope)?.id ?? null) : null,
       });
       return res.data;
     },
-    [user?.store_id, search, status, featuredOnly, sort, branchesOn, branches],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- categoryFilter is rebuilt from `category` each render
+    [user?.store_id, search, status, featuredOnly, category, sort, branchesOn, branches],
   );
 
   const handleDownloadProductsCsv = async (
@@ -370,6 +415,7 @@ const Products: React.FC = () => {
         search,
         status: status === "ALL" ? undefined : status,
         featured: featuredOnly ? true : undefined,
+        ...categoryFilter,
         excludeBundles: true,
         sort,
         branchId: stockBranchId,
@@ -626,8 +672,10 @@ const Products: React.FC = () => {
           </span>
         </button>
 
+        {categorySelect("ml-auto min-w-44", "small")}
+
         <Select
-          className="ml-auto min-w-40"
+          className="min-w-40"
           size="small"
           aria-label={t.admin.productSortLabel}
           value={sort}
@@ -640,7 +688,8 @@ const Products: React.FC = () => {
       </div>
 
       {/* Status + sort — mobile */}
-      <div className="md:hidden flex gap-2">
+      <div className="md:hidden flex flex-wrap gap-2">
+        {categorySelect("min-w-36", "middle")}
         <Select
           className="min-w-36"
           aria-label={t.admin.productSortLabel}
@@ -686,7 +735,7 @@ const Products: React.FC = () => {
             storeLogoUrl={store?.logo_url}
             qrAllowed={qrAllowed}
             barcodeAllowed={barcodeAllowed}
-            allowDrag={sort === "store" && !search}
+            allowDrag={sort === "store" && !search && !category}
             highlightId={highlightId}
           />
         </div>

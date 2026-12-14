@@ -16,6 +16,8 @@ export interface SearchProductIdsOptions {
   categoryId?: string;
   /** Several categories at once (the shop's multi-select filter); takes precedence over categoryId. */
   categoryIds?: string[];
+  /** Only products that are in no category. */
+  uncategorised?: boolean;
   featured?: boolean;
 }
 
@@ -26,6 +28,7 @@ function applyStructuralFilters(query: any, storeId: string, options: SearchProd
   // A product sits in every category listed in category_ids (GIN-indexed).
   if (options.categoryIds?.length) q = q.overlaps("category_ids", options.categoryIds);
   else if (options.categoryId) q = q.contains("category_ids", [options.categoryId]);
+  else if (options.uncategorised) q = q.is("category_id", null);
   if (options.featured !== undefined) q = q.eq("featured", options.featured);
   return q;
 }

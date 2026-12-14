@@ -92,6 +92,8 @@ export async function getProductsWithVariants({
   pageSize,
   status,
   featured,
+  categoryId,
+  uncategorised,
   excludeBundles,
   withCounts = true,
   productIds,
@@ -104,6 +106,10 @@ export async function getProductsWithVariants({
   pageSize?: number;
   status?: ProductStatus;
   featured?: boolean;
+  /** Only products in this category (a product can sit in several). */
+  categoryId?: string;
+  /** Only products that are in no category. Ignored when categoryId is set. */
+  uncategorised?: boolean;
   /** True for the plain product list/picker — bundles get their own list page. */
   excludeBundles?: boolean;
   /** Set false to skip the extra per-status/featured count query (e.g. order product pickers that only need `data`). */
@@ -217,6 +223,8 @@ export async function getProductsWithVariants({
       statusEq: status,
       excludeBundles,
       featured,
+      categoryId,
+      uncategorised,
     });
     if (relevanceOrder.length === 0) {
       return {
@@ -259,6 +267,8 @@ export async function getProductsWithVariants({
 
     if (status) query.eq("status", status);
     if (featured !== undefined) query.eq("featured", featured);
+    if (categoryId) query.contains("category_ids", [categoryId]);
+    else if (uncategorised) query.is("category_id", null);
     if (excludeBundles) query.neq("product_type", "bundle");
 
     if (page !== undefined && pageSize !== undefined) {
@@ -386,10 +396,11 @@ export async function getProductsWithVariants({
   let featuredCount = 0;
 
   if (withCounts) {
-    const { data: countData, error: countError } = await supabase
-      .from("products")
-      .select("status, featured")
-      .eq("store_id", storeId);
+    // The tab numbers follow the chosen category.
+    const countQuery = supabase.from("products").select("status, featured").eq("store_id", storeId);
+    if (categoryId) countQuery.contains("category_ids", [categoryId]);
+    else if (uncategorised) countQuery.is("category_id", null);
+    const { data: countData, error: countError } = await countQuery;
 
     if (countError) throw countError;
 
