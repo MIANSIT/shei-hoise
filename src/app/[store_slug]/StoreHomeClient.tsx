@@ -1084,7 +1084,7 @@ function CategoryScrollRow({ categories, store_slug }: { categories: Category[];
           type="button"
           onClick={() => scroll(-1)}
           aria-label="Scroll categories left"
-          className="hidden sm:flex absolute -left-4 top-10 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-background border border-border shadow-md items-center justify-center text-foreground hover:bg-accent transition-colors"
+          className="hidden sm:flex absolute -left-4 top-1/3 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-background border border-border shadow-md items-center justify-center text-foreground hover:bg-accent transition-colors"
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
@@ -1094,7 +1094,7 @@ function CategoryScrollRow({ categories, store_slug }: { categories: Category[];
           type="button"
           onClick={() => scroll(1)}
           aria-label="Scroll categories right"
-          className="hidden sm:flex absolute -right-4 top-10 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-background border border-border shadow-md items-center justify-center text-foreground hover:bg-accent transition-colors"
+          className="hidden sm:flex absolute -right-4 top-1/3 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-background border border-border shadow-md items-center justify-center text-foreground hover:bg-accent transition-colors"
         >
           <ChevronRight className="h-4 w-4" />
         </button>
@@ -1102,7 +1102,7 @@ function CategoryScrollRow({ categories, store_slug }: { categories: Category[];
       <div
         ref={scrollRef}
         onScroll={measure}
-        className="scroll-fade-x flex gap-4 sm:gap-5 overflow-x-auto scroll-smooth pb-2 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+        className="scroll-fade-x flex gap-3 sm:gap-4 overflow-x-auto scroll-smooth p-1 pb-3 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
       >
         {categories.map((cat, i) => (
           <CategoryAvatar key={cat.id} category={cat} store_slug={store_slug} index={i} />
@@ -1113,7 +1113,7 @@ function CategoryScrollRow({ categories, store_slug }: { categories: Category[];
 }
 
 /* ─────────────────────────────────────────────────────────
-   CATEGORY AVATAR — circular image chip, same design on every
+   CATEGORY AVATAR — card with the picture and the name below it, same design on every
    screen size (see CategoryScrollRow above for the row itself).
    Falls back to a generic tag icon when the category has no
    image set yet.
@@ -1130,34 +1130,38 @@ function CategoryAvatar({ category, store_slug, index }: CategoryAvatarProps) {
       initial={{ y: 12 }}
       animate={{ y: 0 }}
       transition={{ delay: Math.min(index * 0.05, 0.4), duration: 0.32, ease: "easeOut" }}
-      className="shrink-0 w-18 sm:w-24"
+      className="shrink-0 w-28 sm:w-36"
     >
       <HoverPrefetchLink
         href={`/${store_slug}/category/${encodeURIComponent(category.slug)}`}
-        className="group flex flex-col items-center text-center gap-2"
+        className="group block rounded-2xl border border-border bg-card p-2 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-primary hover:shadow-md"
       >
-        <div className="w-16 h-16 sm:w-20 sm:h-20 mx-auto rounded-full overflow-hidden border-2 border-border p-1 group-hover:border-primary transition-colors duration-300">
+        <div className="relative h-24 w-full overflow-hidden rounded-xl bg-muted sm:h-32">
           {category.image_url ? (
-            <div className="relative w-full h-full rounded-full overflow-hidden bg-muted">
-              <Image
-                src={category.image_url}
-                alt={category.name}
-                fill
-                // The circles visible on a phone start loading with the page (React
-                // preloads every non-lazy <img> from <head>) but at low priority, so
-                // they never hold up the hero image (LCP). The rest lazy-load.
-                {...(index < 5 ? { loading: "eager", fetchPriority: "low" } : { loading: "lazy" })}
-                className="object-cover transition-transform duration-300 group-hover:scale-105"
-                sizes="80px"
-              />
-            </div>
+            <Image
+              src={category.image_url}
+              alt={category.name}
+              fill
+              // The cards visible on a phone start loading with the page (React
+              // preloads every non-lazy <img> from <head>) but at low priority, so
+              // they never hold up the hero image (LCP). The rest lazy-load.
+              {...(index < 3 ? { loading: "eager", fetchPriority: "low" } : { loading: "lazy" })}
+              className="object-cover transition-transform duration-300 group-hover:scale-105"
+              sizes="(min-width: 640px) 144px, 112px"
+            />
           ) : (
-            <div className="w-full h-full rounded-full bg-muted flex items-center justify-center">
-              <Tag className="h-5 w-5 text-muted-foreground" />
+            <div className="flex h-full w-full items-center justify-center">
+              <Tag className="h-6 w-6 text-muted-foreground" />
             </div>
           )}
+          <span
+            aria-hidden
+            className="absolute bottom-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-white/90 text-foreground shadow-sm transition-colors duration-300 group-hover:bg-primary group-hover:text-primary-foreground"
+          >
+            <ArrowRight className="h-3.5 w-3.5" />
+          </span>
         </div>
-        <p className="text-[12.5px] sm:text-[13px] font-bold text-foreground leading-snug line-clamp-1 tracking-tight">
+        <p className="mt-2 min-h-[2.5em] px-1 text-center text-[13px] font-bold leading-snug tracking-tight text-foreground line-clamp-2 sm:text-sm">
           {category.name}
         </p>
       </HoverPrefetchLink>
