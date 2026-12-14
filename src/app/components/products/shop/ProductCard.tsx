@@ -277,7 +277,7 @@ export default function ProductCard({
         </div>
 
         {/* Row 2 — Price block */}
-        <div className="h-13 sm:h-14 flex flex-col justify-center gap-1">
+        <div className="h-18 sm:h-20 flex flex-col justify-center gap-1">
           <div className="flex items-baseline gap-1.5">
             <span
               className={`text-base sm:text-xl font-bold tracking-tight leading-none ${
@@ -296,15 +296,22 @@ export default function ProductCard({
               </span>
             )}
           </div>
-          <div className="h-4.5 flex items-center min-w-0">
+          <div className="h-12 sm:h-11 flex items-center min-w-0">
             {couponOffer && productInStock ? (
-              <span className="truncate text-[11px] sm:text-xs font-bold text-primary">
-                {displayCurrencyIconSafe}
-                {n(Math.round(displayPrice - couponOffer.saving).toFixed(2))}{" "}
-                {t.card.couponWith.replace("{code}", couponOffer.coupon.code)}
+              // The price with the code; the minimum order sits on a second line from tablet width up (a phone card is too narrow for it).
+              <span className="flex min-w-0 max-w-full flex-col rounded-lg bg-primary/10 px-2 py-1 leading-tight">
+                {/* Wraps on a narrow phone card (price, then the code) so the code is never cut off. */}
+                <span className="flex flex-wrap items-baseline gap-x-1.5 font-extrabold text-primary">
+                  <span className="text-sm sm:text-[15px]">
+                    {displayCurrencyIconSafe}
+                    {n(Math.round(displayPrice - couponOffer.saving).toFixed(2))}
+                  </span>
+                  <span className="text-xs sm:text-[13px] break-all">
+                    {t.card.couponWith.replace("{code}", couponOffer.coupon.code)}
+                  </span>
+                </span>
                 {couponOffer.minOrder !== null && (
-                  <span className="font-medium text-muted-foreground">
-                    {" "}
+                  <span className="hidden truncate text-[11px] font-medium text-foreground/70 sm:block">
                     {t.product.couponOnOrdersOver} {displayCurrencyIconSafe}
                     {n(couponOffer.minOrder)}
                   </span>
