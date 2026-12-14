@@ -251,10 +251,10 @@ export default function ProductCard({
         {/* Row 1 — Name */}
         <HoverPrefetchLink
           href={`/${store_slug}/product/${product.slug}`}
-          className="block h-10 sm:h-11 overflow-hidden"
+          className="block h-15 sm:h-16.5 overflow-hidden"
         >
           <h3
-            className={`font-semibold text-xs sm:text-sm leading-5 sm:leading-5.5 line-clamp-2 transition-colors duration-200 ${
+            className={`font-semibold text-xs sm:text-sm leading-5 sm:leading-5.5 line-clamp-3 transition-colors duration-200 ${
               productInStock
                 ? "text-gray-900 dark:text-gray-100 group-hover:text-black dark:group-hover:text-white"
                 : "text-gray-400 dark:text-gray-600"
