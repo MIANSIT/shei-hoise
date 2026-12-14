@@ -1171,7 +1171,7 @@ export default function QuickSale() {
                         />
                       </div>
                       <div className="flex w-full min-w-0 flex-1 flex-col gap-1">
-                        <span className={`text-sm font-semibold text-foreground ${isList ? "line-clamp-1" : "line-clamp-2"}`}>
+                        <span title={product.name} className={`text-sm font-semibold leading-snug text-foreground break-words ${isList ? "line-clamp-2" : "line-clamp-3"}`}>
                           {product.name}
                         </span>
                         <div className="flex flex-wrap items-center gap-1">
@@ -1260,7 +1260,7 @@ export default function QuickSale() {
                   }`}
                 >
                   <div className="min-w-0 flex-1 basis-40">
-                    <div className="text-sm font-medium text-foreground truncate">
+                    <div className="text-sm font-medium text-foreground leading-snug line-clamp-2 break-words">
                       {item.product_name}
                       {item.variant_name && (
                         <span className="text-muted-foreground"> · {item.variant_name}</span>

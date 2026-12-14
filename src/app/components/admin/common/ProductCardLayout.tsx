@@ -37,7 +37,7 @@ const ProductCardLayout: React.FC<MobileCardProps> = ({
             </div>
           )}
           <div className="flex flex-col justify-center min-w-0">
-            {title && <h3 className="font-semibold truncate">{title}</h3>}
+            {title && <h3 className="font-semibold leading-snug line-clamp-2 break-words">{title}</h3>}
             {subtitle && <p className="text-sm truncate">{subtitle}</p>}
           </div>
         </div>

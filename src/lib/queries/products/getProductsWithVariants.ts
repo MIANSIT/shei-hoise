@@ -94,6 +94,8 @@ export async function getProductsWithVariants({
   featured,
   categoryId,
   uncategorised,
+  brandId,
+  noBrand,
   excludeBundles,
   withCounts = true,
   productIds,
@@ -110,6 +112,10 @@ export async function getProductsWithVariants({
   categoryId?: string;
   /** Only products that are in no category. Ignored when categoryId is set. */
   uncategorised?: boolean;
+  /** Only products of this brand (plan feature "brands"). */
+  brandId?: string;
+  /** Only products with no brand. Ignored when brandId is set. */
+  noBrand?: boolean;
   /** True for the plain product list/picker — bundles get their own list page. */
   excludeBundles?: boolean;
   /** Set false to skip the extra per-status/featured count query (e.g. order product pickers that only need `data`). */
@@ -225,6 +231,8 @@ export async function getProductsWithVariants({
       featured,
       categoryId,
       uncategorised,
+      brandId,
+      noBrand,
     });
     if (relevanceOrder.length === 0) {
       return {
@@ -269,6 +277,8 @@ export async function getProductsWithVariants({
     if (featured !== undefined) query.eq("featured", featured);
     if (categoryId) query.contains("category_ids", [categoryId]);
     else if (uncategorised) query.is("category_id", null);
+    if (brandId) query.eq("brand_id", brandId);
+    else if (noBrand) query.is("brand_id", null);
     if (excludeBundles) query.neq("product_type", "bundle");
 
     if (page !== undefined && pageSize !== undefined) {
@@ -396,10 +406,12 @@ export async function getProductsWithVariants({
   let featuredCount = 0;
 
   if (withCounts) {
-    // The tab numbers follow the chosen category.
+    // The tab numbers follow the chosen category and brand.
     const countQuery = supabase.from("products").select("status, featured").eq("store_id", storeId);
     if (categoryId) countQuery.contains("category_ids", [categoryId]);
     else if (uncategorised) countQuery.is("category_id", null);
+    if (brandId) countQuery.eq("brand_id", brandId);
+    else if (noBrand) countQuery.is("brand_id", null);
     const { data: countData, error: countError } = await countQuery;
 
     if (countError) throw countError;

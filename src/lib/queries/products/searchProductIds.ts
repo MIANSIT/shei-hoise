@@ -19,6 +19,10 @@ export interface SearchProductIdsOptions {
   /** Only products that are in no category. */
   uncategorised?: boolean;
   featured?: boolean;
+  /** Only products of this brand. */
+  brandId?: string;
+  /** Only products with no brand. Ignored when brandId is set. */
+  noBrand?: boolean;
 }
 
 function applyStructuralFilters(query: any, storeId: string, options: SearchProductIdsOptions): any {
@@ -30,6 +34,8 @@ function applyStructuralFilters(query: any, storeId: string, options: SearchProd
   else if (options.categoryId) q = q.contains("category_ids", [options.categoryId]);
   else if (options.uncategorised) q = q.is("category_id", null);
   if (options.featured !== undefined) q = q.eq("featured", options.featured);
+  if (options.brandId) q = q.eq("brand_id", options.brandId);
+  else if (options.noBrand) q = q.is("brand_id", null);
   return q;
 }
 
