@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { App, Button, Checkbox, Drawer, Empty, Grid, Input, Pagination, Segmented, Spin, Tag, Tooltip } from "antd";
+import { App, Button, Checkbox, Drawer, Dropdown, Empty, Grid, Input, Pagination, Segmented, Spin, Tag, Tooltip } from "antd";
 import {
   CheckCircleOutlined,
   CheckOutlined,
@@ -164,12 +164,13 @@ export default function StockTransfersPage() {
       </Button>
     );
 
-  const downloadMemo = async (transferId: string) => {
+  /** `hideTp` prints the memo without the cost column, for a copy that is handed to a driver or branch staff. */
+  const downloadMemo = async (transferId: string, hideTp = false) => {
     setMemoBusy(transferId);
     try {
       const result = await getTransferMemo(transferId);
       if (!result.ok) return notify.error(result.error);
-      await downloadTransferMemo(result.data);
+      await downloadTransferMemo(hideTp ? { ...result.data, showTp: false } : result.data);
     } catch (error) {
       console.error("Transfer memo PDF failed:", error);
       notify.error(t.branches.memoFailed);
@@ -179,9 +180,15 @@ export default function StockTransfersPage() {
   };
 
   const memoButton = (row: TransferListItem) => (
-    <Button icon={<FilePdfOutlined />} loading={memoBusy === row.id} disabled={memoBusy !== null && memoBusy !== row.id} onClick={() => downloadMemo(row.id)}>
-      {t.branches.downloadMemo}
-    </Button>
+    <Dropdown.Button
+      icon={<DownOutlined />}
+      loading={memoBusy === row.id}
+      disabled={memoBusy !== null && memoBusy !== row.id}
+      onClick={() => downloadMemo(row.id)}
+      menu={{ items: [{ key: "no-tp", label: t.branches.downloadMemoNoTp, onClick: () => downloadMemo(row.id, true) }] }}
+    >
+      <FilePdfOutlined /> {t.branches.downloadMemo}
+    </Dropdown.Button>
   );
 
   const act = async (

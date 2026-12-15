@@ -95,5 +95,16 @@ export interface TransferMemo {
   from: TransferMemoBranch;
   to: TransferMemoBranch;
   /** `quantity` is what was sent; `receivedQuantity` is set once the line has been received. */
-  items: { name: string; quantity: number; receivedQuantity: number | null; receivedAt: string | null }[];
+  items: {
+    name: string;
+    quantity: number;
+    receivedQuantity: number | null;
+    receivedAt: string | null;
+    /** Selling price (MRP) per unit; null when the product has none on record. */
+    mrp: number | null;
+    /** Cost (TP) per unit; always null unless `showTp`. */
+    tp: number | null;
+  }[];
+  /** TP is the buying cost, so it is only filled in for the owner and staff who can see reports. */
+  showTp: boolean;
 }
