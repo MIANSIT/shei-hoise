@@ -1,7 +1,7 @@
 "use client";
 
 import React, { forwardRef, useImperativeHandle, useEffect, useState } from "react";
-import { useForm, FieldErrors } from "react-hook-form";
+import { useForm, Controller, FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { bundleSchema, BundleType } from "@/lib/schema/bundleSchema";
 import { useAddBundleDraftStore } from "@/lib/store/addBundleDraftStore";
@@ -16,6 +16,7 @@ import { useUserCurrencyIcon } from "@/lib/hook/currecncyStore/useUserCurrencyIc
 import { ProductStatus } from "@/lib/types/enums";
 import { Package, Tag, ImageIcon, Info } from "lucide-react";
 import { Tooltip } from "antd";
+import { RichTextController } from "@/app/components/admin/dashboard/store-settings/storeCard/RichEditor";
 
 interface AddBundleFormProps {
   bundle?: BundleType & { id?: string };
@@ -237,14 +238,17 @@ const AddBundleForm = forwardRef<AddBundleFormRef, AddBundleFormProps>(
               </div>
               <div className="md:col-span-2">
                 <FieldLabel label="Description" required />
-                <FormField
+                {/* Same editor as Add Product, so a bundle page reads like any other product page. */}
+                <Controller
                   name="description"
-                  as="textarea"
                   control={control}
-                  required
-                  placeholder="What's in this bundle and why it's a good deal…"
-                  className="min-h-30 w-full"
+                  render={({ field }) => (
+                    <RichTextController value={field.value} onChange={field.onChange} />
+                  )}
                 />
+                {errors.description && (
+                  <p className="mt-1 text-xs font-medium text-rose-500">{errors.description.message as string}</p>
+                )}
               </div>
             </div>
           </Section>
