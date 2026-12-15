@@ -25,7 +25,7 @@ import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import DataTable from "@/app/components/admin/common/DataTable";
 import type { ColumnsType } from "antd/es/table";
 import { ProductWithVariants } from "@/lib/queries/products/getProductsWithVariants";
-import { Edit, Trash2, Star, Truck, Zap, QrCode, Barcode, Copy, MoreHorizontal, Percent, Tags, Tag } from "lucide-react";
+import { Edit, Trash2, Star, Truck, Zap, QrCode, Barcode, Copy, MoreHorizontal, Percent, Tags, Tag, ChevronDown, ToggleRight } from "lucide-react";
 import { getEffectivePrice, isSaleActive } from "@/lib/utils/getEffectivePrice";
 import { Modal, Checkbox, Button, Dropdown, Popover, Space } from "antd";
 import { DownOutlined, LockOutlined } from "@ant-design/icons";
@@ -53,6 +53,8 @@ import QrLabelPreviewModal from "./QrLabelPreviewModal";
 import { BulkMrpModal } from "./BulkMrpModal";
 import { BulkCategoryModal } from "./BulkCategoryModal";
 import { BulkBrandModal } from "./BulkBrandModal";
+import { BulkStatusModal } from "./BulkStatusModal";
+import { setProductStatus } from "@/lib/queries/products/setProductStatus";
 import type { ProductBrandOption } from "@/lib/queries/products/bulkSetBrand";
 import { usePermissions } from "@/lib/context/PermissionsContext";
 
@@ -179,7 +181,12 @@ const getProductImage = (record: ProductWithVariants): string | null => {
 
 // ── Status Badge ─────────────────────────────────────────────────────────────
 
-const StatusBadge: React.FC<{ status: ProductStatus }> = ({ status }) => {
+const StatusBadge: React.FC<{
+  status: ProductStatus;
+  /** When given, the label becomes a menu that switches the product's status. */
+  onChange?: (status: ProductStatus) => void;
+  busy?: boolean;
+}> = ({ status, onChange, busy = false }) => {
   const t = useTranslation();
   const config: Record<
     ProductStatus,
@@ -207,13 +214,40 @@ const StatusBadge: React.FC<{ status: ProductStatus }> = ({ status }) => {
   const { label, dot, badge } =
     config[status] ?? config[ProductStatus.INACTIVE];
 
-  return (
+  const pill = (
     <span
       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold ${badge}`}
     >
       <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dot}`} />
       {label}
+      {onChange && <ChevronDown className="h-3 w-3 opacity-60" />}
     </span>
+  );
+
+  if (!onChange) return pill;
+
+  return (
+    <Dropdown
+      trigger={["click"]}
+      menu={{
+        items: [ProductStatus.ACTIVE, ProductStatus.INACTIVE, ProductStatus.DRAFT].map((s) => ({
+          key: s,
+          label: config[s].label,
+          disabled: s === status,
+          icon: <span className={`inline-block h-2 w-2 rounded-full ${config[s].dot}`} />,
+        })),
+        onClick: ({ key }) => onChange(key as ProductStatus),
+      }}
+    >
+      <button
+        type="button"
+        disabled={busy}
+        aria-label={`Status: ${label}. Change status`}
+        className="cursor-pointer rounded-full disabled:cursor-wait disabled:opacity-60"
+      >
+        {pill}
+      </button>
+    </Dropdown>
   );
 };
 
@@ -289,6 +323,13 @@ const ProductTable: React.FC<ProductTableProps> = ({
     Record<string, boolean>
   >({});
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [statusOverrides, setStatusOverrides] = useState<Record<string, ProductStatus>>({});
+  const [statusSavingId, setStatusSavingId] = useState<string | null>(null);
+  const [statusModalOpen, setStatusModalOpen] = useState(false);
+  // A fresh list from the server is the truth again: drop the optimistic status overrides.
+  useEffect(() => {
+    setStatusOverrides({});
+  }, [products]);
   const [togglingFreeDeliveryId, setTogglingFreeDeliveryId] = useState<
     string | null
   >(null);
@@ -369,6 +410,26 @@ const ProductTable: React.FC<ProductTableProps> = ({
       sheiNotif.error(t.admin.featuredUpdateFailed);
     } finally {
       setTogglingId(null);
+    }
+  };
+
+  const getStatus = (record: ProductWithVariants) =>
+    statusOverrides[record.id] ?? (record.status as ProductStatus);
+
+  const handleChangeStatus = async (record: ProductWithVariants, next: ProductStatus) => {
+    const previous = getStatus(record);
+    if (next === previous) return;
+    setStatusOverrides((prev) => ({ ...prev, [record.id]: next }));
+    setStatusSavingId(record.id);
+    try {
+      await setProductStatus(record.id, next);
+      // Refetch so the status tabs' counts (and an active status filter) follow the change.
+      onPricesUpdated?.();
+    } catch (err) {
+      setStatusOverrides((prev) => ({ ...prev, [record.id]: previous }));
+      sheiNotif.error(err instanceof Error ? err.message : "Could not change the status.");
+    } finally {
+      setStatusSavingId(null);
     }
   };
 
@@ -757,7 +818,13 @@ const ProductTable: React.FC<ProductTableProps> = ({
       key: "status",
       align: "center",
       responsive: ["md"],
-      render: (_, record) => <StatusBadge status={record.status as ProductStatus} />,
+      render: (_, record) => (
+        <StatusBadge
+          status={getStatus(record)}
+          onChange={canEdit ? (next) => handleChangeStatus(record, next) : undefined}
+          busy={statusSavingId === record.id}
+        />
+      ),
     },
     {
       title: "",
@@ -876,6 +943,12 @@ const ProductTable: React.FC<ProductTableProps> = ({
                 Set brand
               </Button>
             )}
+            {canEdit && (
+              <Button size="small" onClick={() => setStatusModalOpen(true)} disabled={bulkGenerating}>
+                <ToggleRight className="w-3.5 h-3.5 mr-1.5 inline-block align-text-bottom" />
+                Set status
+              </Button>
+            )}
             <Button size="small" onClick={() => setSelectedIds([])} disabled={bulkGenerating}>
               Clear
             </Button>
@@ -938,11 +1011,15 @@ const ProductTable: React.FC<ProductTableProps> = ({
               placement="topRight"
               menu={{
                 items: [
+                  ...(canEdit
+                    ? [{ key: "status", label: "Set status", icon: <ToggleRight className="h-4 w-4" />, disabled: bulkGenerating }]
+                    : []),
                   { key: "qr", label: qrAllowed ? "QR Labels" : "QR Labels (Pro)", icon: <QrCode className="h-4 w-4" />, disabled: !qrAllowed || bulkGenerating },
                   { key: "barcode", label: barcodeAllowed ? "Barcode Labels" : "Barcode Labels (Pro)", icon: <Barcode className="h-4 w-4" />, disabled: !barcodeAllowed || bulkGenerating },
                 ],
                 onClick: ({ key }) => {
-                  if (key === "qr") void handleGenerateLabels("pages");
+                  if (key === "status") setStatusModalOpen(true);
+                  else if (key === "qr") void handleGenerateLabels("pages");
                   else if (key === "barcode") void handleGenerateBarcodeLabels();
                 },
               }}
@@ -1023,7 +1100,11 @@ const ProductTable: React.FC<ProductTableProps> = ({
                       {renderPrice(record)}
                       {renderStock(record)}
                     </div>
-                    <StatusBadge status={record.status as ProductStatus} />
+                    <StatusBadge
+                      status={getStatus(record)}
+                      onChange={canEdit ? (next) => handleChangeStatus(record, next) : undefined}
+                      busy={statusSavingId === record.id}
+                    />
                     <div className="ml-auto">{renderActions(record)}</div>
                   </div>
                 </div>
@@ -1134,6 +1215,16 @@ const ProductTable: React.FC<ProductTableProps> = ({
         productIds={selectedIds}
         brands={brands ?? []}
         onClose={() => setBrandModalOpen(false)}
+        onDone={() => {
+          setSelectedIds([]);
+          onPricesUpdated?.();
+        }}
+      />
+
+      <BulkStatusModal
+        open={statusModalOpen}
+        productIds={selectedIds}
+        onClose={() => setStatusModalOpen(false)}
         onDone={() => {
           setSelectedIds([]);
           onPricesUpdated?.();
