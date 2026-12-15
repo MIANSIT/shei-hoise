@@ -1,4 +1,4 @@
-import { invoiceDue } from "@/lib/utils/invoiceDue";
+import { invoiceDue, invoicePreviousDue } from "@/lib/utils/invoiceDue";
 import { exchangeTotalLabel } from "@/lib/utils/exchange";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -252,6 +252,22 @@ export function drawFullInvoice(
     summaryY += 6;
   }
 
+  const previous = invoicePreviousDue(data.totalDue, data.amountPaid, data.paymentStatus, data.previousDue);
+  if (previous.show) {
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(11);
+    pdf.setTextColor(0, 0, 0);
+    pdf.text("Previous due", summaryX, summaryY);
+    pdf.text(`${previous.previous.toFixed(2)}`, pageWidth - margin, summaryY, { align: "right" });
+    summaryY += 5;
+
+    pdf.setFont("helvetica", "bold");
+    pdf.setTextColor(220, 38, 38);
+    pdf.text("Total outstanding", summaryX, summaryY);
+    pdf.text(`${previous.outstanding.toFixed(2)}`, pageWidth - margin, summaryY, { align: "right" });
+    summaryY += 6;
+  }
+
   pdf.setTextColor(0, 0, 0);
 
   // ---- Payment method ----
@@ -447,6 +463,19 @@ export function drawCompactInvoice(
     pdf.setTextColor(0, 0, 0);
     pdf.setFont("helvetica", "normal");
   }
+
+  const previous = invoicePreviousDue(data.totalDue, data.amountPaid, data.paymentStatus, data.previousDue);
+  if (previous.show) {
+    y += 4.5;
+    pdf.setFontSize(8.5);
+    pdf.text(`Previous due: ${previous.previous.toFixed(2)}`, margin, y);
+    pdf.setFont("helvetica", "bold");
+    pdf.setTextColor(220, 38, 38);
+    const outstandingText = `Total outstanding: ${previous.outstanding.toFixed(2)}`;
+    pdf.text(outstandingText, pageWidth - margin - pdf.getTextWidth(outstandingText), y);
+    pdf.setTextColor(0, 0, 0);
+    pdf.setFont("helvetica", "normal");
+  }
 }
 
 // ==================== 10-PER-PAGE: MINI SLIP ====================
@@ -559,6 +588,16 @@ export function drawMiniSlip(
     pdf.setFontSize(7.5);
     pdf.setTextColor(220, 38, 38);
     pdf.text(`Due: ${payment.due.toFixed(2)}`, cellX + pad, y);
+    pdf.setTextColor(0, 0, 0);
+  }
+
+  // One small line, only when it fits inside the slip.
+  const previous = invoicePreviousDue(data.totalDue, data.amountPaid, data.paymentStatus, data.previousDue);
+  if (previous.show && y + 4 < cellY + cellH - pad) {
+    y += 4;
+    pdf.setFontSize(7);
+    pdf.setTextColor(220, 38, 38);
+    pdf.text(`Prev due ${previous.previous.toFixed(2)} | Total owed ${previous.outstanding.toFixed(2)}`, cellX + pad, y);
     pdf.setTextColor(0, 0, 0);
   }
 }

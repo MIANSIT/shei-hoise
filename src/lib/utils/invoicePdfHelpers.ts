@@ -52,6 +52,8 @@ export interface InvoicePdfData {
   exchangeOf?: string | null;
   /** Sum of any customer_payments recorded against this order (advance/partial payment). */
   amountPaid?: number;
+  /** What the customer still owes on their other unpaid orders (store option); omit or 0 to print nothing extra. */
+  previousDue?: number;
   paymentStatus?: string;
   paymentMethod?: string;
   orderStatus?: string;

@@ -1190,6 +1190,7 @@ CREATE TABLE IF NOT EXISTS "public"."stores" (
     "contact_phone" character varying(20),
     "whatsapp_number" character varying(20),
     "whatsapp_chat_enabled" boolean DEFAULT true NOT NULL,
+    "invoice_show_previous_due" boolean DEFAULT false NOT NULL,
     "business_address" "text",
     "business_license" character varying(100),
     "tax_id" character varying(50),

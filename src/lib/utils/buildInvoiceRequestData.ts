@@ -22,6 +22,8 @@ export function buildInvoiceRequestData(
   paidAmount?: number,
   /** The customer's membership number when they are a member. */
   memberNumber?: string | null,
+  /** The customer's other unpaid orders, when the store prints it (see getInvoicePreviousDues). */
+  previousDue?: number,
 ): InvoicePdfData {
   // A Quick Sale line sold at a changed price prints that price; its extra
   // moves out of the extra-charge line so the total is unchanged.
@@ -53,6 +55,7 @@ export function buildInvoiceRequestData(
         : [],
     totalDue: order.total_amount,
     amountPaid: paidAmount,
+    previousDue: previousDue ?? 0,
     paymentStatus: order.payment_status,
     // A split sale prints what came in by each method.
     paymentMethod:

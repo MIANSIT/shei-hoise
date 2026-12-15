@@ -1,4 +1,4 @@
-import { invoiceDue } from "@/lib/utils/invoiceDue";
+import { invoiceDue, invoicePreviousDue } from "@/lib/utils/invoiceDue";
 import { getActor } from "@/lib/permissions/server";
 import { NextRequest, NextResponse } from "next/server";
 import { jsPDF } from "jspdf";
@@ -37,6 +37,8 @@ interface InvoiceRequest {
   additionalCharges?: AdditionalCharge[];
   totalDue: number;
   amountPaid?: number;
+  /** What the customer still owes on their other unpaid orders (store option). */
+  previousDue?: number;
   /** A return / exchange: the original order number. totalDue may then be negative. */
   exchangeOf?: string | null;
   paymentStatus?: string;
@@ -96,6 +98,7 @@ async function generateA4PDF(body: Omit<InvoiceRequest, "type">) {
     additionalCharges = [],
     totalDue,
     amountPaid,
+    previousDue = 0,
     exchangeOf = null,
     paymentStatus = "Pending",
     paymentMethod = "N/A",
@@ -362,6 +365,23 @@ async function generateA4PDF(body: Omit<InvoiceRequest, "type">) {
     summaryY += 6;
   }
 
+  const previous = invoicePreviousDue(totalDue, amountPaid, paymentStatus, previousDue);
+  if (previous.show) {
+    ensureSpace(12);
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(11);
+    pdf.text("Previous due", summaryX, summaryY);
+    pdf.text(previous.previous.toFixed(2), pageWidth - margin, summaryY, { align: "right" });
+    summaryY += 5;
+
+    pdf.setFont("helvetica", "bold");
+    pdf.setTextColor(220, 38, 38);
+    pdf.text("Total outstanding", summaryX, summaryY);
+    pdf.text(previous.outstanding.toFixed(2), pageWidth - margin, summaryY, { align: "right" });
+    pdf.setTextColor(0, 0, 0);
+    summaryY += 6;
+  }
+
   // ==================== PAYMENT METHOD ====================
   if (paymentMethod && paymentMethod !== "N/A") {
     ensureSpace(8);
@@ -466,6 +486,7 @@ async function generatePOSPDF(body: Omit<InvoiceRequest, "type">) {
     additionalCharges = [],
     totalDue,
     amountPaid,
+    previousDue = 0,
     exchangeOf = null,
     paymentStatus = "Pending",
     paymentMethod = "N/A",
@@ -735,6 +756,16 @@ async function generatePOSPDF(body: Omit<InvoiceRequest, "type">) {
     y += 4;
     pdf.text("Due:", summaryLabelX, y);
     pdf.text(payment.due.toFixed(2), summaryValueX, y, { align: "right" });
+    y += 4;
+  }
+
+  const previous = invoicePreviousDue(totalDue, amountPaid, paymentStatus, previousDue);
+  if (previous.show) {
+    pdf.text("Previous due:", summaryLabelX, y);
+    pdf.text(previous.previous.toFixed(2), summaryValueX, y, { align: "right" });
+    y += 4;
+    pdf.text("Total outstanding:", summaryLabelX, y);
+    pdf.text(previous.outstanding.toFixed(2), summaryValueX, y, { align: "right" });
     y += 4;
   }
 

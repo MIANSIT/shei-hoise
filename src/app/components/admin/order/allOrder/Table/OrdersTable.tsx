@@ -65,6 +65,7 @@ import { buildReceiptPdfSetForOrder } from "@/lib/utils/receiptFromOrder";
 import { invoiceTotals, invoiceUnitPrice } from "@/lib/utils/invoicePrice";
 import { giftName } from "@/lib/utils/giftLine";
 import { getCustomerMemberNumber } from "@/lib/queries/membership/memberDiscount";
+import { getInvoicePreviousDues } from "@/lib/queries/customers/invoicePreviousDue";
 import { sanitizeFilename } from "@/lib/utils/printWindow";
 import { resolveOrderInvoiceDate } from "@/lib/utils/orderInvoiceDate";
 import { usePermissions } from "@/lib/context/PermissionsContext";
@@ -225,6 +226,9 @@ const OrdersTable: React.FC<Props> = ({
 
   // The customer's membership number, printed on the invoice when they are a member.
   const [invoiceMemberNumber, setInvoiceMemberNumber] = useState<string | null>(null);
+  // The customer's other unpaid orders, printed under the totals when the store has that option on.
+  const [invoicePreviousDue, setInvoicePreviousDue] = useState(0);
+  const invoiceOrderId = selectedOrderForInvoice?.id;
   const invoiceStoreId = selectedOrderForInvoice?.store_id;
   const invoiceCustomerId = selectedOrderForInvoice?.customer_id;
   // A Quick Sale line sold at a changed price prints that price; its extra moves
@@ -245,6 +249,17 @@ const OrdersTable: React.FC<Props> = ({
       cancelled = true;
     };
   }, [invoiceStoreId, invoiceCustomerId]);
+  useEffect(() => {
+    setInvoicePreviousDue(0);
+    if (!invoiceOrderId) return;
+    let cancelled = false;
+    getInvoicePreviousDues([invoiceOrderId]).then((dues) => {
+      if (!cancelled) setInvoicePreviousDue(dues[invoiceOrderId] ?? 0);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [invoiceOrderId]);
   // Stores with branches: invoices and receipts print the order's branch.
   const { enabled: branchesOn, branches, branchFileSuffix } = useBranches();
   const orderBranch = useCallback(
@@ -356,8 +371,11 @@ const OrdersTable: React.FC<Props> = ({
     if (!receiptOrder || !storeData || storeData.id !== receiptOrder.store_id) return;
     let cancelled = false;
     setReceiptBuilding(true);
-    getCustomerMemberNumber(receiptOrder.store_id, receiptOrder.customer_id)
-      .then((memberNumber) =>
+    Promise.all([
+      getCustomerMemberNumber(receiptOrder.store_id, receiptOrder.customer_id),
+      getInvoicePreviousDues([receiptOrder.id]),
+    ])
+      .then(([memberNumber, previousDues]) =>
         buildReceiptPdfSetForOrder(
           receiptOrder,
           storeData,
@@ -365,6 +383,7 @@ const OrdersTable: React.FC<Props> = ({
           currencyIcon,
           orderBranch(receiptOrder.branch_id),
           memberNumber,
+          previousDues[receiptOrder.id] ?? null,
         ),
       )
       .then(({ combined, customerCopy, shopCopy }) => {
@@ -1451,6 +1470,7 @@ const OrdersTable: React.FC<Props> = ({
           }
           totalDue={selectedOrderForInvoice.total_amount}
           amountPaid={paidAmountByOrderId[selectedOrderForInvoice.id]}
+          previousDue={invoicePreviousDue}
           paymentStatus={selectedOrderForInvoice.payment_status}
           paymentMethod={
             selectedOrderForInvoice.payment_method === "split" || isOffDueMethod(selectedOrderForInvoice.payment_method)

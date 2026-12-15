@@ -30,6 +30,8 @@ export async function buildReceiptPdfSetForOrder(
   branch?: InvoiceBranch | null,
   /** The customer's membership number when they are a member; printed under the order number. */
   memberNumber?: string | null,
+  /** What the customer owes on their other unpaid orders, when the store prints it (see getInvoicePreviousDues). */
+  previousDue?: number | null,
 ): Promise<ReceiptPdfSet> {
   const due =
     order.payment_status === "paid"
@@ -108,6 +110,7 @@ export async function buildReceiptPdfSetForOrder(
     changeDue,
     paidNow,
     due,
+    previousDue: previousDue && previousDue > 0.01 ? previousDue : null,
     customerName: showCustomer
       ? order.customers?.first_name || order.shipping_address?.customer_name || null
       : null,

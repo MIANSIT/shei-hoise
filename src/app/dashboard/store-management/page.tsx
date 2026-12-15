@@ -9,6 +9,7 @@ import { StoreHeader } from "@/app/components/admin/dashboard/store-settings/sto
 import { StoreInfoCard } from "@/app/components/admin/dashboard/store-settings/storeCard/StoreInfoCard";
 import { StoreSettingsCard } from "@/app/components/admin/dashboard/store-settings/storeCard/StoreSettingsCard";
 import { WhatsAppChatCard } from "@/app/components/admin/dashboard/store-settings/storeCard/WhatsAppChatCard";
+import { InvoiceOptionsCard } from "@/app/components/admin/dashboard/store-settings/storeCard/InvoiceOptionsCard";
 import { FacebookCatalogCard } from "@/app/components/admin/dashboard/store-settings/storeCard/FacebookCatalogCard";
 import { ShippingFeesCard } from "@/app/components/admin/dashboard/store-settings/storeCard/ShippingFeesCard";
 import { PoliciesCard } from "@/app/components/admin/dashboard/store-settings/storeCard/PoliciesCard";
@@ -184,6 +185,9 @@ export default function StorePage() {
           />
           <div id="whatsapp-chat" className="scroll-mt-20">
             <WhatsAppChatCard />
+          </div>
+          <div id="invoice-options" className="scroll-mt-20">
+            <InvoiceOptionsCard />
           </div>
         </div>
         {settings && (

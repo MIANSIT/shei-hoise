@@ -8,6 +8,7 @@ import { useInvoiceData } from "@/lib/hook/useInvoiceData";
 import { useLocalNum } from "@/lib/hook/useLocalNum";
 import ExportUpsell from "@/app/components/admin/common/ExportUpsell";
 import { buildInvoiceRequestData } from "@/lib/utils/buildInvoiceRequestData";
+import { getInvoicePreviousDues } from "@/lib/queries/customers/invoicePreviousDue";
 import { getMemberNumbersForCustomers } from "@/lib/queries/membership/memberDiscount";
 import { LockOutlined } from "@ant-design/icons";
 import { useBranches } from "@/lib/context/BranchContext";
@@ -111,6 +112,8 @@ const BulkInvoiceAction: React.FC<Props> = ({
         storeData.id,
         selectedOrders.map((order) => order.customer_id ?? ""),
       );
+      // Stores that print the customer's previous due get it on each invoice (empty otherwise).
+      const previousDues = await getInvoicePreviousDues(selectedOrders.map((order) => order.id));
       const invoices = selectedOrders.map((order) => {
         const data = buildInvoiceRequestData(
           order,
@@ -119,6 +122,7 @@ const BulkInvoiceAction: React.FC<Props> = ({
           getFullAddress(order),
           paidAmountByOrderId[order.id],
           order.customer_id ? (memberNumbers[order.customer_id] ?? null) : null,
+          previousDues[order.id],
         );
         const branch = branchesOn ? branches.find((b) => b.id === order.branch_id) : undefined;
         return branch ? { ...data, store: invoiceStoreFor(storeData, branch) } : data;

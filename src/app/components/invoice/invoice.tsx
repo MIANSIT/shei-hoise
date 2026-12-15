@@ -1,6 +1,6 @@
 "use client";
 
-import { invoiceDue } from "@/lib/utils/invoiceDue";
+import { invoiceDue, invoicePreviousDue } from "@/lib/utils/invoiceDue";
 import { exchangeTotalLabel } from "@/lib/utils/exchange";
 import React, { useRef, useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
@@ -203,6 +203,8 @@ interface InvoiceModalProps {
   totalDue: number;
   /** Sum of any customer_payments recorded against this order (advance/partial payment) — omit or 0 for a normal, untouched order. */
   amountPaid?: number;
+  /** What the customer still owes on their other unpaid orders (store option "previous due on invoices"); omit or 0 to print nothing extra. */
+  previousDue?: number;
   paymentStatus?: PaymentStatus;
   paymentMethod?: string;
   /** Delivery option (Pathao, home delivery, etc.) — pass only for a regular Create Order order; a Quick Sale order's delivery option is always the fixed in-store "shop" pickup, so callers should omit it there rather than showing a meaningless constant. */
@@ -238,6 +240,7 @@ export default function InvoiceModal(props: InvoiceModalProps) {
     additionalCharges = [],
     totalDue,
     amountPaid = 0,
+    previousDue = 0,
     paymentStatus = "PENDING",
     paymentMethod = "N/A",
     deliveryOption = null,
@@ -278,6 +281,7 @@ export default function InvoiceModal(props: InvoiceModalProps) {
   const shownTotal = exchangeOf ? Math.abs(totalDue) : totalDue;
 
   const payment = invoiceDue(totalDue, amountPaid, paymentStatus);
+  const previous = invoicePreviousDue(totalDue, amountPaid, paymentStatus, previousDue);
 
   // Reset copied
   useEffect(() => {
@@ -435,6 +439,18 @@ export default function InvoiceModal(props: InvoiceModalProps) {
           </div>`
               : ""
           }
+          ${
+            previous.show
+              ? `<div class="summary-row">
+            <span>Previous due:</span>
+            <span>${currencyIcon}${previous.previous.toFixed(2)}</span>
+          </div>
+          <div class="summary-row" style="font-weight:bold;color:#dc2626;">
+            <span>Total outstanding:</span>
+            <span>${currencyIcon}${previous.outstanding.toFixed(2)}</span>
+          </div>`
+              : ""
+          }
         </div>
 
         ${
@@ -584,6 +600,7 @@ export default function InvoiceModal(props: InvoiceModalProps) {
           additionalCharges,
           totalDue,
           amountPaid,
+          previousDue,
           exchangeOf,
           paymentStatus,
           paymentMethod,
@@ -796,6 +813,12 @@ export default function InvoiceModal(props: InvoiceModalProps) {
       payment.show
         ? `<div class="row"><span>Paid:</span><span>${displayCurrency}${amountPaid.toFixed(2)}</span></div>
     <div class="row bold"><span>Due:</span><span>${displayCurrency}${payment.due.toFixed(2)}</span></div>`
+        : ""
+    }
+    ${
+      previous.show
+        ? `<div class="row"><span>Previous due:</span><span>${displayCurrency}${previous.previous.toFixed(2)}</span></div>
+    <div class="row bold"><span>Total outstanding:</span><span>${displayCurrency}${previous.outstanding.toFixed(2)}</span></div>`
         : ""
     }
 
@@ -1173,6 +1196,24 @@ export default function InvoiceModal(props: InvoiceModalProps) {
                             <span className="font-mono">
                               {currencyIcon}
                               {payment.due.toFixed(2)}
+                            </span>
+                          </div>
+                        </>
+                      )}
+                      {previous.show && (
+                        <>
+                          <div className="flex justify-between items-center text-sm text-muted-foreground">
+                            <span>Previous due</span>
+                            <span className="font-mono">
+                              {currencyIcon}
+                              {previous.previous.toFixed(2)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between items-center text-sm font-semibold text-rose-600 dark:text-rose-400">
+                            <span>Total outstanding</span>
+                            <span className="font-mono">
+                              {currencyIcon}
+                              {previous.outstanding.toFixed(2)}
                             </span>
                           </div>
                         </>
