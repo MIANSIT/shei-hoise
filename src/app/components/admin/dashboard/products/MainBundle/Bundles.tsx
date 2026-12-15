@@ -3,11 +3,13 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { Input, Pagination, notification } from "antd";
+import { Dropdown, Input, Pagination, notification } from "antd";
 import { SearchOutlined, PlusOutlined } from "@ant-design/icons";
-import { Boxes, Pencil, Trash2, Truck } from "lucide-react";
+import { Boxes, ChevronDown, Pencil, Trash2, Truck } from "lucide-react";
 import { getBundles, BundleListItem } from "@/lib/queries/bundles/getBundles";
 import { deleteProduct } from "@/lib/queries/products/deleteProduct";
+import { setProductStatus } from "@/lib/queries/products/setProductStatus";
+import { ProductStatus } from "@/lib/types/enums";
 import { toggleProductFreeDelivery } from "@/lib/queries/products/toggleProductFreeDelivery";
 import { useCurrentUser } from "@/lib/hook/useCurrentUser";
 import { useUserCurrencyIcon } from "@/lib/hook/currecncyStore/useUserCurrencyIcon";
@@ -61,6 +63,25 @@ const Bundles: React.FC = () => {
   const [togglingFreeDeliveryId, setTogglingFreeDeliveryId] = useState<
     string | null
   >(null);
+
+  // Optimistic status, same idea as the free-delivery overrides above.
+  const [statusOverrides, setStatusOverrides] = useState<Record<string, string>>({});
+  const [statusBusyId, setStatusBusyId] = useState<string | null>(null);
+
+  const handleChangeStatus = async (bundle: BundleListItem, next: ProductStatus) => {
+    const previous = statusOverrides[bundle.id] ?? bundle.status;
+    if (previous === next) return;
+    setStatusOverrides((prev) => ({ ...prev, [bundle.id]: next }));
+    setStatusBusyId(bundle.id);
+    try {
+      await setProductStatus(bundle.id, next);
+    } catch {
+      setStatusOverrides((prev) => ({ ...prev, [bundle.id]: previous }));
+      notif.error({ title: "Failed to change status" });
+    } finally {
+      setStatusBusyId(null);
+    }
+  };
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -149,17 +170,39 @@ const Bundles: React.FC = () => {
     }
   };
 
-  const statusPill = (status: string) => {
+  const statusPill = (bundle: BundleListItem) => {
+    const status = statusOverrides[bundle.id] ?? bundle.status;
     const tone =
       status === "active"
         ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
         : status === "draft"
           ? "bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
           : "bg-muted text-muted-foreground";
+    const pillClass = `inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${tone}`;
+    if (!can("products.edit")) return <span className={pillClass}>{status}</span>;
     return (
-      <span className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${tone}`}>
-        {status}
-      </span>
+      <Dropdown
+        trigger={["click"]}
+        menu={{
+          selectedKeys: [status],
+          items: [
+            { key: ProductStatus.ACTIVE, label: "Active (shown in shop)" },
+            { key: ProductStatus.INACTIVE, label: "Inactive (hidden)" },
+            { key: ProductStatus.DRAFT, label: "Draft (hidden)" },
+          ],
+          onClick: ({ key }) => handleChangeStatus(bundle, key as ProductStatus),
+        }}
+      >
+        <button
+          type="button"
+          disabled={statusBusyId === bundle.id}
+          aria-label={`Change status, now ${status}`}
+          className={`${pillClass} cursor-pointer transition hover:opacity-80 disabled:opacity-50`}
+        >
+          {status}
+          <ChevronDown className="size-3" />
+        </button>
+      </Dropdown>
     );
   };
 
@@ -332,7 +375,7 @@ const Bundles: React.FC = () => {
                     <h3 className="line-clamp-2 break-words text-[15px] font-semibold leading-snug text-foreground">
                       {bundle.name}
                     </h3>
-                    {statusPill(bundle.status)}
+                    {statusPill(bundle)}
                   </div>
                   {bundle.sku && (
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">SKU: {bundle.sku}</p>
@@ -458,7 +501,7 @@ const Bundles: React.FC = () => {
                             )}
                             <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground xl:hidden">
                               {bundle.component_count} product{bundle.component_count === 1 ? "" : "s"}
-                              {statusPill(bundle.status)}
+                              {statusPill(bundle)}
                             </p>
                           </div>
                         </div>
@@ -486,7 +529,7 @@ const Bundles: React.FC = () => {
                           </button>
                         </div>
                       </td>
-                      <td className="hidden px-4 py-3 xl:table-cell">{statusPill(bundle.status)}</td>
+                      <td className="hidden px-4 py-3 xl:table-cell">{statusPill(bundle)}</td>
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-1">
                           {can("products.edit") && (
