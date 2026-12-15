@@ -270,6 +270,9 @@ export async function updateOrderByNumber(
       total_amount: totalAmount,
       payment_status: effectivePaymentStatus,
       payment_method: paymentMethod,
+      // A Quick Sale order edited to Cash on Delivery is now a courier order: the COD
+      // settlements list skips channel "pos" (its cash is in the drawer), so move it online.
+      ...(paymentMethod === "cod" && existingOrder.channel === "pos" ? { channel: "online" } : {}),
       delivery_option: deliveryOption,
       courier: courier || null,
       customer_id: customerInfo.customer_id || null,

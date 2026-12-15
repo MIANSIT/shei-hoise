@@ -99,6 +99,9 @@ export async function updateOrder(
     // Prepare update data with timestamp
     const updateData: UpdateOrderData & Record<string, any> = {
       ...updates,
+      // A Quick Sale order set to Cash on Delivery is now a courier order: the COD settlements
+      // list skips channel "pos" (its cash is in the drawer), so move it online.
+      ...(updates.payment_method === "cod" && existingOrder.channel === "pos" ? { channel: "online" } : {}),
       updated_at: new Date().toISOString(),
     };
 
