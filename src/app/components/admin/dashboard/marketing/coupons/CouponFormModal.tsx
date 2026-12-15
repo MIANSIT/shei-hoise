@@ -28,6 +28,8 @@ export interface CouponFormValues {
   /** "all" = every product; "categories" = only the products in category_ids. */
   applies_to: "all" | "categories";
   category_ids?: string[];
+  /** Products in any of these categories never get the coupon. */
+  excluded_category_ids?: string[];
 }
 
 interface CouponFormModalProps {
@@ -82,6 +84,7 @@ function CouponFormModal({
         auto_apply: editingCoupon.auto_apply,
         applies_to: (editingCoupon.category_ids?.length ?? 0) > 0 ? "categories" : "all",
         category_ids: editingCoupon.category_ids ?? [],
+        excluded_category_ids: editingCoupon.excluded_category_ids ?? [],
       });
     } else {
       form.resetFields();
@@ -93,6 +96,7 @@ function CouponFormModal({
         auto_apply: false,
         applies_to: "all",
         category_ids: [],
+        excluded_category_ids: [],
       });
     }
   }, [open, mode, editingCoupon, form]);
@@ -252,6 +256,21 @@ function CouponFormModal({
               />
             </Form.Item>
           )}
+
+          <Form.Item
+            name="excluded_category_ids"
+            label={<FieldLabel>Not for these categories (Optional)</FieldLabel>}
+            tooltip="A product in any of these categories never gets this coupon, even when it is also in a category picked above. For example: Accessories, except Local — a handmade collar tagged Accessories and Local gets no discount."
+          >
+            <Select
+              mode="multiple"
+              allowClear
+              placeholder="None — nothing is left out"
+              options={categories.map((c) => ({ value: c.id, label: c.name }))}
+              optionFilterProp="label"
+              className="rounded-lg"
+            />
+          </Form.Item>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
             <Form.Item

@@ -44,6 +44,7 @@ function toCreateCouponType(values: CouponFormValues): CreateCouponType {
     show_on_storefront: values.show_on_storefront,
     auto_apply: values.auto_apply,
     category_ids: values.applies_to === "categories" ? (values.category_ids ?? []) : [],
+    excluded_category_ids: values.excluded_category_ids ?? [],
   };
 }
 

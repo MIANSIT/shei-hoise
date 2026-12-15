@@ -21,6 +21,8 @@ export interface Coupon {
   auto_apply: boolean;
   /** Empty or missing = the coupon works on every product; otherwise only on products in these categories. */
   category_ids?: string[] | null;
+  /** Products in ANY of these categories never get the coupon, even if they are also in category_ids. Empty or missing = none left out. */
+  excluded_category_ids?: string[] | null;
   created_at: string;
   updated_at: string;
 }

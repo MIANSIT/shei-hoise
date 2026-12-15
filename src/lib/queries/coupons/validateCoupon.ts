@@ -3,6 +3,7 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { CouponDiscountType } from "@/lib/types/enums";
 import type { Coupon, CouponCartLine, CouponValidationResult } from "@/lib/types/coupon";
+import { couponCoversProduct } from "@/lib/utils/couponCategories";
 
 /**
  * The single authoritative coupon check — computes the discount amount
@@ -91,10 +92,12 @@ export async function validateCoupon(
     }
   }
 
-  // A coupon limited to categories counts only the cart lines whose product is in one of them.
+  // A coupon limited to categories counts only the cart lines whose product is in one of them, and skips
+  // lines in a category the coupon leaves out.
   let baseAmount = serverComputedSubtotal;
   const allowedCategories = typedCoupon.category_ids ?? [];
-  if (allowedCategories.length > 0) {
+  const excludedCategories = typedCoupon.excluded_category_ids ?? [];
+  if (allowedCategories.length > 0 || excludedCategories.length > 0) {
     if (!lines || lines.length === 0) {
       return { valid: false, discountAmount: 0, error: "This coupon is only for selected categories." };
     }
@@ -120,10 +123,10 @@ export async function validateCoupon(
       );
     }
     baseAmount = lines
-      .filter((l) => (categoriesByProduct.get(l.productId) ?? []).some((c) => allowedCategories.includes(c)))
+      .filter((l) => couponCoversProduct(allowedCategories, excludedCategories, categoriesByProduct.get(l.productId)))
       .reduce((sum, l) => sum + l.amount, 0);
     if (baseAmount <= 0) {
-      return { valid: false, discountAmount: 0, error: "This coupon is only for selected categories." };
+      return { valid: false, discountAmount: 0, error: "This coupon doesn't apply to the products in your cart." };
     }
   }
 
