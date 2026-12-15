@@ -50,8 +50,8 @@ export function WhatsAppChatCard() {
   };
 
   return (
-    <Card className="border-0 shadow-sm bg-card ring-1 ring-border/60 overflow-hidden">
-      <CardHeader className="px-5 py-4 border-b border-border bg-muted/20">
+    <Card className="gap-0 border-0 py-0 shadow-sm bg-card ring-1 ring-border/60 overflow-hidden">
+      <CardHeader className="px-5 py-4 pb-4! border-b border-border bg-muted/20">
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#25D366]/15 text-[#128C7E]">
             <MessageCircle className="h-4 w-4" aria-hidden="true" />
