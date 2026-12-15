@@ -86,7 +86,8 @@ export async function recordCodSettlement(
   // the courier had already collected it.
   const { error: updateError } = await supabaseAdmin
     .from("orders")
-    .update({ cod_settlement_id: settlement.id, payment_status: "paid" })
+    // The order's payment method becomes how the courier paid (cash, mobile banking or bank).
+    .update({ cod_settlement_id: settlement.id, payment_status: "paid", payment_method: method })
     .eq("store_id", storeId)
     .in("id", eligibleIds);
 

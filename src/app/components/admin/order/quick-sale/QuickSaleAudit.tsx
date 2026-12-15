@@ -36,6 +36,7 @@ const EMPTY_SUMMARY: QuickSaleDailySummary = {
   dueOutstanding: 0,
   dueCollectedToday: 0,
   codCashSettled: 0,
+  codOtherSettled: {},
   costOfGoods: 0,
   listSales: 0,
   discountTotal: 0,
@@ -424,7 +425,8 @@ export default function QuickSaleAudit() {
             </Text>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {Object.keys(summary.collectedByMethod).length === 0 &&
-              summary.codCashSettled === 0 ? (
+              summary.codCashSettled === 0 &&
+              Object.keys(summary.codOtherSettled).length === 0 ? (
                 <Text type="secondary" className="text-sm col-span-full">
                   Nothing collected on this day.
                 </Text>
@@ -440,6 +442,14 @@ export default function QuickSaleAudit() {
                       hint="Handed over by courier"
                     />
                   )}
+                  {Object.entries(summary.codOtherSettled).map(([method, amount]) => (
+                    <StatCard
+                      key={`cod-${method}`}
+                      label={`COD via ${methodLabel(method)}`}
+                      value={money(amount)}
+                      hint="Courier paid here, not in the drawer"
+                    />
+                  ))}
                 </>
               )}
             </div>

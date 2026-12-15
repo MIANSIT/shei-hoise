@@ -160,6 +160,8 @@ export interface StoreOrder {
   whatsapp_notified_at?: string | null;
   /** 'pos' for a walk-in Quick Sale order, 'online' for everything else. */
   channel?: "online" | "pos";
+  /** The COD settlement that paid this order; once set, payment_method is how the courier paid. */
+  cod_settlement_id?: string | null;
   /** Cash actually tendered at checkout for a fully-paid POS cash sale — null for due sales, non-cash payments, and online orders. Lets the receipt's "Cash received"/"Change due" lines be reprinted later instead of only ever existing in the checkout page's transient state. */
   cash_received?: number | null;
   /** How a split-payment sale (payment_method 'split') was paid: [{ method, amount }]. Null for every other order — see paymentSplit.ts. */

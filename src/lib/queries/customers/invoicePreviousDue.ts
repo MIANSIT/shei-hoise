@@ -5,6 +5,7 @@ import { getAuthorizedStoreId, requireOwner, logActivity } from "@/lib/permissio
 import type { ActionResult } from "@/lib/queries/staff/types";
 import { OrderStatus, PaymentStatus } from "@/lib/types/enums";
 import { computeBranchOrderBalances, isLedgerSettledOrder } from "./customerDueMath";
+import { isCourierCodOrder } from "@/lib/utils/courierCod";
 
 /** Whether the store prints the customer's previous due on invoices (off when the column is not in the database yet). */
 async function previousDueEnabled(storeId: string): Promise<boolean> {
@@ -64,6 +65,7 @@ type OrderRow = {
   branch_id?: string | null;
   payment_method: string | null;
   channel: string | null;
+  cod_settlement_id?: string | null;
 };
 
 type CustomerOrderRow = {
@@ -73,6 +75,7 @@ type CustomerOrderRow = {
   payment_status: string;
   payment_method: string | null;
   channel: string | null;
+  cod_settlement_id?: string | null;
   paid_at?: string | null;
   updated_at?: string | null;
   branch_id?: string | null;
@@ -95,7 +98,7 @@ export async function getInvoicePreviousDues(orderIds: string[]): Promise<Record
     if (!(await previousDueEnabled(storeId))) return {};
 
     const ids = [...new Set(orderIds)].slice(0, 500);
-    const orderCols = "id, customer_id, payment_method, channel";
+    const orderCols = "id, customer_id, payment_method, channel, cod_settlement_id";
     let ordersRes: Rows = await supabaseAdmin
       .from("orders")
       .select(`${orderCols}, branch_id`)
@@ -108,7 +111,8 @@ export async function getInvoicePreviousDues(orderIds: string[]): Promise<Record
     if (orders.length === 0) return {};
 
     const customerIds = [...new Set(orders.map((o) => o.customer_id as string))];
-    const custCols = "id, customer_id, created_at, updated_at, total_amount, payment_status, payment_method, channel, paid_at";
+    const custCols =
+      "id, customer_id, created_at, updated_at, total_amount, payment_status, payment_method, channel, cod_settlement_id, paid_at";
     let custOrdersRes: Rows = await supabaseAdmin
       .from("orders")
       .select(`${custCols}, branch_id`)
@@ -154,7 +158,7 @@ export async function getInvoicePreviousDues(orderIds: string[]): Promise<Record
       const paymentTimes = myPayments.map((p) => p.created_at);
       const ledger = mine
         .filter((o) => o.payment_status !== PaymentStatus.PAID || isLedgerSettledOrder(o, paymentTimes))
-        .filter((o) => !(o.payment_method === "cod" && o.channel !== "pos"));
+        .filter((o) => !isCourierCodOrder(o));
       const balances = computeBranchOrderBalances(
         ledger.map((o) => ({ id: o.id, total_amount: Number(o.total_amount), branch_id: o.branch_id ?? null })),
         myPayments,
@@ -175,7 +179,7 @@ export async function getInvoicePreviousDues(orderIds: string[]): Promise<Record
     const result: Record<string, number> = {};
     for (const order of orders) {
       // An online COD order's own cash is the courier's: no previous-due block on it.
-      if (order.payment_method === "cod" && order.channel !== "pos") continue;
+      if (isCourierCodOrder(order)) continue;
       const previous = (dueByCustomer.get(order.customer_id as string) ?? [])
         .filter((d) => d.orderId !== order.id && (d.branchId ?? null) === (order.branch_id ?? null))
         .reduce((sum, d) => sum + d.due, 0);

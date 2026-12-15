@@ -320,7 +320,7 @@ export async function getMoneyOverview(
       // Below zero: an exchange where money was given back.
       if (amount === 0) continue;
       // A COD order paid by a courier settlement lands on the balance the courier paid into.
-      if (normalizeMethod(order.payment_method) === "cod" && order.cod_settlement_id) {
+      if (order.cod_settlement_id) {
         rowFor(normalizeMethod(codMethod.get(order.cod_settlement_id) ?? "cash")).fromOrders += amount;
       } else {
         for (const share of shareByMethod(order.payment_method, splits.get(order.id), amount)) {

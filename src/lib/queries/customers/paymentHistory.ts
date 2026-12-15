@@ -10,6 +10,7 @@ import {
 import { EXCHANGE_CREDIT_METHOD, roundMoney } from "@/lib/utils/exchange";
 import { SPLIT_METHODS } from "@/lib/utils/paymentSplit";
 import { computeBranchOrderBalances, isLedgerSettledOrder } from "./customerDueMath";
+import { isCourierCodOrder } from "@/lib/utils/courierCod";
 
 /** One collection is saved as a row per invoice, a moment apart. */
 const SAME_COLLECTION_MS = 15_000;
@@ -53,6 +54,7 @@ interface OrderRow {
   payment_status: string;
   payment_method: string | null;
   channel?: string | null;
+  cod_settlement_id?: string | null;
   status: string;
   paid_at?: string | null;
   created_at: string;
@@ -109,7 +111,7 @@ function planRemoval(orders: OrderRow[], payments: PaymentRow[], removeIds: read
       o.status !== "cancelled" &&
       o.status !== "returned" &&
       // Online COD is the courier's to hand over, not a customer due.
-      !(o.payment_method === "cod" && o.channel !== "pos") &&
+      !isCourierCodOrder(o) &&
       (o.payment_status !== "paid" || isLedgerSettledOrder(o, times) || pinned.has(o.id)),
   );
   const rows = inLedger.map((o) => ({ id: o.id, total_amount: Number(o.total_amount), branch_id: o.branch_id ?? null }));

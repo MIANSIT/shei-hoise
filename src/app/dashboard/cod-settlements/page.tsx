@@ -72,13 +72,16 @@ export default function CodSettlementsPage() {
     if (!storeId || branchesLoading) return;
     setUnsettledLoading(true);
     try {
-      const rows = await getUnsettledCodOrders(storeId, courierFilter, listBranchId);
+      // An order keeps a custom courier by its name but a built-in one by its id, so match both.
+      const picked = couriers.find((c) => c.id === courierFilter);
+      const courierValues = picked ? [...new Set([picked.id, picked.name])] : courierFilter;
+      const rows = await getUnsettledCodOrders(storeId, courierValues, listBranchId);
       setUnsettled(rows);
       setSelectedIds([]);
     } finally {
       setUnsettledLoading(false);
     }
-  }, [storeId, courierFilter, listBranchId, branchesLoading]);
+  }, [storeId, courierFilter, couriers, listBranchId, branchesLoading]);
 
   const fetchSettlements = useCallback(async () => {
     if (!storeId || branchesLoading) return;

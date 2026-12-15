@@ -2,7 +2,7 @@ import { supabase } from "@/lib/supabase";
 import { EXCHANGE_CREDIT_METHOD } from "@/lib/utils/exchange";
 import { OrderStatus, PaymentMethod, PaymentStatus } from "@/lib/types/enums";
 import { computeOrderBalances } from "@/lib/queries/customers/customerDueMath";
-import { getCodCashSettledForDate, getCodMarkedPaidCashForDate } from "@/lib/queries/orders/codSettlements";
+import { getCodCashSettledForDate, getCodMarkedPaidCashForDate, getCodOtherSettledForDate } from "@/lib/queries/orders/codSettlements";
 import { loadPaymentSplits } from "@/lib/queries/orders/loadPaymentSplits";
 import { shareByMethod } from "@/lib/utils/paymentSplit";
 
@@ -46,6 +46,8 @@ export interface QuickSaleDailySummary {
   dueCollectedToday: number;
   /** COD cash a courier actually handed over today, from settlements recorded against this date — see codSettlements.ts. Independent of when the covered orders were originally sold. */
   codCashSettled: number;
+  /** COD a courier paid out today into mobile banking or the bank (by method): shown with what was collected, but not drawer cash. */
+  codOtherSettled: Record<string, number>;
   /** What the items sold today cost (cost price at sale, else variant/product TP) — only lines that have a TP. Null when it couldn't be loaded, so profit isn't shown as if cost were 0. */
   costOfGoods: number | null;
   /** Σ unit price × quantity before discounts, for the whole day. */
@@ -68,6 +70,7 @@ const EMPTY: QuickSaleDailySummary = {
   dueOutstanding: 0,
   dueCollectedToday: 0,
   codCashSettled: 0,
+  codOtherSettled: {},
   costOfGoods: 0,
   listSales: 0,
   discountTotal: 0,
@@ -111,7 +114,7 @@ export async function getQuickSaleDailySummary(
   let ordersQuery = supabase
     .from("orders")
     .select(
-      "id, order_number, created_at, total_amount, subtotal, discount_amount, additional_charges, payment_method, payment_status, status, shipping_address",
+      "id, order_number, created_at, total_amount, subtotal, discount_amount, additional_charges, payment_method, payment_status, status, shipping_address, cod_settlement_id",
     )
     .eq("store_id", storeId)
     .neq("status", OrderStatus.CANCELLED)
@@ -135,7 +138,7 @@ export async function getQuickSaleDailySummary(
   // wrongly add it to) the day it actually belongs to for cash reconciliation.
   // Still sorted by created_at for a sensible within-day sequence, since
   // order_date alone has no time-of-day to order by.
-  const [ordersRes, paymentsRes, settledCash, markedPaidCash] = await Promise.all([
+  const [ordersRes, paymentsRes, settledCash, markedPaidCash, codOtherSettled] = await Promise.all([
     ordersQuery.order("created_at", { ascending: true }),
     paymentsQuery,
     // A settlement can land on a day with no Quick Sale/order activity of
@@ -146,19 +149,30 @@ export async function getQuickSaleDailySummary(
     // A COD order marked Paid directly (no settlement) has its cash arrive
     // the day it was marked, so it lands in the same COD figure.
     getCodMarkedPaidCashForDate(storeId, dateStr, branchId),
+    getCodOtherSettledForDate(storeId, dateStr, branchId),
   ]);
   const codCashSettled = settledCash + markedPaidCash;
 
   const orders = ordersRes.data ?? [];
   const payments = paymentsRes.data ?? [];
-  if (orders.length === 0 && payments.length === 0 && codCashSettled === 0) return EMPTY;
+  if (
+    orders.length === 0 &&
+    payments.length === 0 &&
+    codCashSettled === 0 &&
+    Object.keys(codOtherSettled).length === 0
+  ) {
+    return EMPTY;
+  }
 
   // COD orders are left out of the per-order "collected" fold-in below (and
   // out of paidOrderIds): their cash reaches the store on the courier's
   // settlement date and is shown as its own COD figure (codCashSettled), not
   // on the order's date under a "cod" method — otherwise a settled order
   // would appear as collected twice, on two different days.
-  const isCod = (o: { payment_method: string | null }) => o.payment_method === PaymentMethod.COD;
+  // An order a settlement has paid keeps counting as COD here even though its method now says how the
+  // courier paid: its money is the settlement's, on the settlement's date.
+  const isCod = (o: { payment_method: string | null; cod_settlement_id?: string | null }) =>
+    o.payment_method === PaymentMethod.COD || !!o.cod_settlement_id;
 
   // Orders a due credit touched: their money is what their ledger entries say, not their total.
   const creditedOrderIds = new Set(
@@ -272,6 +286,7 @@ export async function getQuickSaleDailySummary(
     dueOutstanding,
     dueCollectedToday,
     codCashSettled,
+    codOtherSettled,
     costOfGoods,
     listSales,
     discountTotal,

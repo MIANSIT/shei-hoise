@@ -153,7 +153,8 @@ export async function getStoreOrders(
         .neq("payment_status", "refunded")
         .neq("status", "cancelled")
         .neq("status", "returned")
-        .or("payment_method.is.null,payment_method.neq.cod,channel.eq.pos");
+        .or("payment_method.is.null,payment_method.neq.cod,channel.eq.pos")
+        .is("cod_settlement_id", null);
     }
     if (filters?.dateFrom) query = query.gte("order_date", filters.dateFrom);
     if (filters?.dateTo) query = query.lte("order_date", filters.dateTo);

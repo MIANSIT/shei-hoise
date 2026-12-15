@@ -66,6 +66,7 @@ import { invoiceTotals, invoiceUnitPrice } from "@/lib/utils/invoicePrice";
 import { giftName } from "@/lib/utils/giftLine";
 import { getCustomerMemberNumber } from "@/lib/queries/membership/memberDiscount";
 import { getInvoicePreviousDues } from "@/lib/queries/customers/invoicePreviousDue";
+import { isCourierCodOrder } from "@/lib/utils/courierCod";
 import { sanitizeFilename } from "@/lib/utils/printWindow";
 import { resolveOrderInvoiceDate } from "@/lib/utils/orderInvoiceDate";
 import { usePermissions } from "@/lib/context/PermissionsContext";
@@ -575,7 +576,7 @@ const OrdersTable: React.FC<Props> = ({
         // A due order: it needs a customer, and online COD money is still with the courier.
         (order.payment_status === PaymentStatus.PENDING &&
           !!order.customer_id &&
-          !(order.payment_method === "cod" && order.channel !== "pos"))) &&
+          !isCourierCodOrder(order))) &&
       can("pos.add") &&
       (can("orders.edit") || can("orders.change_status"));
     const menuItems = [

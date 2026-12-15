@@ -56,6 +56,7 @@ export async function getCustomersWithDue(
       // over in a COD settlement (counted under COD pending), so including it
       // here showed the same money twice.
       .or("payment_method.is.null,payment_method.neq.cod,channel.eq.pos")
+      .is("cod_settlement_id", null)
       .order("created_at", { ascending: true });
   let paymentsQuery = supabase
     .from("customer_payments")

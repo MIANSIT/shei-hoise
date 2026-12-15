@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { computeBranchOrderBalances, isLedgerSettledOrder } from "@/lib/queries/customers/customerDueMath";
 import { roundMoney } from "@/lib/utils/exchange";
+import { isCourierCodOrder } from "@/lib/utils/courierCod";
 
 interface DueOrderRow {
   id: string;
@@ -9,6 +10,7 @@ interface DueOrderRow {
   payment_status: string;
   payment_method: string | null;
   channel?: string | null;
+  cod_settlement_id?: string | null;
   status: string;
   paid_at?: string | null;
   created_at: string;
@@ -47,7 +49,7 @@ export async function getOrderDue(storeId: string, customerId: string, orderId: 
       o.status !== "cancelled" &&
       o.status !== "returned" &&
       // Online COD is the courier's to hand over, not a customer due.
-      !(o.payment_method === "cod" && o.channel !== "pos") &&
+      !isCourierCodOrder(o) &&
       (o.payment_status !== "paid" || isLedgerSettledOrder(o, paymentTimes)),
   );
   const balance = computeBranchOrderBalances(
