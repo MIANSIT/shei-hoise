@@ -39,6 +39,7 @@ import { useFeatureGate } from "@/lib/hook/useFeatureGate";
 import { getCourierStatusStyle, prettifyCourierStatus } from "@/lib/utils/courierStatusDisplay";
 import type { StoreOrder } from "@/lib/types/order";
 import { buildShipmentItemDescription } from "@/lib/utils/shipmentItemDescription";
+import { physicalLines } from "@/lib/utils/bundleLines";
 
 interface CourierShipmentPanelProps {
   order: StoreOrder;
@@ -95,13 +96,13 @@ export default function CourierShipmentPanel({
   // Sum of every line's quantity, not the number of distinct product
   // lines — an order with one line at quantity 3 is 3 items, not 1.
   const totalItemQuantity =
-    order.order_items?.reduce((sum, item) => sum + item.quantity, 0) || 1;
+    physicalLines(order.order_items ?? []).reduce((sum, item) => sum + item.quantity, 0) || 1;
 
   // Sum of (per-unit weight × quantity) across every line, clamped to
   // Pathao's accepted 0.5–10kg range. Falls back to 0.5 when no product in
   // the order has a weight recorded yet, same as the old static default.
   const calculatedWeight =
-    order.order_items?.reduce((sum, item) => sum + (item.weight ?? 0) * item.quantity, 0) || 0;
+    physicalLines(order.order_items ?? []).reduce((sum, item) => sum + (item.weight ?? 0) * item.quantity, 0) || 0;
   const defaultWeight = calculatedWeight > 0 ? Math.min(10, Math.max(0.5, calculatedWeight)) : 0.5;
 
   const [name, setName] = useState(recipientName);

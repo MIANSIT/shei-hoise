@@ -9,6 +9,7 @@ import { branchReceiptLines, type InvoiceBranch } from "./invoiceStore";
 import { invoiceTotals, invoiceUnitPrice } from "./invoicePrice";
 import { giftName } from "./giftLine";
 import { exchangeTotalLabel, printableLines, returnedName } from "./exchange";
+import { withBundleContents } from "@/lib/utils/bundleLines";
 
 /**
  * Rebuilds the same 58mm thermal receipt Quick Sale printed at checkout,
@@ -74,7 +75,7 @@ export async function buildReceiptPdfSetForOrder(
           totalLabel: exchangeTotalLabel(order.total_amount, order.payment_method, order.payment_status),
         }
       : {}),
-    items: printableLines(order.order_items).map((item) => ({
+    items: withBundleContents(printableLines(order.order_items)).map((item) => ({
       name: returnedName(
         giftName(
           item.product_name +

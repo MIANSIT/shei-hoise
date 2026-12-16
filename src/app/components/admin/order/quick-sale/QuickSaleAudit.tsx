@@ -141,7 +141,7 @@ function LinesTable({
     <Table<RegisterLine>
       columns={columns}
       dataSource={lines}
-      rowKey={(line, i) => `${line.productName}-${i}`}
+      rowKey="id"
       pagination={false}
       size="small"
     />

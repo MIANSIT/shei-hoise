@@ -51,7 +51,12 @@ export function OrderLinesWithoutCost() {
     }
     const rows = (data ?? []) as unknown as LineRow[];
     // Same rule as the profit warning: no cost on the line, and no TP on the variant or the product.
-    setLines(rows.filter((r) => !(Number(r.variant?.tp_price) > 0) && !(Number(r.product?.tp_price) > 0)).slice(0, 100));
+    // A bundle's own line needs no cost: the items inside it carry it.
+    setLines(
+      rows
+        .filter((r) => r.product?.product_type !== "bundle" && !(Number(r.variant?.tp_price) > 0) && !(Number(r.product?.tp_price) > 0))
+        .slice(0, 100),
+    );
   }, [storeId]);
 
   useEffect(() => {

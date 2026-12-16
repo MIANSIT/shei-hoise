@@ -2566,3 +2566,6 @@ CREATE TRIGGER "store_customers_normalize_phone"
 
 -- Gift order lines (see migration 20261220000000):
 --   order_items."gift_unit_price" numeric(10,2): set = a free gift (unit_price 0); holds the usual price.
+
+-- Bundle cost (see migration 20261229000000): get_profit_loss_accrual / get_profit_loss_report ignore the cost and
+-- the "no TP" flag on a bundle line that has items under it; the items carry the cost.

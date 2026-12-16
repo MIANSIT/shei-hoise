@@ -34,6 +34,7 @@ import { ProductStatus } from "@/lib/types/enums";
 import dataService from "@/lib/queries/dataService";
 import { useBranches } from "@/lib/context/BranchContext";
 import { useTranslation } from "@/lib/hook/useTranslation";
+import { useBundleChoice, sameBundleChoice, type BundleChoice } from "@/app/components/admin/order/useBundleChoice";
 
 const { Option } = Select;
 const { Title, Text } = Typography;
@@ -81,6 +82,7 @@ export default function AdminOrderDetails({
   const [quantity, setQuantity] = useState(1);
   const [api, contextHolder] = notification.useNotification();
   const t = useTranslation();
+  const { askBundleChoice, modal: bundleChoiceModal } = useBundleChoice();
   const { icon: currencyIcon, loading: currencyLoading } =
     useUserCurrencyIcon();
 
@@ -260,8 +262,16 @@ export default function AdminOrderDetails({
     return getExistingDraftQuantity() + quantity <= maxAllowed;
   };
 
-  const handleAddProduct = () => {
+  const handleAddProduct = (bundle?: BundleChoice) => {
     if (!canAddProduct() || !selectedProduct) return;
+    if (selectedProduct.product_type === "bundle" && !bundle) {
+      void askBundleChoice(selectedProduct, handleAddProduct);
+      return;
+    }
+    if (bundle && orderProducts.some((p) => p.product_id === selectedProduct.id && !sameBundleChoice(p.bundle_selections, bundle.selections))) {
+      api.warning({ message: t.admin.bundleChoiceInCart });
+      return;
+    }
 
     const unitPrice = getEffectivePrice(selectedProduct, selectedVariant);
     const totalPrice = unitPrice * quantity;
@@ -339,7 +349,8 @@ export default function AdminOrderDetails({
           variant_name:
             selectedVariantId !== "no-variant"
               ? selectedVariant?.variant_name || undefined
-              : undefined,
+              : bundle?.label || undefined,
+          ...(bundle?.selections ? { bundle_selections: bundle.selections } : {}),
         },
       ];
     });
@@ -475,6 +486,7 @@ export default function AdminOrderDetails({
   return (
     <>
       {contextHolder}
+      {bundleChoiceModal}
       <Card
         styles={{
           body: {
@@ -698,7 +710,7 @@ export default function AdminOrderDetails({
                     <Button
                       type="primary"
                       icon={<PlusOutlined />}
-                      onClick={handleAddProduct}
+                      onClick={() => handleAddProduct()}
                       disabled={isAddButtonDisabled}
                       style={{ width: "50%" }}
                       size="large"

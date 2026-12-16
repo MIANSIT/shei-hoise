@@ -48,6 +48,7 @@ import { Check, MapPin, Trash2 } from "lucide-react";
 import InvoiceModal from "@/app/components/invoice/invoice";
 import { ExchangeDrawer } from "@/app/components/admin/order/exchange/ExchangeDrawer";
 import { isOffDueMethod, printableLines, returnedName } from "@/lib/utils/exchange";
+import { groupBundleLines, withBundleContents } from "@/lib/utils/bundleLines";
 import { useInvoiceData } from "@/lib/hook/useInvoiceData";
 import dataService from "@/lib/queries/dataService";
 import { useUserCurrencyIcon } from "@/lib/hook/currecncyStore/useUserCurrencyIcon";
@@ -653,7 +654,7 @@ const OrdersTable: React.FC<Props> = ({
 
   /** "Cat Food 1.3kg x2 +1 more" — what's in the order at a glance. */
   const itemsSummary = (order: StoreOrder) => {
-    const items = order.order_items ?? [];
+    const items = groupBundleLines(order.order_items ?? []).map((group) => group.item);
     if (items.length === 0) return "—";
     const first = `${items[0].product_name} x${items[0].quantity}`;
     return items.length > 1 ? `${first} ${t.admin.ordersMoreItems.replace("{n}", String(items.length - 1))}` : first;
@@ -1439,7 +1440,7 @@ const OrdersTable: React.FC<Props> = ({
             address: getFullAddress(selectedOrderForInvoice),
           }}
           exchangeOf={selectedOrderForInvoice.exchange_of_order_number}
-          products={printableLines(selectedOrderForInvoice.order_items).map((item) => ({
+          products={withBundleContents(printableLines(selectedOrderForInvoice.order_items)).map((item) => ({
             name: returnedName(
               giftName(item.product_name, item, getCurrencySymbol(selectedOrderForInvoice.currency)),
               item,

@@ -74,6 +74,7 @@ import { usePermissions } from "@/lib/context/PermissionsContext";
 import { useBranches } from "@/lib/context/BranchContext";
 import { WorkBranchPicker } from "@/app/components/admin/branches/WorkBranchPicker";
 import { useTranslation } from "@/lib/hook/useTranslation";
+import { useBundleChoice, sameBundleChoice, type BundleChoice } from "@/app/components/admin/order/useBundleChoice";
 import { useLocalNum } from "@/lib/hook/useLocalNum";
 import { MenuLabel } from "@/app/components/admin/common/MenuLabel";
 import { branchReceiptLines } from "@/lib/utils/invoiceStore";
@@ -177,6 +178,7 @@ export default function QuickSale() {
   const [discount, setDiscount] = useState(0);
   const { can, limits } = usePermissions();
   const t = useTranslation();
+  const { askBundleChoice, modal: bundleChoiceModal } = useBundleChoice();
   const n = useLocalNum();
   const [additionalCharges, setAdditionalCharges] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(PaymentMethod.CASH);
@@ -365,7 +367,7 @@ export default function QuickSale() {
     return () => clearTimeout(t);
   }, [flashKey]);
 
-  // Loads the full active, non-bundle catalog once (no server-side search)
+  // Loads the full active catalog (bundles included) once (no server-side search)
   // so the tap grid feels instant and "Scan to Add" always has the complete
   // set to match a scanned slug against — unlike the paginated/searched
   // picker in the Create Order flow, this is optimized for speed over a
@@ -377,7 +379,6 @@ export default function QuickSale() {
       const res = await getProductsWithVariants({
         storeId: user.store_id,
         status: ProductStatus.ACTIVE,
-        excludeBundles: true,
         withCounts: false,
         // Stores with branches sell from the selected branch's shelf.
         branchId: saleBranchId,
@@ -422,7 +423,16 @@ export default function QuickSale() {
     product: ProductWithVariants,
     variant?: ProductVariant,
     qty: number = 1,
+    bundle?: BundleChoice,
   ) => {
+    if (product.product_type === "bundle" && !bundle) {
+      void askBundleChoice(product, (choice) => addToCart(product, variant, qty, choice));
+      return;
+    }
+    if (bundle && cart.some((it) => it.product_id === product.id && !sameBundleChoice(it.bundle_selections, bundle.selections))) {
+      notification.warning({ message: t.admin.bundleChoiceInCart });
+      return;
+    }
     const unitPrice = variant ? getVariantEffectivePrice(variant) : getEffectivePrice(product);
     const available = variant
       ? getVariantAvailableQuantity(variant)
@@ -473,7 +483,8 @@ export default function QuickSale() {
           product_id: product.id,
           variant_id: variant?.id,
           product_name: product.name,
-          variant_name: variant?.variant_name || undefined,
+          variant_name: variant?.variant_name || bundle?.label || undefined,
+          ...(bundle?.selections ? { bundle_selections: bundle.selections } : {}),
           variant_details: variant
             ? {
                 variant_name: variant.variant_name,
@@ -1858,6 +1869,7 @@ export default function QuickSale() {
         </button>
       )}
 
+      {bundleChoiceModal}
       <VariantPickerModal
         open={!!variantPickerProduct}
         product={variantPickerProduct}
