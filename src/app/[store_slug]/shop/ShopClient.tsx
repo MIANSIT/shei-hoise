@@ -367,6 +367,7 @@ export default function ShopClient({ storeSlug: store_slug, categorySlug }: Shop
     setMinPrice(next.minPrice);
     setMaxPrice(next.maxPrice);
     setActiveStock(next.stock);
+    setBundlesOnly(!!next.bundlesOnly);
     setSearchQuery("");
   }, []);
 
@@ -450,6 +451,7 @@ export default function ShopClient({ storeSlug: store_slug, categorySlug }: Shop
     minPrice,
     maxPrice,
     stock: activeStock,
+    bundlesOnly,
   };
 
   // The empty state names the filters the shopper sees, not their slugs.
@@ -491,8 +493,6 @@ export default function ShopClient({ storeSlug: store_slug, categorySlug }: Shop
           onSortChange={handleSortChange}
           searchQuery={searchQuery}
           onSearchChange={handleSearchChange}
-          bundlesOnly={bundlesOnly}
-          onClearBundlesOnly={() => setBundlesOnly(false)}
         />
 
         {/* Loading state */}

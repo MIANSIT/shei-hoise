@@ -46,9 +46,6 @@ interface ProductFilterSectionProps extends ShopFilterCommonProps {
   onSortChange?: (sort: ProductSortOption) => void;
   searchQuery?: string;
   onSearchChange?: (query: string) => void;
-  /** The shop is showing bundles only (?type=bundles); shown as a removable chip with the other filters. */
-  bundlesOnly?: boolean;
-  onClearBundlesOnly?: () => void;
 }
 
 function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }) {
@@ -130,8 +127,6 @@ export default function ProductFilterSection({
   onSortChange,
   searchQuery = "",
   onSearchChange,
-  bundlesOnly = false,
-  onClearBundlesOnly,
 }: ProductFilterSectionProps) {
   const [isSortOpen, setIsSortOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -230,9 +225,11 @@ export default function ProductFilterSection({
       </div>
 
       {/* ── What is applied right now: one removable chip per filter ── */}
-      {(activeFilterCount > 0 || !!searchQuery || bundlesOnly) && (
+      {(activeFilterCount > 0 || !!searchQuery) && (
         <div className="flex flex-wrap items-center gap-2 pb-4">
-          {bundlesOnly && <FilterChip label={t.shop.bundlesOnly} onRemove={() => onClearBundlesOnly?.()} />}
+          {values.bundlesOnly && (
+            <FilterChip label={t.shop.bundlesOnly} onRemove={() => onFiltersChange({ ...values, bundlesOnly: false })} />
+          )}
           {values.categories.map((slug) => (
             <FilterChip
               key={`c-${slug}`}

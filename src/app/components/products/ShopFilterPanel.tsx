@@ -22,6 +22,8 @@ export interface ShopFilterValues {
   maxPrice: string;
   /** "in" / "out"; having both (or neither) means no stock filter. */
   stock: StockChoice[];
+  /** Only bundles & combos (?type=bundles). Shown ticked at the top of the category list while it is on. */
+  bundlesOnly?: boolean;
 }
 
 export type StockChoice = "in" | "out";
@@ -36,7 +38,7 @@ export const EMPTY_SHOP_FILTERS: ShopFilterValues = {
 
 /** Number of filters in effect (a price range counts once). */
 export function countShopFilters(v: ShopFilterValues): number {
-  return v.categories.length + v.brands.length + (v.minPrice || v.maxPrice ? 1 : 0) + v.stock.length;
+  return v.categories.length + v.brands.length + (v.minPrice || v.maxPrice ? 1 : 0) + v.stock.length + (v.bundlesOnly ? 1 : 0);
 }
 
 interface ShopFilterPanelProps {
@@ -195,6 +197,11 @@ export default function ShopFilterPanel({ categories, brands, values, onChange }
       {categories.length > 0 && (
         <Section title={t.filter.categories}>
           <div>
+            {values.bundlesOnly && (
+              <OptionRow checked onToggle={() => onChange({ ...values, bundlesOnly: false })}>
+                <span className="min-w-0 flex-1 truncate">{t.shop.bundlesOnly}</span>
+              </OptionRow>
+            )}
             {visibleCategories.map((category) => (
               <OptionRow
                 key={category.id}
