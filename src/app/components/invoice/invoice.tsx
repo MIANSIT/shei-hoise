@@ -1,5 +1,6 @@
 "use client";
 
+import { bundleNameHtml } from "@/lib/utils/bundleLines";
 import { invoiceDue, invoicePreviousDue } from "@/lib/utils/invoiceDue";
 import { exchangeTotalLabel } from "@/lib/utils/exchange";
 import React, { useRef, useState, useEffect } from "react";
@@ -375,7 +376,7 @@ export default function InvoiceModal(props: InvoiceModalProps) {
               .map(
                 (p) => `
               <tr>
-                <td>${p.name}</td>
+                <td>${bundleNameHtml(p.name)}</td>
                 <td style="text-align:center">${p.qty}</td>
                 <td style="text-align:right">${currencyIcon}${p.price.toFixed(2)}</td>
                 <td style="text-align:right"><strong>${currencyIcon}${(p.qty * p.price).toFixed(2)}</strong></td>
@@ -664,7 +665,7 @@ export default function InvoiceModal(props: InvoiceModalProps) {
         .map(
           (p) => `
           <tr>
-            <td class="item-name">${p.name.replace("worth ৳", "worth Tk")}</td>
+            <td class="item-name">${bundleNameHtml(p.name.replace("worth ৳", "worth Tk"))}</td>
             <td class="text-center">${p.qty}</td>
             <td class="text-right">
               ${displayCurrency}${(p.qty * p.price).toFixed(2)}<br>
@@ -1079,7 +1080,12 @@ export default function InvoiceModal(props: InvoiceModalProps) {
                               className="hover:bg-gray-50/50 dark:hover:bg-gray-800/30 transition-colors"
                             >
                               <td className="px-4 py-3 text-foreground text-sm font-medium">
-                                {product.name}
+                                {product.name.split("\n")[0]}
+                                {product.name.split("\n").slice(1).map((line, part) => (
+                                  <div key={part} className="pl-2 text-xs font-normal text-muted-foreground">
+                                    {line.trim()}
+                                  </div>
+                                ))}
                               </td>
                               <td className="px-4 py-3 text-center text-muted-foreground text-sm">
                                 {product.qty}

@@ -1,7 +1,7 @@
 import { invoiceDue, invoicePreviousDue } from "@/lib/utils/invoiceDue";
 import { exchangeTotalLabel } from "@/lib/utils/exchange";
 import { jsPDF } from "jspdf";
-import autoTable from "jspdf-autotable";
+import autoTable, { type RowInput } from "jspdf-autotable";
 import { CURRENCY_NAMES } from "@/lib/types/enums";
 import {
   InvoicePdfData,
@@ -43,6 +43,50 @@ function totalText(data: InvoicePdfData): { label: string; amount: string } {
 // Draws a complete invoice onto the current page of `pdf`, starting at the
 // top margin. Caller is responsible for calling pdf.addPage() beforehand
 // for every invoice after the first.
+/**
+ * One table row per item. A bundle's contents (the extra lines of its name) get
+ * their own smaller grey rows, drawn inside the same box, so long names wrap
+ * indented instead of running into the bundle name.
+ */
+function invoiceRows(p: {
+  name: string;
+  qty: number;
+  price: number;
+}): RowInput[] {
+  const [title, ...parts] = p.name.split("\n");
+  const rowSpan = parts.length + 1;
+  const amounts = [p.qty.toString(), p.price.toFixed(2), (p.qty * p.price).toFixed(2)];
+  if (!parts.length) return [[title, ...amounts]];
+
+  const sides = { left: 0.1, right: 0.1, top: 0, bottom: 0 };
+  return [
+    [
+      {
+        content: title,
+        styles: {
+          lineWidth: { ...sides, top: 0.1 },
+          cellPadding: { top: 3, right: 3, bottom: 1, left: 3 },
+        },
+      },
+      ...amounts.map((content) => ({ content, rowSpan })),
+    ],
+    ...parts.map((part, index) => {
+      const last = index === parts.length - 1;
+      return [
+        {
+          content: part.trim(),
+          styles: {
+            fontSize: 8.5,
+            textColor: 110,
+            lineWidth: { ...sides, bottom: last ? 0.1 : 0 },
+            cellPadding: { top: 0.5, right: 3, bottom: last ? 3 : 0.5, left: 6 },
+          },
+        },
+      ];
+    }),
+  ];
+}
+
 export function drawFullInvoice(
   pdf: jsPDF,
   data: InvoicePdfData,
@@ -148,12 +192,7 @@ export function drawFullInvoice(
   autoTable(pdf, {
     startY: y,
     head: [["Item", "Quantity", "Unit Price", "Total"]],
-    body: data.products.map((p) => [
-      p.name,
-      p.qty.toString(),
-      p.price.toFixed(2),
-      (p.qty * p.price).toFixed(2),
-    ]),
+    body: data.products.flatMap(invoiceRows),
     theme: "grid",
     styles: {
       fontSize: 10,
@@ -177,7 +216,7 @@ export function drawFullInvoice(
     },
     didParseCell: (cell) => {
       if (bengaliLoaded && cell.section === "body") {
-        const cellText = String(cell.cell.raw ?? "");
+        const cellText = cell.cell.text.join(" ");
         if (hasBengali(cellText)) {
           cell.cell.styles.font = "NotoSansBengali";
           cell.cell.styles.fontStyle = "normal";

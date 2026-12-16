@@ -654,7 +654,9 @@ async function generatePOSPDF(body: Omit<InvoiceRequest, "type">) {
     const maxChars = Math.floor(colWidths.item / 1.5);
     // A free gift's note goes on its own line below, so cutting a long name never drops it.
     const { base, note } = splitGiftNote(product.name);
-    let itemName = base;
+    // A bundle's contents follow its name, one per line (see bundleLines.ts).
+    const [title, ...contents] = base.split("\n");
+    let itemName = title;
     if (itemName.length > maxChars) {
       itemName = itemName.substring(0, maxChars - 3) + "...";
     }
@@ -672,6 +674,14 @@ async function generatePOSPDF(body: Omit<InvoiceRequest, "type">) {
     pdf.text(totalText, pageWidth - margin, y, { align: "right" });
 
     y += smallLineHeight;
+
+    for (const content of contents) {
+      const text = content.trim().length > maxChars ? `${content.trim().substring(0, maxChars - 3)}...` : content.trim();
+      applyBengaliFont(pdf, text, bengaliLoaded);
+      pdf.text(text, margin, y);
+      pdf.setFont("courier", "normal");
+      y += smallLineHeight;
+    }
 
     if (note) {
       applyBengaliFont(pdf, note, bengaliLoaded);

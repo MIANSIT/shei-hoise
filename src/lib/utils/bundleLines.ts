@@ -18,13 +18,19 @@ export function groupBundleLines<T extends BundleLine>(lines: readonly T[]): { i
     .map((item) => ({ item, parts: item.id ? lines.filter((line) => line.parent_order_item_id === item.id) : [] }));
 }
 
-/** For invoices and receipts: one line per bundle, with what is inside written after its name. */
+/** For invoices and receipts: one line per bundle, with each thing inside on its own short line under the name. */
 export function withBundleContents<T extends BundleLine>(lines: readonly T[]): T[] {
   return groupBundleLines(lines).map(({ item, parts }) =>
     parts.length === 0
       ? item
-      : { ...item, product_name: `${item.product_name} [Includes: ${parts.map((p) => `${p.product_name} x${p.quantity}`).join(", ")}]` },
+      : { ...item, product_name: [item.product_name, ...parts.map((p) => `  • ${p.product_name} x${p.quantity}`)].join("\n") },
   );
+}
+
+/** A printed name from withBundleContents as HTML: the contents smaller and grey under the bundle's name. */
+export function bundleNameHtml(name: string): string {
+  const [first, ...contents] = name.split("\n");
+  return first + contents.map((line) => `<div style="font-size:0.85em;color:#6b7280;padding-left:6px">${line.trim()}</div>`).join("");
 }
 
 /** What is physically in the parcel: a bundle's contents, not the bundle line that only carries the price. */
