@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { BundleType } from "@/lib/schema/bundleSchema";
 import { uploadOrUpdateProductImages } from "@/lib/queries/storage/uploadProductImages";
 import { validateBundleOptionGroups } from "./validateBundleOptionGroups";
+import { mergeBundleItems } from "./mergeBundleItems";
 import { getAuthorizedStoreId } from "@/lib/permissions/server";
 
 /**
@@ -13,10 +14,12 @@ import { getAuthorizedStoreId } from "@/lib/permissions/server";
  */
 export async function updateBundle(data: BundleType) {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- destructured only to exclude store_id from bundleData below; the trusted value comes from getAuthenticatedStoreId()
-  const { id, store_id: _clientStoreId, images, bundle_items, ...bundleData } = data;
+  const { id, store_id: _clientStoreId, images, bundle_items: rawItems, ...bundleData } = data;
   if (!id) throw new Error("Bundle ID is required");
-  if (!bundle_items?.length)
+  if (!rawItems?.length)
     throw new Error("❌ Add at least one product to the bundle");
+  // The same product added twice is saved as one line with the quantities added up.
+  const bundle_items = mergeBundleItems(rawItems);
 
   // id and data.store_id are caller-supplied — never trust either. Resolve
   // the caller's real store and confirm the bundle being edited belongs to it.
@@ -75,6 +78,20 @@ export async function updateBundle(data: BundleType) {
   const toDelete = (existingItems ?? [])
     .filter((e) => !incomingKeys.has(key(e.component_product_id, e.component_variant_id)))
     .map((e) => e.id);
+
+  // Older bundles can hold the same product on two rows. The merged line now carries the total, so keep
+  // the first row and drop the rest, or the quantity would be applied to every copy. Choice-group
+  // alternatives are left alone.
+  const groupedKeys = new Set(
+    bundle_items.filter((i) => i.option_group_id).map((i) => key(i.component_product_id, i.component_variant_id))
+  );
+  const keptRow = new Set<string>();
+  for (const e of existingItems ?? []) {
+    const k = key(e.component_product_id, e.component_variant_id);
+    if (!incomingKeys.has(k) || groupedKeys.has(k)) continue;
+    if (keptRow.has(k)) toDelete.push(e.id);
+    else keptRow.add(k);
+  }
 
   if (toDelete.length > 0) {
     const { error } = await supabaseAdmin

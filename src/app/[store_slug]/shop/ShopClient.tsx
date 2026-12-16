@@ -112,6 +112,8 @@ export default function ShopClient({ storeSlug: store_slug, categorySlug }: Shop
   const [activeStock, setActiveStock] = useState<StockChoice[]>(
     parseStockParam(searchParams.get("stock")),
   );
+  // ?type=bundles — the home page's "Bundles & Combos → View all" link.
+  const [bundlesOnly, setBundlesOnly] = useState<boolean>(searchParams.get("type") === "bundles");
   const [searchQuery, setSearchQuery] = useState<string>(
     searchParams.get("search") || "",
   );
@@ -138,8 +140,10 @@ export default function ShopClient({ storeSlug: store_slug, categorySlug }: Shop
     min: string,
     max: string,
     stock: StockChoice[],
+    bundles: boolean,
   ) => {
     const p = new URLSearchParams();
+    if (bundles) p.set("type", "bundles");
     if (category.length > 0) p.set("category", category.join(","));
     if (brand.length > 0) p.set("brand", brand.join(","));
     if (min) p.set("min", min);
@@ -170,6 +174,7 @@ export default function ShopClient({ storeSlug: store_slug, categorySlug }: Shop
       brandIds: string[] = [],
       priceRange?: { min?: number; max?: number },
       stock?: StockChoice,
+      bundlesOnly: boolean = false,
     ) => {
       // Only "load more" is dropped while a request is in flight. A new
       // filter/search must always run — dropping it left the grid showing the
@@ -195,6 +200,7 @@ export default function ShopClient({ storeSlug: store_slug, categorySlug }: Shop
           brandIds.length > 0 ? brandIds : undefined,
           priceRange,
           stock,
+          bundlesOnly,
         );
 
         if (requestId !== requestIdRef.current) return;
@@ -255,6 +261,7 @@ export default function ShopClient({ storeSlug: store_slug, categorySlug }: Shop
             initialBrandIds,
             toPriceRange(minPrice, maxPrice),
             toStockFilter(activeStock),
+            bundlesOnly,
           ),
         ]);
 
@@ -288,7 +295,7 @@ export default function ShopClient({ storeSlug: store_slug, categorySlug }: Shop
     }
 
     init();
-    updateURLParams(activeCategories, searchQuery, sortOption, activeBrands, minPrice, maxPrice, activeStock);
+    updateURLParams(activeCategories, searchQuery, sortOption, activeBrands, minPrice, maxPrice, activeStock, bundlesOnly);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store_slug]);
 
@@ -305,10 +312,10 @@ export default function ShopClient({ storeSlug: store_slug, categorySlug }: Shop
 
     setCurrentPage(1);
     setHasMore(true);
-    loadProducts(1, activeCategories, searchQuery, sortOption, true, activeBrandIds, priceRange, toStockFilter(activeStock));
-    updateURLParams(activeCategories, searchQuery, sortOption, activeBrands, minPrice, maxPrice, activeStock);
+    loadProducts(1, activeCategories, searchQuery, sortOption, true, activeBrandIds, priceRange, toStockFilter(activeStock), bundlesOnly);
+    updateURLParams(activeCategories, searchQuery, sortOption, activeBrands, minPrice, maxPrice, activeStock, bundlesOnly);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeCategories, searchQuery, sortOption, activeBrands, minPrice, maxPrice, activeStock]);
+  }, [activeCategories, searchQuery, sortOption, activeBrands, minPrice, maxPrice, activeStock, bundlesOnly]);
 
   // The header search (and shared links) navigate to /shop?search=… while this
   // page may already be mounted — the initial useState values above only read
@@ -321,8 +328,10 @@ export default function ShopClient({ storeSlug: store_slug, categorySlug }: Shop
   const urlMin = parsePriceParam(searchParams.get("min"));
   const urlMax = parsePriceParam(searchParams.get("max"));
   const urlStock = searchParams.get("stock") || "";
+  const urlBundles = searchParams.get("type") === "bundles";
   useEffect(() => {
     if (!initializedRef.current) return;
+    setBundlesOnly(urlBundles);
     const nextBrands = parseListParam(urlBrand);
     const nextCategories = parseListParam(urlCategory);
     setMinPrice(urlMin);
@@ -333,7 +342,7 @@ export default function ShopClient({ storeSlug: store_slug, categorySlug }: Shop
     setActiveCategories((prev) => (sameList(prev, nextCategories) ? prev : nextCategories));
     setSearchQuery((prev) => (prev.trim() === urlSearch.trim() ? prev : urlSearch));
     setSortOption((prev) => (prev === urlSort ? prev : urlSort));
-  }, [urlCategory, urlSearch, urlSort, urlBrand, urlMin, urlMax, urlStock]);
+  }, [urlCategory, urlSearch, urlSort, urlBrand, urlMin, urlMax, urlStock, urlBundles]);
 
   // One ViewCategory per distinct category selection (not per re-render), so
   // the dashboard can show which categories shoppers actually browse.
@@ -377,7 +386,7 @@ export default function ShopClient({ storeSlug: store_slug, categorySlug }: Shop
     if (!hasMore || loadingMore || isLoadingRef.current) return;
     const nextPage = currentPage + 1;
     setCurrentPage(nextPage);
-    await loadProducts(nextPage, activeCategories, searchQuery, sortOption, false, activeBrandIds, priceRange, toStockFilter(activeStock));
+    await loadProducts(nextPage, activeCategories, searchQuery, sortOption, false, activeBrandIds, priceRange, toStockFilter(activeStock), bundlesOnly);
   }, [
     hasMore,
     loadingMore,
@@ -388,6 +397,7 @@ export default function ShopClient({ storeSlug: store_slug, categorySlug }: Shop
     activeBrandIds,
     priceRange,
     activeStock,
+    bundlesOnly,
     loadProducts,
   ]);
 
@@ -444,6 +454,7 @@ export default function ShopClient({ storeSlug: store_slug, categorySlug }: Shop
 
   // The empty state names the filters the shopper sees, not their slugs.
   const activeFilterNames = [
+    ...(bundlesOnly ? [t.shop.bundlesOnly] : []),
     ...activeCategories.map((slug) => categories.find((c) => c.slug === slug)?.name ?? slug),
     ...activeBrands.map((slug) => brands.find((b) => b.slug === slug)?.name ?? slug),
   ].join(", ");
@@ -480,6 +491,8 @@ export default function ShopClient({ storeSlug: store_slug, categorySlug }: Shop
           onSortChange={handleSortChange}
           searchQuery={searchQuery}
           onSearchChange={handleSearchChange}
+          bundlesOnly={bundlesOnly}
+          onClearBundlesOnly={() => setBundlesOnly(false)}
         />
 
         {/* Loading state */}

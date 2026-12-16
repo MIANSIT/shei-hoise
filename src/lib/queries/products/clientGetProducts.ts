@@ -58,7 +58,9 @@ export async function clientGetProducts(
   /** Price range on the list price (`base_price`), whole taka; omit a side to leave it open. */
   priceRange?: { min?: number; max?: number },
   /** Only products you can buy now ("in") or sold-out ones ("out"); omit for both. Uses the product_in_stock column. */
-  stock?: "in" | "out"
+  stock?: "in" | "out",
+  /** Only bundles & combos (the home page "Bundles & Combos → View all" link). */
+  bundlesOnly?: boolean
 ): Promise<{ products: Product[]; hasMore: boolean; totalCount: number }> {
 
   try {
@@ -117,6 +119,7 @@ export async function clientGetProducts(
     if (priceRange?.min !== undefined) query = query.gte("base_price", priceRange.min);
     if (priceRange?.max !== undefined) query = query.lte("base_price", priceRange.max);
     if (stock) query = query.eq("product_in_stock", stock === "in");
+    if (bundlesOnly) query = query.eq("product_type", "bundle");
 
     // Apply category filter — resolved by slug, so a renamed category doesn't
     // break links already shared with a ?category= in them. Older links (and

@@ -12,6 +12,8 @@ import { getActivePromoBanners } from "@/lib/queries/storefront/promoBanners/get
 import { getCategoriesQuery } from "@/lib/queries/categories/getCategories";
 import { getStoreRatingSummary } from "@/lib/queries/storeReviews/getStoreRatingSummary";
 import { getStorefrontBrands } from "@/lib/queries/brands/getStorefrontBrands";
+import { supabase } from "@/lib/supabase";
+import { ProductStatus } from "@/lib/types/enums";
 import type { Product } from "@/lib/types/product";
 import type { Category } from "@/lib/types/category";
 import type { Coupon } from "@/lib/types/coupon";
@@ -28,6 +30,8 @@ export interface StoreHomeData {
   categories: Category[];
   brands: StorefrontBrand[];
   bundles: Product[];
+  /** All active bundles; the home section only previews the first few. */
+  bundleTotal: number;
   flashSaleProducts: Product[];
   /** Top sellers of the last 90 days; empty when the store has too few sales to call any "best". */
   bestSellerProducts: Product[];
@@ -50,12 +54,18 @@ export async function getStoreHomeData(storeSlug: string): Promise<StoreHomeData
   const store = await getStoreBySlugFull(storeSlug);
   if (!store) return null;
 
-  const [categories, brands, featured, bundles, settings, flashSaleProducts, ratingSummary, heroSlides, liveCoupons, promoBanners, bestSellerProducts] =
+  const [categories, brands, featured, bundles, bundleCount, settings, flashSaleProducts, ratingSummary, heroSlides, liveCoupons, promoBanners, bestSellerProducts] =
     await Promise.all([
       getCategoriesQuery(store.id),
       getStorefrontBrands(storeSlug),
       getFeaturedProducts(storeSlug, 5),
       getStorefrontBundles(storeSlug, 4),
+      supabase
+        .from("products")
+        .select("id", { count: "exact", head: true })
+        .eq("store_id", store.id)
+        .eq("status", ProductStatus.ACTIVE)
+        .eq("product_type", "bundle"),
       getStoreSettings(store.id),
       getActiveFlashSaleProducts(storeSlug, 8),
       getStoreRatingSummary(store.id),
@@ -83,6 +93,7 @@ export async function getStoreHomeData(storeSlug: string): Promise<StoreHomeData
     categories: categories.data ?? [],
     brands,
     bundles,
+    bundleTotal: bundleCount.count ?? bundles.length,
     flashSaleProducts,
     bestSellerProducts,
     ratingSummary,

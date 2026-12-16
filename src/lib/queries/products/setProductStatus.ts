@@ -28,7 +28,8 @@ export async function setProductStatus(productId: string, status: ProductStatus)
 
   const { error } = await supabaseAdmin
     .from("products")
-    .update({ status })
+    // Bringing a product back must not leave a past end date, or the expiry job would switch it off again.
+    .update(status === "active" ? { status, available_until: null } : { status })
     .eq("id", productId)
     .eq("store_id", storeResult.storeId);
   if (error) throw error;
@@ -61,7 +62,7 @@ export async function bulkSetProductStatus(input: {
     for (let i = 0; i < toChange.length; i += 200) {
       const { error } = await supabaseAdmin
         .from("products")
-        .update({ status: input.status })
+        .update(input.status === "active" ? { status: input.status, available_until: null } : { status: input.status })
         .eq("store_id", storeResult.storeId)
         .in("id", toChange.slice(i, i + 200));
       if (error) throw error;

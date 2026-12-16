@@ -919,6 +919,8 @@ CREATE TABLE IF NOT EXISTS "public"."products" (
     "tp_price" numeric,
     "free_delivery" boolean DEFAULT false NOT NULL,
     "sort_order" integer,
+    -- Offer end date: expire_ended_products() (pg_cron, every minute) sets an active product inactive once it passes (migration 20261228000000).
+    "available_until" timestamptz,
     -- Every category the product sits in, main one first; category_id mirrors
     -- category_ids[1] (see migration 20261210000000).
     "category_ids" uuid[] DEFAULT '{}' NOT NULL,

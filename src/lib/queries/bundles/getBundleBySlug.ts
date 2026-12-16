@@ -40,6 +40,7 @@ export async function getBundleBySlug(
       discount_amount,
       featured,
       free_delivery,
+      available_until,
       status,
       category_id,
       category_ids,
@@ -73,6 +74,7 @@ export async function getBundleBySlug(
     status: data.status,
     featured: data.featured === true,
     free_delivery: data.free_delivery === true,
+    available_until: data.available_until ?? null,
     category_ids: data.category_ids?.length ? data.category_ids : data.category_id ? [data.category_id] : [],
     images: images.map((img) => ({
       imageUrl: img.image_url,

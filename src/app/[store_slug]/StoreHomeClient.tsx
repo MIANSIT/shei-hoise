@@ -45,6 +45,7 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
     categories,
     brands,
     bundles,
+    bundleTotal,
     flashSaleProducts,
     bestSellerProducts,
     ratingSummary: storeRatingSummary,
@@ -361,12 +362,12 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
             <SectionHeader
               eyebrow={t.home.bundleEyebrow}
               title={t.home.bundleDeals}
-              href={`/${store_slug}/shop`}
+              href={`/${store_slug}/shop?type=bundles`}
               ctaLabel={t.home.seeAll}
               badge={
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-800/40 text-[10px] sm:text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
                   <Tag className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
-                  {bundles.length}
+                  {bundleTotal}
                 </span>
               }
             />
@@ -807,6 +808,9 @@ function WideDealCard({
     product.product_type === "bundle" && (product.component_value ?? 0) > price
       ? product.component_value! - price
       : 0;
+  // No recipe saving, but the bundle's own crossed-out price is higher: still say how much is saved.
+  const listSavings =
+    product.product_type === "bundle" && bundleSavings === 0 && hasDiscount ? originalPrice - price : 0;
 
   const buttonClass =
     "mt-3 inline-flex w-fit items-center gap-2 px-6 py-3 rounded-full bg-primary text-primary-foreground text-sm font-bold shadow-sm hover:bg-primary-hover active:scale-95 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed";
@@ -850,9 +854,10 @@ function WideDealCard({
             </span>
           )}
         </div>
-        {bundleSavings > 0 && (
+        {(bundleSavings > 0 || listSavings > 0) && (
           <p className="mt-1 text-sm font-bold text-emerald-600 dark:text-emerald-400">
-            {t.home.save} {currencyIcon}{n(Number(bundleSavings).toLocaleString())} {t.home.vsSeparately}
+            {t.home.save} {currencyIcon}{n(Number(bundleSavings || listSavings).toLocaleString())}
+            {bundleSavings > 0 ? ` ${t.home.vsSeparately}` : ""}
           </p>
         )}
 
@@ -1225,6 +1230,9 @@ function ProductCard({
     product.product_type === "bundle" && (product.component_value ?? 0) > price
       ? product.component_value! - price
       : 0;
+  // No recipe saving, but the bundle's own crossed-out price is higher: still say how much is saved.
+  const listSavings =
+    product.product_type === "bundle" && bundleSavings === 0 && hasDiscount ? originalPrice - price : 0;
 
   return (
     <m.article
@@ -1276,9 +1284,10 @@ function ProductCard({
                 </span>
               )}
             </div>
-            {bundleSavings > 0 && (
+            {(bundleSavings > 0 || listSavings > 0) && (
               <p className="mt-1 text-[11px] font-bold text-emerald-300 drop-shadow-sm">
-                Save {currencyIcon}{n(Number(bundleSavings).toLocaleString())} vs. buying separately
+                Save {currencyIcon}{n(Number(bundleSavings || listSavings).toLocaleString())}
+                {bundleSavings > 0 ? " vs. buying separately" : ""}
               </p>
             )}
           </div>
@@ -1327,9 +1336,10 @@ function ProductCard({
                 </span>
               )}
             </div>
-            {bundleSavings > 0 && (
+            {(bundleSavings > 0 || listSavings > 0) && (
               <p className="mt-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
-                Save {currencyIcon}{n(Number(bundleSavings).toLocaleString())} separately
+                Save {currencyIcon}{n(Number(bundleSavings || listSavings).toLocaleString())}
+                {bundleSavings > 0 ? " separately" : ""}
               </p>
             )}
           </div>

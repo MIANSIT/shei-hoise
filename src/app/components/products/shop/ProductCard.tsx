@@ -64,9 +64,19 @@ export default function ProductCard({
       });
 
   const displayPrice = effective.price;
+  // What a bundle's contents would cost bought one by one, minus the bundle's price.
+  const bundleSavings =
+    product.product_type === "bundle" && (product.component_value ?? 0) > displayPrice
+      ? product.component_value! - displayPrice
+      : 0;
 
   // Original (pre-discount) price: use variant's base_price when variants exist
   const originalPrice = variant?.base_price ?? product.base_price;
+  // No recipe saving, but the bundle's own crossed-out price is higher: still say how much is saved.
+  const listSavings =
+    product.product_type === "bundle" && bundleSavings === 0 && originalPrice > displayPrice
+      ? originalPrice - displayPrice
+      : 0;
 
   const displayImage =
     variant?.primary_image?.image_url ||
@@ -316,6 +326,12 @@ export default function ProductCard({
                     {n(couponOffer.minOrder)}
                   </span>
                 )}
+              </span>
+            ) : (bundleSavings > 0 || listSavings > 0) && productInStock ? (
+              <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] sm:text-xs font-bold text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400">
+                {t.home.save} {displayCurrencyIconSafe}
+                {n(Math.round(bundleSavings || listSavings).toLocaleString())}
+                {bundleSavings > 0 ? ` ${t.home.vsSeparately}` : ""}
               </span>
             ) : hasVariants ? (
               <span className="inline-flex items-center gap-1 text-[9px] font-semibold tracking-widest uppercase text-gray-400 dark:text-gray-500 whitespace-nowrap">

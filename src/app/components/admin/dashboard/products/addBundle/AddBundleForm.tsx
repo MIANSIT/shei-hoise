@@ -14,6 +14,7 @@ import { getCategoriesQuery } from "@/lib/queries/categories/getCategories";
 import { useDiscountCalculation } from "@/lib/hook/useDiscountCalculation";
 import { useUserCurrencyIcon } from "@/lib/hook/currecncyStore/useUserCurrencyIcon";
 import { ProductStatus } from "@/lib/types/enums";
+import { isoToDatetimeLocal, datetimeLocalToIso } from "@/lib/utils/datetimeLocal";
 import { Package, Tag, ImageIcon, Info } from "lucide-react";
 import { Tooltip } from "antd";
 import { RichTextController } from "@/app/components/admin/dashboard/store-settings/storeCard/RichEditor";
@@ -84,6 +85,7 @@ const AddBundleForm = forwardRef<AddBundleFormRef, AddBundleFormProps>(
         sku: "",
         featured: false,
         free_delivery: false,
+        available_until: null,
         status: ProductStatus.ACTIVE,
         images: [],
         bundle_items: [],
@@ -111,6 +113,7 @@ const AddBundleForm = forwardRef<AddBundleFormRef, AddBundleFormProps>(
 
     const images = watch("images") ?? [];
     const basePrice = watch("base_price");
+    const availableUntil = watch("available_until");
     const discountAmount = watch("discount_amount");
     const discountedPrice = useDiscountCalculation({
       basePrice: basePrice ?? 0,
@@ -338,6 +341,27 @@ const AddBundleForm = forwardRef<AddBundleFormRef, AddBundleFormProps>(
                     </option>
                   ))}
                 </select>
+              </div>
+              <div className="w-px h-5 bg-border hidden sm:block" />
+              <div id="field-available_until" className="flex items-center gap-3 scroll-mt-24">
+                <label htmlFor="available_until" className="text-sm font-medium">
+                  <span className="inline-flex items-center gap-1.5">
+                    Ends on
+                    <Tooltip title="Optional. When this time passes, the bundle switches to Inactive by itself and disappears from the store." placement="top">
+                      <Info className="h-3.5 w-3.5 cursor-help text-muted-foreground hover:text-foreground transition-colors" />
+                    </Tooltip>
+                  </span>
+                </label>
+                <input
+                  id="available_until"
+                  type="datetime-local"
+                  className="rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:bg-muted"
+                  value={isoToDatetimeLocal(availableUntil)}
+                  onChange={(e) =>
+                    setValue("available_until", datetimeLocalToIso(e.target.value), { shouldDirty: true, shouldValidate: true })
+                  }
+                />
+                {errors.available_until && <p className="text-xs font-medium text-rose-500">{errors.available_until.message}</p>}
               </div>
             </div>
 
