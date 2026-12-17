@@ -44,7 +44,7 @@ export interface QuickSaleDailySummary {
   collectedByMethod: Record<string, number>;
   /** Still owed from today's own due sales, right now (a same-day partial collection is already netted out). */
   dueOutstanding: number;
-  /** Every customer_payments row dated today, any method, whether against a brand-new due sale or an older one — the total due collection activity for the day. */
+  /** Money taken today for earlier sales (old dues), any method. Money paid on today's own sales is not included. */
   dueCollectedToday: number;
   /** COD cash a courier actually handed over today, from settlements recorded against this date — see codSettlements.ts. Independent of when the covered orders were originally sold. */
   codCashSettled: number;
@@ -240,12 +240,15 @@ export async function getQuickSaleDailySummary(
     }
   }
 
+  // "Due collected" is money for earlier sales only. What a customer pays against today's own sale (a part
+  // payment at the counter, an online advance) belongs to that sale, not to old dues.
+  const todaysOrderIds = new Set(orders.map((o) => o.id));
   let dueCollectedToday = 0;
   for (const payment of payments) {
     // Not money: a returned item's value moved onto an old due.
     if (payment.payment_method === EXCHANGE_CREDIT_METHOD) continue;
     const amount = Number(payment.amount) || 0;
-    dueCollectedToday += amount;
+    if (!payment.order_id || !todaysOrderIds.has(payment.order_id)) dueCollectedToday += amount;
     // Already folded in above via total_amount — see the function doc.
     if (payment.order_id && paidOrderIds.has(payment.order_id)) continue;
     addCollected(payment.payment_method, amount);

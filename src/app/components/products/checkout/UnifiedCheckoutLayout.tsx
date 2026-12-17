@@ -57,6 +57,8 @@ interface UnifiedCheckoutLayoutProps {
   memberValidating?: boolean;
   /** Why a typed number could not be applied. */
   memberMessage?: string | null;
+  /** The "how do you want to pay" card; shown above the customer details. */
+  paymentSection?: React.ReactNode;
   onQuantityChange?: (
     productId: string,
     variantId: string | null,
@@ -101,6 +103,7 @@ export default function UnifiedCheckoutLayout({
   onRemoveMember,
   memberValidating = false,
   memberMessage = null,
+  paymentSection = null,
 }: UnifiedCheckoutLayoutProps) {
   const [activeSection, setActiveSection] = useState<"cart" | "customer">(
     "cart"
@@ -698,6 +701,7 @@ export default function UnifiedCheckoutLayout({
           {...panelMotion("customer")}
         >
           <div className='space-y-6'>
+            {paymentSection}
             <Card className='bg-card rounded-2xl shadow-lg'>
               <CardHeader className='pb-4'>
                 <div className='flex items-center gap-3'>

@@ -40,6 +40,7 @@ import { getCourierStatusStyle, prettifyCourierStatus } from "@/lib/utils/courie
 import type { StoreOrder } from "@/lib/types/order";
 import { buildShipmentItemDescription } from "@/lib/utils/shipmentItemDescription";
 import { physicalLines } from "@/lib/utils/bundleLines";
+import { getOrderOnlineStates } from "@/lib/queries/onlinePayment/owner";
 
 interface CourierShipmentPanelProps {
   order: StoreOrder;
@@ -117,6 +118,24 @@ export default function CourierShipmentPanel({
     // A paid return / exchange has nothing left to collect (its total can even be money given back).
     order.exchange_of_order_id && order.payment_status === "paid" ? 0 : order.total_amount,
   );
+
+  // Placed with online payment: warn until it is confirmed, and take any advance off what the courier collects.
+  const [onlineUnpaid, setOnlineUnpaid] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    getOrderOnlineStates([order.id]).then((states) => {
+      const online = states[order.id];
+      if (cancelled || !online) return;
+      const paid = order.payment_status === "paid";
+      setOnlineUnpaid(!paid && ["waiting", "submitted", "not_found"].includes(online.status));
+      // Money already sent online comes off, also when the order says paid. A charge added later is still collected.
+      if (online.received > 0) setAmountToCollect(Math.max(0, order.total_amount - online.received));
+      else if (paid) setAmountToCollect(0);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [order.id, order.payment_status, order.total_amount]);
 
   const accountsForCourier = (accounts ?? []).filter(
     (a) => a.courier === order.courier && a.connected,
@@ -387,6 +406,8 @@ export default function CourierShipmentPanel({
         );
       } else {
         activeContent = (
+          <div className="space-y-2">
+          {onlineUnpaid && <p role="alert" className="text-sm text-amber-700">{t.onlinePay.courierUnpaid}</p>}
           <div className="flex items-center justify-between p-3 sm:p-4 rounded-md border">
             <div className="flex items-center gap-2">
               <Truck className="h-4 w-4 text-muted-foreground" />
@@ -394,9 +415,10 @@ export default function CourierShipmentPanel({
                 {courierLabel} — {t.admin.pathaoNotShipped}
               </span>
             </div>
-            <Button size="sm" onClick={() => setModalOpen(true)}>
+            <Button size="sm" disabled={onlineUnpaid} onClick={() => setModalOpen(true)}>
               {courierLabel} — {t.admin.pathaoCreateShipmentBtn}
             </Button>
+          </div>
           </div>
         );
       }

@@ -15,6 +15,7 @@ import { resolveStorefrontMemberId } from "@/lib/queries/membership/memberStoref
 import { getEffectivePrice } from "@/lib/utils/getEffectivePrice";
 import { invoicePriceMarkup } from "@/lib/utils/invoicePrice";
 import { asFreeLine, giftValue } from "@/lib/utils/giftLine";
+import { checkoutOptionsFor } from "@/lib/queries/onlinePayment/core";
 import { branchColumns, moveOrderStock, pickOrderBranch } from "./orderStock";
 import {
   authorizeForStore,
@@ -71,6 +72,8 @@ export interface CreateOrderResult {
   orderId?: string;
   error?: string;
   fbPurchaseEventStatus?: "sent" | "held";
+  /** Set when the shopper chose to pay online: the key to their payment page. */
+  payToken?: string;
 }
 
 // Helper function to validate stock availability. Fetches all items'
@@ -546,7 +549,8 @@ export async function createCustomerOrder(
       deliveryCost,
       status = "pending",
       paymentStatus = "pending",
-      paymentMethod,
+      paymentMethod: chosenMethod,
+      onlinePayment,
       currency = "BDT",
       deliveryOption,
     } = orderData;
@@ -575,6 +579,32 @@ export async function createCustomerOrder(
     if (storeRow && storeRow.is_active === false) {
       throw new Error("This store is currently unavailable.");
     }
+
+    // Paying online is only possible by a method the shop has switched on.
+    if (onlinePayment) {
+      const options = await checkoutOptionsFor(storeId);
+      const method = onlinePayment.method === "bangla_qr" ? options.qr : options.bkash;
+      if (!method) throw new Error("This payment method is not available now. Choose another one.");
+      if (onlinePayment.part === "delivery" && !options.allowDeliveryOnly) {
+        throw new Error("This shop needs the full amount when paying online.");
+      }
+    }
+    if (!onlinePayment && !(await checkoutOptionsFor(storeId)).codEnabled) {
+      // A link the shop itself sent stays cash on delivery; the link is checked here, not trusted.
+      const { data: link } = await supabaseAdmin
+        .from("order_link_tokens")
+        .select("expires_at")
+        .eq("token", orderData.orderLinkToken ?? "")
+        .eq("store_id", storeId)
+        .maybeSingle();
+      if (!link || new Date(link.expires_at) < new Date()) {
+        throw new Error("This shop needs online payment. Choose bKash or Bangla QR.");
+      }
+    }
+    const deliveryAdvance = onlinePayment?.part === "delivery" && deliveryCost > 0;
+    // An advance on the delivery charge leaves the rest as cash on delivery.
+    const paymentMethod = !onlinePayment ? chosenMethod : deliveryAdvance ? "cod" : "mobile_banking";
+    let payToken: string | undefined;
 
     // Per-item pricing is never trusted from the client either — the same
     // rule as the coupon re-check just below, extended to cover the actual
@@ -729,7 +759,8 @@ export async function createCustomerOrder(
     // firing immediately, so a fake/cancelled order never trains Facebook's
     // ad algorithm to find more fake orders. Only relevant for COD — an
     // already-paid order carries no such risk.
-    let fbPurchaseEventStatus: "sent" | "held" = "sent";
+    // An online order that has not been paid yet may never be, so its event waits for delivery too.
+    let fbPurchaseEventStatus: "sent" | "held" = onlinePayment ? "held" : "sent";
     if (paymentMethod === "cod") {
       const risk = await getPhoneRiskLevel(customerInfo.phone);
       if (risk.level === "high") fbPurchaseEventStatus = "held";
@@ -890,6 +921,25 @@ export async function createCustomerOrder(
       }
     }
 
+    if (onlinePayment) {
+      const { data: payment, error: paymentError } = await supabaseAdmin
+        .from("order_online_payments")
+        .insert({
+          order_id: order.id,
+          store_id: storeId,
+          method: onlinePayment.method === "bangla_qr" ? "bangla_qr" : "bkash",
+          part: deliveryAdvance ? "delivery" : "full",
+          amount: deliveryAdvance ? deliveryCost : orderInsertData.total_amount,
+        })
+        .select("token")
+        .single();
+      if (paymentError || !payment) {
+        await supabaseAdmin.from("orders").delete().eq("id", order.id);
+        throw new Error("Online payment could not be started. Try again or choose cash on delivery.");
+      }
+      payToken = payment.token;
+    }
+
     // ✅ INVENTORY UPDATE
     const inventoryUpdateResult = await updateInventoryForOrder(
       order.id,
@@ -929,6 +979,7 @@ export async function createCustomerOrder(
       success: true,
       orderId: order.id,
       fbPurchaseEventStatus,
+      payToken,
     };
   } catch (error: any) {
     console.error("❌ Error creating customer order:", error);

@@ -711,6 +711,12 @@ export default function ConfirmOrderPage() {
           cartItems,
           calculations,
           taxAmount,
+          undefined, // coupon
+          0, // discount
+          undefined, // membership number
+          undefined, // online payment
+          // Lets the shop's own link stay cash on delivery when the storefront does not offer it.
+          token ?? undefined,
         );
 
         if (!result.success) {

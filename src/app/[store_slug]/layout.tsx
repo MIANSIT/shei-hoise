@@ -18,6 +18,7 @@ import { WhatsAppChatButton } from "@/app/components/storefront/WhatsAppChatButt
 import { getStoreSocialLinks } from "@/lib/queries/stores/getStoreSocialLinks";
 import { getStoreWhatsApp } from "@/lib/queries/stores/getStoreWhatsApp";
 import { AnnouncementBar } from "@/app/components/common/AnnouncementBar";
+import { PayReminder } from "@/app/components/storefront/payment/PayReminder";
 import { safeJsonLd } from "@/lib/utils/safeJsonLd";
 
 const baseUrl =
@@ -188,6 +189,7 @@ export default async function StoreLayout({
       <main className="grow">
         {children}
       </main>
+      <PayReminder storeSlug={store_slug} />
       <WhatsAppChatButton phone={whatsapp.phone} storeName={storeData.store_name} />
       <StoreFooter
         storeLogo={storeData.logo_url}

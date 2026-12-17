@@ -102,6 +102,7 @@ export const sideMenu: MenuItem[] = [
       { title: "Generate Order Link", labelKey: "menuGenerateOrderLink", href: "/generate-orders-link", icon: Link2 },
       // Cash couriers are holding for delivered COD orders — part of following an order through to the money.
       { title: "COD Settlements", labelKey: "menuCodSettlements", href: "/dashboard/cod-settlements", icon: HandCoins },
+      { title: "Online Payments", labelKey: "menuOnlinePayments", href: "/dashboard/orders/online-payments", icon: Wallet, requiredFeature: "online_payment" },
     ],
   },
   {
@@ -259,6 +260,7 @@ export const sideMenu: MenuItem[] = [
       { title: "Store SEO", labelKey: "menuStoreSeo", href: "/dashboard/store-seo", icon: Search },
       { title: "Social Platform", labelKey: "menuSocialPlatform", href: "/dashboard/social-media", icon: Share2 },
       { title: "Shipping", labelKey: "menuShipping", href: "/dashboard/shipping-Management", icon: Truck },
+      { title: "Payment Setup", labelKey: "menuPaymentSetup", href: "/dashboard/online-payment", icon: CreditCard, ownerOnly: true, requiredFeature: "online_payment" },
       // Both hidden unless the store's plan has staff_accounts. Staff & Roles is
       // owner-only; Activity Log is visible to staff given activity.view.
       { title: "Staff & Roles", labelKey: "menuStaffAndRoles", href: "/dashboard/staff", icon: Users, requiredFeature: "staff_accounts", ownerOnly: true },
