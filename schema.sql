@@ -2582,6 +2582,7 @@ CREATE TABLE IF NOT EXISTS "public"."store_online_payment" (
     "qr_name" text,
     "allow_delivery_only" boolean DEFAULT true NOT NULL,
     "cod_enabled" boolean DEFAULT true NOT NULL,
+    "qr_settles_to" text DEFAULT 'mobile_banking' NOT NULL CHECK ("qr_settles_to" IN ('mobile_banking', 'bank')),
     "updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 

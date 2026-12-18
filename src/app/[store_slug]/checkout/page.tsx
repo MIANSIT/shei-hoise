@@ -29,6 +29,7 @@ import { OrderStatus, PaymentStatus } from "@/lib/types/enums";
 import { useUserCurrencyIcon } from "@/lib/hook/currecncyStore/useUserCurrencyIcon";
 import { fbq, FbEvent } from "@/lib/utils/fbPixel";
 import { useTranslation } from "@/lib/hook/useTranslation";
+import { useLocalNum } from "@/lib/hook/useLocalNum";
 import { validateCoupon } from "@/lib/queries/coupons/validateCoupon";
 import { getAutoApplyCoupons } from "@/lib/queries/coupons/getAutoApplyCoupons";
 import type { CouponValidationResult } from "@/lib/types/coupon";
@@ -75,6 +76,7 @@ export default function CheckoutPage() {
   const router = useRouter();
   const store_slug = params.store_slug as string;
   const t = useTranslation();
+  const formatNum = useLocalNum();
 
   const notify = useSheiNotification();
   const { formData: checkoutFormData, clearFormData, clearAccountCreationFlags } = useCheckoutStore();
@@ -955,15 +957,23 @@ export default function CheckoutPage() {
         onRemoveMember={handleRemoveMember}
         memberValidating={memberValidating}
         memberMessage={memberMessage}
-        paymentSection={
-          payOptions && (payOptions.bkash || payOptions.qr) ? (
-            <PaymentMethodSelect
-              options={payOptions}
-              value={payChoice}
-              onChange={setPayChoice}
-              deliveryFee={shippingFee}
-            />
-          ) : null
+        submitLabel={(totalAmount) => {
+          if (payChoice.method === "cod" || !payOptions || !(payOptions.bkash || payOptions.qr)) return undefined;
+          const payNow = payChoice.part === "delivery" && shippingFee > 0 ? shippingFee : totalAmount;
+          return `${t.onlinePay.continueToPay} ৳${formatNum(payNow)}`;
+        }}
+        renderPayment={
+          payOptions && (payOptions.bkash || payOptions.qr)
+            ? (totalAmount) => (
+                <PaymentMethodSelect
+                  options={payOptions}
+                  value={payChoice}
+                  onChange={setPayChoice}
+                  deliveryFee={shippingFee}
+                  total={totalAmount}
+                />
+              )
+            : undefined
         }
       />
 

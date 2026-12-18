@@ -79,6 +79,7 @@ import { ReviewLinkButton } from "./ReviewLinkButton";
 
 import { formatDate, formatDateTime, formatDateTimeShort } from "@/lib/utils/formatDate";
 import { paymentMethodSummary } from "@/lib/utils/paymentSplit";
+import { getOrderOnlineStates, type OrderOnlineState } from "@/lib/queries/onlinePayment/owner";
 import { downloadXlsx } from "@/lib/utils/downloadXlsx";
 interface Props {
   orders: StoreOrder[];
@@ -203,6 +204,20 @@ const OrdersTable: React.FC<Props> = ({
   const n = useLocalNum();
   // The order open in the side drawer (looked up live, so it refreshes after an edit).
   const [drawerOrderId, setDrawerOrderId] = useState<string | null>(null);
+  const [onlineStates, setOnlineStates] = useState<Record<string, OrderOnlineState>>({});
+
+  // Orders placed with bKash / Bangla QR carry a tag; the lookup is one small query for this page of orders.
+  const orderIdsKey = orders.map((o) => o.id).join(",");
+  useEffect(() => {
+    if (!orderIdsKey) return;
+    let cancelled = false;
+    getOrderOnlineStates(orderIdsKey.split(","))
+      .then((states) => !cancelled && setOnlineStates(states))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [orderIdsKey]);
   const screens = Grid.useBreakpoint();
   const [selectedRowKeys, setSelectedRowKeys] = useState<string[]>([]);
   const [showInvoice, setShowInvoice] = useState(false);
@@ -761,6 +776,7 @@ const OrdersTable: React.FC<Props> = ({
               </Tag>
             </Tooltip>
           )}
+          {onlineTag(order.id)}
           {(paidAmountByOrderId[order.id] ?? 0) > 0 &&
             order.payment_status !== PaymentStatus.PAID && (
               <Tooltip title="Part of this order has already been paid — the rest is still outstanding">
@@ -883,6 +899,28 @@ const OrdersTable: React.FC<Props> = ({
       responsive: ["sm"],
     },
   ];
+
+  /** Where an online (bKash / Bangla QR) order stands, so the list says why it is Unpaid, Partial or Paid. */
+  const onlineTag = (orderId: string) => {
+    const state = onlineStates[orderId];
+    if (!state || state.status === "switched_cod" || state.status === "cancelled") return null;
+    const label =
+      state.status === "received"
+        ? state.part === "delivery"
+          ? t.onlinePay.tagPaidDelivery
+          : t.onlinePay.tagPaidFull
+        : state.status === "submitted"
+          ? t.onlinePay.tagCheck
+          : state.status === "not_found"
+            ? t.onlinePay.tagNotFound
+            : t.onlinePay.tagWaiting;
+    const color = state.status === "received" ? "green" : state.status === "not_found" ? "red" : "orange";
+    return (
+      <Tag color={color} style={{ marginInlineEnd: 0 }}>
+        {label}
+      </Tag>
+    );
+  };
 
   /** One compact line of delivery / payment facts — status & payment are already on the row. */
   const renderDeliveryStrip = (order: StoreOrder) => {

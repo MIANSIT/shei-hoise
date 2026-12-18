@@ -1,4 +1,5 @@
 export type OnlineMethod = "bkash" | "bangla_qr";
+export type QrSettlesTo = "mobile_banking" | "bank";
 export type PayPart = "full" | "delivery";
 export type OnlinePayStatus = "waiting" | "submitted" | "received" | "not_found" | "switched_cod" | "cancelled";
 
@@ -11,6 +12,8 @@ export interface OnlinePaymentSettings {
   qrName: string;
   allowDeliveryOnly: boolean;
   codEnabled: boolean;
+  /** Where Bangla QR money lands, so the register counts it under the right card. */
+  qrSettlesTo: QrSettlesTo;
 }
 
 /** What a storefront shopper can choose from. */
@@ -19,6 +22,7 @@ export interface CheckoutPaymentOptions {
   qr: { url: string; name: string } | null;
   allowDeliveryOnly: boolean;
   codEnabled: boolean;
+  qrSettlesTo?: QrSettlesTo;
 }
 
 export interface PayPageData {
@@ -44,6 +48,9 @@ export interface OnlinePaymentRow {
   token: string;
   hasScreenshot: boolean;
   createdAt: string;
+  part: PayPart;
+  /** When the shop last confirmed, cancelled or moved it to cash on delivery. */
+  reviewedAt: string | null;
 }
 
 export type ReviewAction = "received" | "not_found" | "cod" | "cancel";

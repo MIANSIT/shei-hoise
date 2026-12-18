@@ -112,6 +112,17 @@ function OnlinePaymentSetupPage() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {settings.qrUrl && <img src={settings.qrUrl} alt="Bangla QR" className="h-40 object-contain" />}
           <label className="block text-xs font-semibold">
+            {t.onlinePay.qrSettles}
+            <select
+              className={field}
+              value={settings.qrSettlesTo}
+              onChange={(e) => set({ qrSettlesTo: e.target.value === "bank" ? "bank" : "mobile_banking" })}
+            >
+              <option value="mobile_banking">{t.onlinePay.qrToMobile}</option>
+              <option value="bank">{t.onlinePay.qrToBank}</option>
+            </select>
+          </label>
+          <label className="block text-xs font-semibold">
             {t.onlinePay.qrNameLabel}
             <input className={field} maxLength={80} value={settings.qrName} onChange={(e) => set({ qrName: e.target.value })} />
           </label>

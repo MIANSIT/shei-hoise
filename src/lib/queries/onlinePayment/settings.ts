@@ -51,6 +51,7 @@ export async function saveOnlinePaymentSettings(input: OnlinePaymentSettings): P
     qr_name: input.qrName.trim().slice(0, 80) || null,
     allow_delivery_only: input.allowDeliveryOnly === true,
     cod_enabled: input.codEnabled !== false,
+    qr_settles_to: input.qrSettlesTo === "bank" ? "bank" : "mobile_banking",
     updated_at: new Date().toISOString(),
   });
   if (error) return { ok: false, error: "Could not save. Ask support to check the database update." };

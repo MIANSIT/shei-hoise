@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Modal, Button, Space } from "antd";
 import { PrinterOutlined, ShareAltOutlined, FilePdfOutlined } from "@ant-design/icons";
 import { printPdfBlob } from "@/lib/utils/printWindow";
+import { markInvoicesPrinted } from "@/lib/queries/orders/markInvoicesPrinted";
 
 interface ReceiptPreviewModalProps {
   open: boolean;
@@ -13,6 +14,8 @@ interface ReceiptPreviewModalProps {
   customerCopyBlob: Blob | null;
   shopCopyBlob: Blob | null;
   fileName: string;
+  /** The saved order: printing or sharing the receipt marks it as printed in the orders list. */
+  orderId?: string | null;
   onClose: () => void;
 }
 
@@ -41,6 +44,7 @@ export default function ReceiptPreviewModal({
   customerCopyBlob,
   shopCopyBlob,
   fileName,
+  orderId,
   onClose,
 }: ReceiptPreviewModalProps) {
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
@@ -68,11 +72,17 @@ export default function ReceiptPreviewModal({
     return () => URL.revokeObjectURL(url);
   }, [open, pdfBlob, fileName]);
 
+  // Browsers cannot tell when a print really finished, so pressing a print button is what counts.
+  const markPrinted = () => {
+    if (orderId) markInvoicesPrinted([orderId]).catch(() => {});
+  };
+
   const handleShare = async () => {
     if (!pdfBlob) return;
     const file = new File([pdfBlob], fileName, { type: "application/pdf" });
     try {
       await navigator.share({ files: [file], title: fileName });
+      markPrinted();
     } catch (err) {
       if (err instanceof Error && err.name !== "AbortError") {
         console.error("Failed to share receipt PDF:", err);
@@ -94,9 +104,11 @@ export default function ReceiptPreviewModal({
             type="primary"
             size="large"
             disabled={!customerCopyBlob}
-            onClick={() =>
-              customerCopyBlob && printPdfBlob(customerCopyBlob, fileNameFor("customer"))
-            }
+            onClick={() => {
+              if (!customerCopyBlob) return;
+              printPdfBlob(customerCopyBlob, fileNameFor("customer"));
+              markPrinted();
+            }}
           >
             Print Customer Copy
           </Button>
@@ -104,7 +116,11 @@ export default function ReceiptPreviewModal({
             icon={<PrinterOutlined />}
             size="large"
             disabled={!shopCopyBlob}
-            onClick={() => shopCopyBlob && printPdfBlob(shopCopyBlob, fileNameFor("shop"))}
+            onClick={() => {
+              if (!shopCopyBlob) return;
+              printPdfBlob(shopCopyBlob, fileNameFor("shop"));
+              markPrinted();
+            }}
           >
             Print Shop Copy
           </Button>

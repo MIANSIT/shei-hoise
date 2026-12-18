@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useCartItems } from "@/lib/hook/useCartItems";
 import CartItemsList from "./CartItemList";
 import CartCheckoutLayout from "./CartCheckoutLayout";
@@ -22,7 +22,15 @@ export default function CartBottomBar({ isOpen, onClose }: CartBottomBarProps) {
   const router = useRouter();
 
   // Use the custom hook to get cart items with fresh data
-  const { items: cartItems, calculations, loading, error } = useCartItems(store_slug);
+  const { items: cartItems, calculations, loading: cartLoading, error } = useCartItems(store_slug);
+  // The saved cart is read from the phone before the first paint, so "loading" would differ from the server HTML.
+  // Show it only after hydration.
+  const hydrated = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
+  const loading = hydrated && cartLoading;
   
   // Get cart store functions for handling cart operations
   const { removeItem, updateQuantity, clearStoreCart } = useCartStore();

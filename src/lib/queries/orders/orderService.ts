@@ -15,7 +15,7 @@ import { resolveStorefrontMemberId } from "@/lib/queries/membership/memberStoref
 import { getEffectivePrice } from "@/lib/utils/getEffectivePrice";
 import { invoicePriceMarkup } from "@/lib/utils/invoicePrice";
 import { asFreeLine, giftValue } from "@/lib/utils/giftLine";
-import { checkoutOptionsFor } from "@/lib/queries/onlinePayment/core";
+import { checkoutOptionsFor, onlineMoneyMethod } from "@/lib/queries/onlinePayment/core";
 import { branchColumns, moveOrderStock, pickOrderBranch } from "./orderStock";
 import {
   authorizeForStore,
@@ -603,7 +603,11 @@ export async function createCustomerOrder(
     }
     const deliveryAdvance = onlinePayment?.part === "delivery" && deliveryCost > 0;
     // An advance on the delivery charge leaves the rest as cash on delivery.
-    const paymentMethod = !onlinePayment ? chosenMethod : deliveryAdvance ? "cod" : "mobile_banking";
+    const paymentMethod = !onlinePayment
+      ? chosenMethod
+      : deliveryAdvance
+        ? "cod"
+        : onlineMoneyMethod(onlinePayment.method === "bangla_qr" ? "bangla_qr" : "bkash", (await checkoutOptionsFor(storeId)).qrSettlesTo);
     let payToken: string | undefined;
 
     // Per-item pricing is never trusted from the client either — the same

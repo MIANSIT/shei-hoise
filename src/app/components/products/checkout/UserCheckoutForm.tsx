@@ -34,6 +34,10 @@ interface CheckoutFormProps {
   totalAmount?: number;
   taxAmount?: number;
   mode?: "checkout" | "confirm";
+  /** Drawn between the address and the submit button (the payment choice). */
+  beforeSubmit?: React.ReactNode;
+  /** Replaces the submit button text (e.g. "Continue to payment"). */
+  submitLabel?: string;
 }
 
 // ✅ Simplified schema for checkout (phone-first, no email/password required)
@@ -55,6 +59,8 @@ const CheckoutForm = ({
   totalAmount = 0,
   taxAmount = 0,
   mode = "checkout",
+  beforeSubmit,
+  submitLabel,
 }: CheckoutFormProps) => {
   const params = useParams();
   const storeSlug = params.store_slug as string;
@@ -378,6 +384,8 @@ const CheckoutForm = ({
         </p>
       </div>
 
+      {beforeSubmit}
+
       {/* Submit Button */}
       <Button
         type="submit"
@@ -395,7 +403,7 @@ const CheckoutForm = ({
         ) : (
           <div className="flex items-center justify-center gap-3">
             <ShoppingBag className="h-5 w-5" />
-            {getButtonText}
+            {submitLabel ?? getButtonText}
             <ArrowRight className="h-5 w-5" />
           </div>
         )}

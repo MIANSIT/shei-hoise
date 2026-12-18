@@ -17,6 +17,11 @@ CREATE TABLE IF NOT EXISTS "public"."store_online_payment" (
 ALTER TABLE "public"."store_online_payment"
     ADD COLUMN IF NOT EXISTS "cod_enabled" boolean DEFAULT true NOT NULL;
 
+-- Where Bangla QR money lands: a mobile wallet or a bank account (the register counts it there).
+ALTER TABLE "public"."store_online_payment"
+    ADD COLUMN IF NOT EXISTS "qr_settles_to" text DEFAULT 'mobile_banking' NOT NULL
+    CHECK ("qr_settles_to" IN ('mobile_banking', 'bank'));
+
 CREATE TABLE IF NOT EXISTS "public"."order_online_payments" (
     "order_id" uuid PRIMARY KEY REFERENCES "public"."orders"("id") ON DELETE CASCADE,
     "store_id" uuid NOT NULL REFERENCES "public"."stores"("id") ON DELETE CASCADE,

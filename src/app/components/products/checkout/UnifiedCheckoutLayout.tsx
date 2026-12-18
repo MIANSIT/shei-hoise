@@ -57,8 +57,10 @@ interface UnifiedCheckoutLayoutProps {
   memberValidating?: boolean;
   /** Why a typed number could not be applied. */
   memberMessage?: string | null;
-  /** The "how do you want to pay" card; shown above the customer details. */
-  paymentSection?: React.ReactNode;
+  /** The "how do you want to pay" box, drawn under Shipping & Tax. It is given the order total. */
+  renderPayment?: (totalAmount: number) => React.ReactNode;
+  /** Submit button text override, used when the shopper picks an online payment. */
+  submitLabel?: (totalAmount: number) => string | undefined;
   onQuantityChange?: (
     productId: string,
     variantId: string | null,
@@ -103,7 +105,8 @@ export default function UnifiedCheckoutLayout({
   onRemoveMember,
   memberValidating = false,
   memberMessage = null,
-  paymentSection = null,
+  renderPayment,
+  submitLabel,
 }: UnifiedCheckoutLayoutProps) {
   const [activeSection, setActiveSection] = useState<"cart" | "customer">(
     "cart"
@@ -701,7 +704,6 @@ export default function UnifiedCheckoutLayout({
           {...panelMotion("customer")}
         >
           <div className='space-y-6'>
-            {paymentSection}
             <Card className='bg-card rounded-2xl shadow-lg'>
               <CardHeader className='pb-4'>
                 <div className='flex items-center gap-3'>
@@ -728,6 +730,12 @@ export default function UnifiedCheckoutLayout({
                   taxAmount={taxAmount > 0 ? taxAmount : undefined}
                   totalAmount={totalWithShippingAndTax}
                   mode={mode}
+                  submitLabel={mode === "checkout" ? submitLabel?.(totalWithShippingAndTax) : undefined}
+                  beforeSubmit={
+                    mode === "checkout" && renderPayment
+                      ? renderPayment(totalWithShippingAndTax)
+                      : undefined
+                  }
                 />
 
                 <Button

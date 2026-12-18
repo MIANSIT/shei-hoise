@@ -16,7 +16,12 @@ export function PayReminder({ storeSlug }: { storeSlug: string }) {
 
   useEffect(() => {
     const token = pendingPayment(storeSlug);
-    if (onPayPage || !token) return;
+    if (onPayPage) {
+      // Leaving the pay page must not flash the old bar before the fresh status arrives.
+      setHref(null);
+      return;
+    }
+    if (!token) return;
     let cancelled = false;
     getPayPage(token)
       .then((page) => {
