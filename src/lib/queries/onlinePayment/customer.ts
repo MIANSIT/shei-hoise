@@ -37,6 +37,33 @@ function liveStatus(row: { status: string }, order: { status: string; payment_st
   return row.status as OnlinePayStatus;
 }
 
+export interface OpenPayment {
+  token: string;
+  orderNumber: string;
+  amount: number;
+}
+
+/**
+ * Which of these pay-page codes still wait for payment (up to ten, newest first), with what each needs.
+ * `done` lists the codes that no longer do (paid, cancelled or unknown), so the browser can forget them.
+ */
+export async function getOpenPayments(tokens: string[]): Promise<{ open: OpenPayment[]; done: string[] }> {
+  const wanted = [...new Set(tokens.filter((token) => UUID.test(token)))].slice(0, 10);
+  if (wanted.length === 0) return { open: [], done: [] };
+  const { data } = await supabaseAdmin
+    .from("order_online_payments")
+    .select("token, amount, status, created_at, orders:order_id (order_number, status, payment_status)")
+    .in("token", wanted);
+  type Row = { token: string; amount: number | string; status: string; created_at: string; orders: { order_number: string; status: string; payment_status: string } | null };
+  const rows = (data ?? []) as unknown as Row[];
+  const open = rows
+    .filter((row) => row.orders && ["waiting", "not_found"].includes(liveStatus(row, row.orders)))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .map((row) => ({ token: row.token, orderNumber: row.orders?.order_number ?? "", amount: Number(row.amount) }));
+  const openTokens = new Set(open.map((item) => item.token));
+  return { open, done: wanted.filter((token) => !openTokens.has(token)) };
+}
+
 export async function getPayPage(token: string): Promise<PayPageData | null> {
   const row = await findPayment(token);
   if (!row) return null;

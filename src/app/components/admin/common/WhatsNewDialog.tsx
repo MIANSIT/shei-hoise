@@ -27,7 +27,7 @@ function copyFor(id: WhatsNewId, w: Words): NoteCopy {
       return {
         title: w.onlinePayment.title,
         body: w.onlinePayment.body,
-        steps: [w.onlinePayment.step1, w.onlinePayment.step2, w.onlinePayment.step3],
+        steps: [w.onlinePayment.step1, w.onlinePayment.step2, w.onlinePayment.step3, w.onlinePayment.step4],
         where: w.onlinePayment.where,
         icon: <Wallet className="h-6 w-6" />,
         chip: "bg-pink-100 text-pink-700",

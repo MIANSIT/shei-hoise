@@ -27,6 +27,9 @@ import {
   permissionDeniedMessage,
 } from "@/lib/permissions/server";
 
+/** Today's date in Bangladesh as YYYY-MM-DD. */
+const dhakaToday = (): string => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" });
+
 export interface CreateOrderData {
   storeId: string;
   orderNumber: string;
@@ -359,7 +362,9 @@ export async function createOrder(
       // Only written for a split sale, so every other order is untouched
       // even before the 20261214 migration has been applied.
       ...(paymentSplit ? { payment_split: paymentSplit } : {}),
-      ...(orderDate ? { order_date: orderDate } : {}),
+      // Without a chosen day the order is dated today in Bangladesh. The database's own default is the UTC day, which is
+      // yesterday between midnight and 6 AM here.
+      order_date: orderDate || dhakaToday(),
       // Only written for a member order, so every other order is untouched
       // even before the 20261108 migration has been applied.
       ...(membershipId ? { membership_id: membershipId, membership_discount: memberDiscount } : {}),
@@ -785,6 +790,7 @@ export async function createCustomerOrder(
       // before the 20261108 migration has been applied.
       ...(membershipId ? { membership_id: membershipId, membership_discount: memberDiscount } : {}),
       additional_charges: additionalCharges,
+      order_date: dhakaToday(),
       shipping_fee: deliveryCost,
       // Discount is never client-trusted (see coupon re-check above), so the
       // total is recomputed from it here rather than trusting the client's

@@ -38,7 +38,7 @@ export function PayOrderView({ storeSlug, token, initial }: PayOrderViewProps) {
 
   useEffect(() => {
     if (open) rememberPayment(storeSlug, token);
-    else forgetPayment(storeSlug);
+    else forgetPayment(storeSlug, token);
   }, [open, storeSlug, token]);
 
   // The shop may have checked the payment while this page sat in the background.

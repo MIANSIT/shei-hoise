@@ -265,7 +265,8 @@ export async function reviewOnlinePayment(orderId: string, action: ReviewAction)
         amount,
         paymentMethod: onlineMoneyMethod(row.method === "bangla_qr" ? "bangla_qr" : "bkash", (await readSettings(storeId)).qrSettlesTo),
         paymentDate: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" }),
-        notes: `${row.method === "bkash" ? "bKash" : "Bangla QR"}${row.trx_id ? ` TrxID ${row.trx_id}` : ""}`,
+        // The order number is kept in the note, so the payment can still be traced if the order is deleted later.
+        notes: `#${row.orders.order_number} · ${row.method === "bkash" ? "bKash" : "Bangla QR"}${row.trx_id ? ` TrxID ${row.trx_id}` : ""}`,
       });
       if (!paid.success) {
         await undo();

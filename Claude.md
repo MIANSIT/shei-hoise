@@ -267,6 +267,21 @@ export interface AppConfig {
 5. Add store if global state needed
 6. Update dashboard navigation if needed
 
+### Task: Ship a New Feature (tell the store owners)
+
+Every real new feature that owners can use gets a one-time "What's new" popup, so they know what it is and where to find it.
+
+1. **Registry**: add the id to `WhatsNewId` and a line to `WHATS_NEW_UPDATES` in `src/lib/whatsNew/updates.ts`.
+   - `releasedAt` is the release day (shops created after it do not see the note).
+   - `requiredFeature` is the plan flag the feature needs (the same key as the page's `FeatureGatedPage` and the menu `requiredFeature`). A shop whose plan lacks it never sees the note. Leave it out only for features every plan has.
+   - `href` is where the "Take me there" button goes.
+   - Never rename or reuse an id after release: it is what remembers that an owner has seen the note.
+2. **Words**: add a group under `whatsNew` in `src/lib/i18n/translations.ts`, in **English and Bangla in the same edit**: `title`, `body`, up to four short `stepN` lines, and `where` (the menu path, written like "Settings > Payment setup").
+3. **Dialog**: add a `case` for the id in `copyFor()` in `src/app/components/admin/common/WhatsNewDialog.tsx` (icon, chip colour, the strings from step 2).
+4. **Rules to keep**: owners only (never staff), at most a few lines, no marketing words, and only for features an owner can actually use. Small fixes and tweaks do not get a note.
+5. **Needs the table** `dashboard_updates_seen` (migration `20261231000000_whats_new_seen.sql`). While it is missing, no popup shows at all, by design.
+6. **Testing**: sign in as the owner of a shop on a plan that has the feature, and the popup shows once. To see it again, delete that owner's row from `dashboard_updates_seen`. A shop without the plan, and any staff login, must not see it.
+
 ### Task: Fix a Bug
 
 1. Reproduce issue locally
@@ -449,6 +464,7 @@ describe('ProductCard', () => {
 - [ ] Database queries include proper filters (store_id, etc.)
 - [ ] Accessibility considered (ARIA labels, semantic HTML)
 - [ ] Performance implications reviewed
+- [ ] New owner-facing feature? Added its "What's new" note (see "Task: Ship a New Feature")
 
 ---
 
@@ -518,6 +534,6 @@ When implementing features or fixes:
 
 ## Last Updated
 
-- **Date**: March 9, 2026
+- **Date**: December 19, 2026
 - **Author**: Auto-generated for Shei Hoise project
 - **Review Frequency**: Update as patterns evolve
