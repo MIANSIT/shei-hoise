@@ -1,9 +1,9 @@
 "use client";
 
-import { notFound } from "next/navigation";
 import { Spin } from "antd";
 import { useCurrentUser } from "@/lib/hook/useCurrentUser";
 import { useFeatureGate } from "@/lib/hook/useFeatureGate";
+import FeatureLocked from "./FeatureLocked";
 
 interface FeatureGatedPageProps {
   /** Plan feature flag the page needs (see src/lib/utils/planFeatures.ts). */
@@ -11,7 +11,7 @@ interface FeatureGatedPageProps {
   children: React.ReactNode;
 }
 
-/** Shows the page only when the store's plan has the feature; otherwise it doesn't exist for that store (not-found page, no upsell). */
+/** Shows the page only when the store's plan has the feature; otherwise a "not in your plan" screen with a button to the plans page. */
 export default function FeatureGatedPage({ featureKey, children }: FeatureGatedPageProps) {
   const { storeId, loading: userLoading } = useCurrentUser();
   const { loading: featureLoading, allowed } = useFeatureGate(storeId, featureKey);
@@ -24,7 +24,7 @@ export default function FeatureGatedPage({ featureKey, children }: FeatureGatedP
     );
   }
 
-  if (!allowed) notFound();
+  if (!allowed) return <FeatureLocked />;
 
   return <>{children}</>;
 }

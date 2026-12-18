@@ -10,14 +10,21 @@ import { useTranslation } from "@/lib/hook/useTranslation";
 import { useLocalNum } from "@/lib/hook/useLocalNum";
 
 import { formatDate } from "@/lib/utils/formatDate";
+import type { PayLink } from "@/lib/queries/onlinePayment/types";
 interface OrdersTableProps {
   orders: StoreOrder[];
   onViewInvoice?: (order: StoreOrder) => void;
+  /** Unpaid online orders by order number: they get a Pay button. */
+  payLinks?: Record<string, PayLink>;
+  /** Order numbers whose payment was sent and is waiting for the shop to check. */
+  checking?: string[];
 }
 
 export default function OrdersTable({
   orders,
   onViewInvoice,
+  payLinks = {},
+  checking = [],
 }: OrdersTableProps) {
   const [copiedOrderId, setCopiedOrderId] = useState<string | null>(null);
   const {
@@ -273,6 +280,26 @@ export default function OrdersTable({
 
                   {/* Actions - Invoice Button */}
                   <td className="px-4 py-3">
+                    {checking.includes(order.order_number) && (
+                      <p className="mb-2 max-w-52 rounded-md bg-amber-50 px-2 py-1 text-xs font-medium text-amber-900">
+                        {t.onlinePay.payChecking}
+                      </p>
+                    )}
+                    {payLinks[order.order_number] && (
+                      <div className="mb-2">
+                        <Link
+                          href={payLinks[order.order_number].href}
+                          className="inline-flex items-center gap-2 px-3 py-1.5 text-sm font-semibold bg-primary text-primary-foreground rounded-md"
+                        >
+                          {t.onlinePay.payAmount.replace("{amount}", n(payLinks[order.order_number].amount))}
+                        </Link>
+                        {order.total_amount - payLinks[order.order_number].amount > 0.5 && (
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {t.onlinePay.restOnDelivery} ৳{n(order.total_amount - payLinks[order.order_number].amount)}
+                          </p>
+                        )}
+                      </div>
+                    )}
                     <button
                       onClick={() => onViewInvoice?.(order)}
                       className="inline-flex items-center gap-2 px-3 py-1.5 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors cursor-pointer"

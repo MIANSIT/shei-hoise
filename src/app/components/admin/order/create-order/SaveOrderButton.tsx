@@ -12,6 +12,7 @@ import { useTranslation } from "@/lib/hook/useTranslation";
 import { useLocalNum } from "@/lib/hook/useLocalNum";
 import { recordCustomerPayment } from "@/lib/queries/customers/recordCustomerPayment";
 import { useBranches } from "@/lib/context/BranchContext";
+import { OrderPaymentLinkCard } from "../allOrder/OrderPaymentLinkCard";
 const { Text } = Typography;
 
 interface SaveOrderButtonProps {
@@ -309,11 +310,31 @@ export default function SaveOrderButton({
           successMessage += ` ${t.admin.saveOrderNoCustNote}`;
         }
 
+        // What is still unpaid on the order just saved: nothing if it was saved as paid, else the total less any money taken now.
+        const takenNow =
+          isDueSale && finalCustomerInfo.customer_id ? Math.min(Math.max(amountReceivedNow || 0, 0), totalAmount) : 0;
+        const stillDue = paymentStatus === PaymentStatus.PAID ? 0 : totalAmount - takenNow;
+
         modal.success({
           title: t.admin.saveOrderSuccessTitle,
           content: (
             <Space orientation="vertical">
               <Text>{successMessage}</Text>
+              {result.orderId && stillDue > 0.01 && (
+                // Shown only when the shop takes bKash or Bangla QR: the shop can ask for the delivery charge or an advance right now.
+                <OrderPaymentLinkCard
+                  orderId={result.orderId}
+                  orderNumber={orderId}
+                  customerName={finalCustomerInfo.name}
+                  customerPhone={finalCustomerInfo.phone}
+                  orderStatus={status}
+                  paymentStatus={paymentStatus}
+                  shippingFee={deliveryCost}
+                  stillDue={stillDue}
+                  existing={undefined}
+                  onChanged={() => {}}
+                />
+              )}
               <Text type="secondary">{t.admin.saveOrderOrderIdLabel} {result.orderId}</Text>
               {customerInfo.email && (
                 <Text type="secondary">

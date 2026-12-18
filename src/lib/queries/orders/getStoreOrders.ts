@@ -120,7 +120,8 @@ export async function getStoreOrders(
       query = query.or("branch_confirmed.eq.false,needs_transfer.eq.true");
     }
     // Only added when asked for, so databases without the column still work.
-    if (filters?.printed === "no") query = query.is("invoice_printed_at", null);
+    // Counter (POS) receipts are handed over on the spot, so "not printed" only follows online orders.
+    if (filters?.printed === "no") query = query.is("invoice_printed_at", null).neq("channel", "pos");
     if (filters?.printed === "yes") query = query.not("invoice_printed_at", "is", null);
     // A cleared courier is saved as an empty string, so "no courier" covers both.
     const courier = filters?.courier;
@@ -190,7 +191,7 @@ export async function getStoreOrders(
       if (column && value) q = q.eq(column, value);
       if (branchIds.length > 0) q = q.in("branch_id", branchIds);
       // Tab counts follow the printed filter, so "Confirmed (10)" means 10 to print.
-      if (filters?.printed === "no") q = q.is("invoice_printed_at", null);
+      if (filters?.printed === "no") q = q.is("invoice_printed_at", null).neq("channel", "pos");
       if (filters?.printed === "yes") q = q.not("invoice_printed_at", "is", null);
       if (courier === NO_COURIER) q = q.or(noCourier);
       else if (courier) q = q.eq("courier", courier);
@@ -226,6 +227,7 @@ export async function getStoreOrders(
       .select("id", { count: "exact", head: true })
       .eq("store_id", storeId)
       .is("invoice_printed_at", null)
+      .neq("channel", "pos")
       .not("status", "in", "(cancelled,returned)");
     if (branchIds.length > 0) notPrintedQuery = notPrintedQuery.in("branch_id", branchIds);
     if (courier === NO_COURIER) notPrintedQuery = notPrintedQuery.or(noCourier);

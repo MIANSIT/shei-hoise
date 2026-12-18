@@ -219,6 +219,7 @@ export default function QuickSale() {
   const [shopCopyBlob, setShopCopyBlob] = useState<Blob | null>(null);
   const [receiptFileName, setReceiptFileName] = useState("");
   const [receiptPreviewOpen, setReceiptPreviewOpen] = useState(false);
+  const [receiptOrderId, setReceiptOrderId] = useState<string | null>(null);
 
   // Briefly highlights the cart row a scan (or tap) just touched, so the
   // "✓ Added" confirmation has a second, harder-to-miss signal than a
@@ -672,6 +673,8 @@ export default function QuickSale() {
 
   const printReceipt = async (order: {
     orderNumber: string;
+    /** The saved order, so printing the receipt can mark it as printed. */
+    orderId: string | null;
     items: OrderProduct[];
     subtotal: number;
     discount: number;
@@ -747,6 +750,7 @@ export default function QuickSale() {
     setCustomerCopyBlob(customerCopy);
     setShopCopyBlob(shopCopy);
     setReceiptFileName(`${fileTitle}.pdf`);
+    setReceiptOrderId(order.orderId);
     setReceiptPreviewOpen(true);
   };
 
@@ -902,6 +906,7 @@ export default function QuickSale() {
           : null;
         await printReceipt({
           orderNumber,
+          orderId: result.orderId ?? null,
           items: cart,
           // The invoice shows the changed prices, so its subtotal includes them.
           subtotal: subtotal + priceMarkup,
@@ -1905,6 +1910,7 @@ export default function QuickSale() {
         customerCopyBlob={customerCopyBlob}
         shopCopyBlob={shopCopyBlob}
         fileName={receiptFileName}
+        orderId={receiptOrderId}
         onClose={() => setReceiptPreviewOpen(false)}
       />
     </div>

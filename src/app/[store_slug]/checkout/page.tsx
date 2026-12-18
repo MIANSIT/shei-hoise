@@ -29,6 +29,7 @@ import { OrderStatus, PaymentStatus } from "@/lib/types/enums";
 import { useUserCurrencyIcon } from "@/lib/hook/currecncyStore/useUserCurrencyIcon";
 import { fbq, FbEvent } from "@/lib/utils/fbPixel";
 import { useTranslation } from "@/lib/hook/useTranslation";
+import { useLocalNum } from "@/lib/hook/useLocalNum";
 import { validateCoupon } from "@/lib/queries/coupons/validateCoupon";
 import { getAutoApplyCoupons } from "@/lib/queries/coupons/getAutoApplyCoupons";
 import type { CouponValidationResult } from "@/lib/types/coupon";
@@ -37,6 +38,10 @@ import {
   previewStorefrontMemberDiscount,
   type StorefrontMemberPreview,
 } from "@/lib/queries/membership/memberStorefront";
+import { getCheckoutPaymentOptions } from "@/lib/queries/onlinePayment/settings";
+import type { CheckoutPaymentOptions } from "@/lib/queries/onlinePayment/types";
+import { PaymentMethodSelect, type PaymentChoice } from "../../components/storefront/payment/PaymentMethodSelect";
+import { rememberPayment } from "@/lib/utils/pendingPayment";
 import { recoverFromStaleDeploy } from "@/lib/utils/staleDeployRecovery";
 
 export default function CheckoutPage() {
@@ -63,11 +68,15 @@ export default function CheckoutPage() {
   const [memberMessage, setMemberMessage] = useState<string | null>(null);
   // Only stores whose plan includes memberships offer the box; everyone else's checkout is unchanged.
   const [membershipEnabled, setMembershipEnabled] = useState(false);
+  const [payOptions, setPayOptions] = useState<CheckoutPaymentOptions | null>(null);
+  const [payChoice, setPayChoice] = useState<PaymentChoice>({ method: "cod", part: "full" });
+  const [openingPayment, setOpeningPayment] = useState(false);
   const { currency, loading: currencyLoading } = useUserCurrencyIcon();
   const params = useParams();
   const router = useRouter();
   const store_slug = params.store_slug as string;
   const t = useTranslation();
+  const formatNum = useLocalNum();
 
   const notify = useSheiNotification();
   const { formData: checkoutFormData, clearFormData, clearAccountCreationFlags } = useCheckoutStore();
@@ -147,6 +156,23 @@ export default function CheckoutPage() {
       fetchStoreSettings();
     }
   }, [store_slug, taxLoaded]);
+
+  useEffect(() => {
+    let cancelled = false;
+    getCheckoutPaymentOptions(store_slug)
+      .then((options) => {
+        if (cancelled) return;
+        setPayOptions(options);
+        // Where the shop takes no order without online payment, start on a method it does take.
+        if (!options.codEnabled) {
+          setPayChoice((choice) => ({ ...choice, method: options.bkash ? "bkash" : "bangla_qr" }));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [store_slug]);
 
   // Fire InitiateCheckout once when cart data is ready
   const hasTrackedCheckout = useRef(false);
@@ -712,6 +738,10 @@ export default function CheckoutPage() {
           currency: storeCurrency,
         }, store_slug, buyerIdentity);
 
+        const onlinePayment =
+          payChoice.method === "cod"
+            ? undefined
+            : { method: payChoice.method, part: shippingFee > 0 ? payChoice.part : ("full" as const) };
         const result = await processOrder(
           formDataWithShipping,
           storeCustomerId,
@@ -724,6 +754,7 @@ export default function CheckoutPage() {
           memberDiscount > 0 ? undefined : appliedCoupon?.valid ? couponCode : undefined,
           memberDiscount > 0 ? memberDiscount : appliedCoupon?.valid ? appliedCoupon.discountAmount : 0,
           appliedMemberNumber || undefined,
+          onlinePayment,
         );
 
         if (!result.success) {
@@ -763,6 +794,15 @@ export default function CheckoutPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ store_slug, phone: values.phone, converted: true }),
         }).catch(() => {});
+
+        // Paying online: the order is already saved, so go to its own payment page. That link survives a reload
+        // while the shopper is away in their bKash or bank app.
+        if (result.payToken) {
+          setOpeningPayment(true);
+          rememberPayment(store_slug, result.payToken);
+          router.replace(`/${store_slug}/pay/${result.payToken}`);
+          return;
+        }
 
         setInvoiceData(createTempOrderData(values, storeCustomerId, result));
         setShowInvoice(true);
@@ -817,11 +857,13 @@ export default function CheckoutPage() {
       couponCode,
       memberDiscount,
       appliedMemberNumber,
+      payChoice,
+      router,
     ],
   );
 
   // Store loading check
-  if (isLoadingOverall) {
+  if (isLoadingOverall || openingPayment) {
     return <StoreLoadingSkeleton />;
   }
 
@@ -915,6 +957,24 @@ export default function CheckoutPage() {
         onRemoveMember={handleRemoveMember}
         memberValidating={memberValidating}
         memberMessage={memberMessage}
+        submitLabel={(totalAmount) => {
+          if (payChoice.method === "cod" || !payOptions || !(payOptions.bkash || payOptions.qr)) return undefined;
+          const payNow = payChoice.part === "delivery" && shippingFee > 0 ? shippingFee : totalAmount;
+          return `${t.onlinePay.continueToPay} ৳${formatNum(payNow)}`;
+        }}
+        renderPayment={
+          payOptions && (payOptions.bkash || payOptions.qr)
+            ? (totalAmount) => (
+                <PaymentMethodSelect
+                  options={payOptions}
+                  value={payChoice}
+                  onChange={setPayChoice}
+                  deliveryFee={shippingFee}
+                  total={totalAmount}
+                />
+              )
+            : undefined
+        }
       />
 
       <AnimatePresence>

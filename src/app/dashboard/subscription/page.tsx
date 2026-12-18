@@ -29,6 +29,7 @@ import {
 import type { AdminInvoiceRow } from "@/lib/queries/subscription/getAdminInvoices";
 
 import { formatDate as formatDateDMY } from "@/lib/utils/formatDate";
+import { usePermissions } from "@/lib/context/PermissionsContext";
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function formatDate(iso: string | null): string {
@@ -615,8 +616,10 @@ export default function SubscriptionPage() {
   const [storeInfo, setStoreInfo] = useState<StoreInfo>({ name: "My Store" });
   const [loading, setLoading] = useState(true);
 
+  const { can } = usePermissions();
   const isSuperAdmin = role === "super_admin";
-  const canPay = !isSuperAdmin;
+  // Staff with only "Plan & billing: view" can look, but the pay and change-plan buttons are hidden from them.
+  const canPay = !isSuperAdmin && can("billing.edit");
 
   function goToPayPage(invoice: SubscriptionInvoice) {
     router.push(`/dashboard/subscription/pay/${invoice.id}`);

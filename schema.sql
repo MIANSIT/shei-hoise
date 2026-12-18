@@ -381,7 +381,7 @@ CREATE TABLE IF NOT EXISTS "public"."orders" (
     "cash_received" numeric(10,2),
     -- [{method, amount}] when payment_method = 'split' (20261214000000), else NULL.
     "payment_split" jsonb CONSTRAINT "orders_payment_split_array_check" CHECK ("payment_split" IS NULL OR jsonb_typeof("payment_split") = 'array'),
-    "order_date" date DEFAULT CURRENT_DATE NOT NULL,
+    "order_date" date DEFAULT ((now() AT TIME ZONE 'Asia/Dhaka')::date) NOT NULL,
     "cod_settlement_id" uuid,
     "paid_at" timestamp with time zone,
     "membership_id" uuid REFERENCES "public"."customer_memberships"("id") ON DELETE SET NULL,
@@ -2569,3 +2569,60 @@ CREATE TRIGGER "store_customers_normalize_phone"
 
 -- Bundle cost (see migration 20261229000000): get_profit_loss_accrual / get_profit_loss_report ignore the cost and
 -- the "no TP" flag on a bundle line that has items under it; the items carry the cost.
+
+
+-- Online payment (20261230000000)
+CREATE TABLE IF NOT EXISTS "public"."store_online_payment" (
+    "store_id" uuid PRIMARY KEY REFERENCES "public"."stores"("id") ON DELETE CASCADE,
+    "bkash_enabled" boolean DEFAULT false NOT NULL,
+    "bkash_number" text,
+    "bkash_type" text DEFAULT 'merchant' NOT NULL CHECK ("bkash_type" IN ('merchant', 'personal')),
+    "qr_enabled" boolean DEFAULT false NOT NULL,
+    "qr_url" text,
+    "qr_name" text,
+    "allow_delivery_only" boolean DEFAULT true NOT NULL,
+    "cod_enabled" boolean DEFAULT true NOT NULL,
+    "qr_settles_to" text DEFAULT 'mobile_banking' NOT NULL CHECK ("qr_settles_to" IN ('mobile_banking', 'bank')),
+    "updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "public"."order_online_payments" (
+    "order_id" uuid PRIMARY KEY REFERENCES "public"."orders"("id") ON DELETE CASCADE,
+    "store_id" uuid NOT NULL REFERENCES "public"."stores"("id") ON DELETE CASCADE,
+    -- The private part of the customer's payment page link.
+    "token" uuid DEFAULT gen_random_uuid() NOT NULL UNIQUE,
+    "method" text NOT NULL CHECK ("method" IN ('bkash', 'bangla_qr')),
+    "part" text NOT NULL CHECK ("part" IN ('full', 'delivery', 'advance')),
+    "amount" numeric(10,2) NOT NULL,
+    "status" text DEFAULT 'waiting' NOT NULL
+        CHECK ("status" IN ('waiting', 'submitted', 'received', 'not_found', 'switched_cod', 'cancelled')),
+    "trx_id" text,
+    "screenshot_path" text,
+    "screenshot_amount" numeric(10,2),
+    "submitted_at" timestamp with time zone,
+    "reviewed_at" timestamp with time zone,
+    "created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS "order_online_payments_store_status_idx"
+    ON "public"."order_online_payments" ("store_id", "status");
+
+-- One transaction ID pays for one order in a shop.
+CREATE UNIQUE INDEX IF NOT EXISTS "order_online_payments_trx_uidx"
+    ON "public"."order_online_payments" ("store_id", "trx_id")
+    WHERE "trx_id" IS NOT NULL AND "status" IN ('submitted', 'received');
+
+-- Read and written only by the server (service role): no policies on purpose.
+ALTER TABLE "public"."store_online_payment" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."order_online_payments" ENABLE ROW LEVEL SECURITY;
+GRANT ALL ON "public"."store_online_payment", "public"."order_online_payments" TO service_role;
+
+-- Which "What's new" notes an owner has already seen (shown once per owner).
+CREATE TABLE IF NOT EXISTS "public"."dashboard_updates_seen" (
+    "user_id" uuid NOT NULL,
+    "update_id" text NOT NULL,
+    "seen_at" timestamp with time zone DEFAULT now() NOT NULL,
+    PRIMARY KEY ("user_id", "update_id")
+);
+ALTER TABLE "public"."dashboard_updates_seen" ENABLE ROW LEVEL SECURITY;
+GRANT ALL ON "public"."dashboard_updates_seen" TO service_role;
