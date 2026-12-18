@@ -2,6 +2,22 @@ export type Lang = "en" | "bn";
 
 export const translations = {
   en: {
+    whatsNew: {
+      badge: "What's new",
+      heading: "New for your shop",
+      subheading: "Here is what we added. You will see this note only once.",
+      whereLabel: "Where to find it",
+      open: "Take me there",
+      gotIt: "Got it",
+      onlinePayment: {
+        title: "Online payments: bKash and Bangla QR",
+        body: "Customers can now pay at checkout with bKash or Bangla QR. They send you the TrxID, you check it in your app and press Received. No payment gateway needed.",
+        step1: "Add your bKash number or Bangla QR in Settings > Payment setup.",
+        step2: "Customers choose bKash or Bangla QR at checkout and send the TrxID.",
+        step3: "You confirm each payment in Orders > Online payments.",
+        where: "Settings > Payment setup, and Orders > Online payments",
+      },
+    },
     onlinePay: {
       tagWaiting: "Online: waiting for payment",
       tagCheck: "Online: check TrxID",
@@ -2379,6 +2395,7 @@ export const translations = {
       featureLockedTitle: "Upgrade required",
       featureLockedHint: "This feature isn't included in your current plan. Upgrade to unlock it.",
       featureLockedCta: "View Plans",
+      featureLockedStaffHint: "This feature isn't included in your shop's plan. Please ask the shop owner to upgrade.",
       // Access restricted
       accessRestrictedTitle: "Dashboard Access Temporarily Restricted",
       accessRestrictedP1: "Your dashboard access has been temporarily restricted due to a pending payment or subscription issue.",
@@ -4562,6 +4579,22 @@ export const translations = {
     },
   },
   bn: {
+    whatsNew: {
+      badge: "নতুন কী",
+      heading: "আপনার দোকানের জন্য নতুন",
+      subheading: "আমরা যা যোগ করেছি তা এখানে। এই বার্তা আপনি শুধু একবারই দেখবেন।",
+      whereLabel: "কোথায় পাবেন",
+      open: "সেখানে যান",
+      gotIt: "বুঝেছি",
+      onlinePayment: {
+        title: "অনলাইন পেমেন্ট: বিকাশ ও বাংলা QR",
+        body: "কাস্টমার এখন চেকআউটে বিকাশ বা বাংলা QR দিয়ে টাকা দিতে পারবেন। তারা আপনাকে TrxID পাঠাবেন, আপনি অ্যাপে মিলিয়ে \"পেয়েছি\" চাপবেন। কোনো পেমেন্ট গেটওয়ে লাগবে না।",
+        step1: "সেটিংস > পেমেন্ট সেটআপে আপনার বিকাশ নম্বর বা বাংলা QR দিন।",
+        step2: "কাস্টমার চেকআউটে বিকাশ বা বাংলা QR বেছে TrxID পাঠাবেন।",
+        step3: "অর্ডার > অনলাইন পেমেন্টে প্রতিটি পেমেন্ট নিশ্চিত করুন।",
+        where: "সেটিংস > পেমেন্ট সেটআপ এবং অর্ডার > অনলাইন পেমেন্ট",
+      },
+    },
     onlinePay: {
       tagWaiting: "অনলাইন: পেমেন্টের অপেক্ষায়",
       tagCheck: "অনলাইন: TrxID যাচাই করুন",
@@ -6928,6 +6961,7 @@ export const translations = {
       featureLockedTitle: "আপগ্রেড প্রয়োজন",
       featureLockedHint: "এই ফিচারটি আপনার বর্তমান প্ল্যানে নেই। আনলক করতে আপগ্রেড করুন।",
       featureLockedCta: "প্ল্যান দেখুন",
+      featureLockedStaffHint: "এই ফিচারটি আপনার দোকানের প্ল্যানে নেই। আপগ্রেড করতে দোকানের মালিককে বলুন।",
       // Access restricted
       accessRestrictedTitle: "ড্যাশবোর্ড অ্যাক্সেস সাময়িকভাবে সীমিত",
       accessRestrictedP1: "পেন্ডিং পেমেন্ট বা সাবস্ক্রিপশন সমস্যার কারণে আপনার ড্যাশবোর্ড অ্যাক্সেস সাময়িকভাবে সীমিত।",

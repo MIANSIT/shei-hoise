@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { z } from "zod";
 import { sendSubscriptionRequestAdminNotice } from "@/lib/email/subscriptionAdminEmail";
+import { requirePermission, logActivityForCurrentUser } from "@/lib/permissions/server";
 
 const submitSchema = z.object({
   store_id: z.string().uuid(),
@@ -39,9 +40,12 @@ export async function POST(req: Request) {
     if (!isSuperAdmin && dbUser?.store_id !== validated.store_id) {
       return Response.json({ error: "Forbidden" }, { status: 403 });
     }
-    // Staff carry users.store_id too, but paying for the plan is the owner's job.
+    // Staff carry users.store_id too, but paying for the plan is the owner's job unless the owner gave the role "Plan & billing: edit".
     if (dbUser?.user_type === "store_staff") {
-      return Response.json({ error: "Only the store owner can pay for the plan" }, { status: 403 });
+      const allowed = await requirePermission("billing.edit");
+      if (!allowed.ok) {
+        return Response.json({ error: "Only the store owner, or staff the owner allowed, can pay for the plan" }, { status: 403 });
+      }
     }
 
     // Use the service-role admin client to bypass RLS for the UPDATE.
@@ -89,6 +93,13 @@ export async function POST(req: Request) {
         console.error("sendSubscriptionRequestAdminNotice failed (non-fatal):", noticeErr);
       }
     }
+
+    await logActivityForCurrentUser({
+      action: "billing.payment_submitted",
+      entityType: "invoice",
+      entityId: validated.invoice_id,
+      summary: `Sent plan payment details${invoice?.invoice_number ? ` (invoice ${invoice.invoice_number})` : ""}`,
+    }).catch(() => {});
 
     return Response.json({ success: true }, { status: 200 });
   } catch (error) {

@@ -265,7 +265,7 @@ export const sideMenu: MenuItem[] = [
       // owner-only; Activity Log is visible to staff given activity.view.
       { title: "Staff & Roles", labelKey: "menuStaffAndRoles", href: "/dashboard/staff", icon: Users, requiredFeature: "staff_accounts", ownerOnly: true },
       { title: "Activity Log", labelKey: "menuActivityLog", href: "/dashboard/activity", icon: History, requiredFeature: "staff_accounts" },
-      { title: "Subscription", labelKey: "menuSubscription", href: "/dashboard/subscription", icon: BadgeCheck, ownerOnly: true },
+      { title: "Subscription", labelKey: "menuSubscription", href: "/dashboard/subscription", icon: BadgeCheck },
     ],
   },
 ];

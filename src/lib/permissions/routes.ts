@@ -26,6 +26,12 @@ const ROUTE_REQUIREMENTS: ReadonlyArray<readonly [string, RouteRequirement]> = [
 
   ["/dashboard/online-payment", "owner"],
 
+  // The plan and its payment: seeing it and paying for it are separate permissions, both off unless the owner ticks them.
+  ["/dashboard/subscription/plans", "billing.edit"],
+  ["/dashboard/subscription/checkout", "billing.edit"],
+  ["/dashboard/subscription/pay", "billing.edit"],
+  ["/dashboard/subscription", "billing.view"],
+
   ["/dashboard/memberships", "memberships.view"],
   ["/dashboard/customers/create-customer", "customers.add"],
   ["/dashboard/customers/dues", "customers.view"],

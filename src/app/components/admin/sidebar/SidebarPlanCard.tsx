@@ -21,18 +21,19 @@ interface SidebarPlanCardProps {
 
 /**
  * Plan name, days left and a progress bar, shown at the bottom of the sidebar
- * (owner only). Renders nothing when the store has no subscription record.
+ * (owner, or staff with "Plan & billing: view"). Renders nothing when the store has no subscription record.
  */
 export function SidebarPlanCard({ collapsed = false, onNavigate }: SidebarPlanCardProps) {
   const { storeId } = useCurrentUser();
-  const { isOwner } = usePermissions();
+  const { can } = usePermissions();
+  const canSee = can("billing.view");
   const t = useTranslation();
   const n = useLocalNum();
   const [sub, setSub] = useState<StoreSubscription | null>(null);
   const [now, setNow] = useState<number | null>(null);
 
   useEffect(() => {
-    if (!storeId || !isOwner) return;
+    if (!storeId || !canSee) return;
     let cancelled = false;
     getStoreSubscription(storeId)
       .then((s) => {
@@ -45,9 +46,9 @@ export function SidebarPlanCard({ collapsed = false, onNavigate }: SidebarPlanCa
     return () => {
       cancelled = true;
     };
-  }, [storeId, isOwner]);
+  }, [storeId, canSee]);
 
-  if (!isOwner || !sub || now === null) return null;
+  if (!canSee || !sub || now === null) return null;
 
   const isTrial = sub.status === "trialing";
   const endIso = sub.trial_ends_at ?? sub.current_period_end ?? sub.expires_at;

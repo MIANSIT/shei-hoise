@@ -2615,3 +2615,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS "order_online_payments_trx_uidx"
 ALTER TABLE "public"."store_online_payment" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."order_online_payments" ENABLE ROW LEVEL SECURITY;
 GRANT ALL ON "public"."store_online_payment", "public"."order_online_payments" TO service_role;
+
+-- Which "What's new" notes an owner has already seen (shown once per owner).
+CREATE TABLE IF NOT EXISTS "public"."dashboard_updates_seen" (
+    "user_id" uuid NOT NULL,
+    "update_id" text NOT NULL,
+    "seen_at" timestamp with time zone DEFAULT now() NOT NULL,
+    PRIMARY KEY ("user_id", "update_id")
+);
+ALTER TABLE "public"."dashboard_updates_seen" ENABLE ROW LEVEL SECURITY;
+GRANT ALL ON "public"."dashboard_updates_seen" TO service_role;

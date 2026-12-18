@@ -31,6 +31,7 @@ import AccessRestricted from "@/app/components/admin/StoreStatus/AccessRestricte
 import SubscriptionLocked from "@/app/components/admin/StoreStatus/SubscriptionLocked";
 import GracePeriodBanner from "@/app/components/admin/StoreStatus/GracePeriodBanner";
 import SetupChecklistBanner from "@/app/components/admin/common/SetupChecklistBanner";
+import { WhatsNewDialog } from "@/app/components/admin/common/WhatsNewDialog";
 import { onStoreSetupCompleted, onStoreSetupProgress } from "@/lib/utils/storeSetupEvent";
 import { getStoreSubscription, type StoreSubscription } from "@/lib/queries/subscription/getStoreSubscription";
 import { getSubscriptionAccessState } from "@/lib/utils/subscriptionAccess";
@@ -566,6 +567,8 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
               }}
             >
               <Toaster position="top-right" />
+
+              {!isStaff && <WhatsNewDialog />}
 
               {accessState.state === "grace" && (
                 <GracePeriodBanner daysLeftInGrace={accessState.daysLeftInGrace} />
