@@ -3,7 +3,7 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { toPublicStorageUrl } from "@/lib/supabase/publicUrl";
 import { requirePermission, logActivity } from "@/lib/permissions/server";
-import { onlineMoneyMethod, readSettings } from "./core";
+import { onlineMoneyMethod, onlinePaymentAllowed, readSettings, toCheckoutOptions } from "./core";
 import { recordCustomerPayment } from "@/lib/queries/customers/recordCustomerPayment";
 import { updateOrder } from "@/lib/queries/orders/updateOrder";
 import { getOrderDue } from "@/lib/queries/orders/orderDue";
@@ -21,10 +21,16 @@ type PaymentJoin = {
   trx_id: string | null;
   token: string;
   screenshot_path: string | null;
+  screenshot_amount?: number | string | null;
   created_at: string;
   reviewed_at: string | null;
   orders: { order_number: string; shipping_address: { customer_name?: string; phone?: string } | null };
 };
+
+/** The saved part, with anything unexpected read as the whole amount. */
+function toPart(value: unknown): PayPart {
+  return value === "delivery" || value === "advance" ? value : "full";
+}
 
 function toRow(row: PaymentJoin): OnlinePaymentRow {
   return {
@@ -38,8 +44,9 @@ function toRow(row: PaymentJoin): OnlinePaymentRow {
     trxId: row.trx_id,
     token: row.token,
     hasScreenshot: !!row.screenshot_path,
+    screenshotAmount: row.screenshot_amount == null ? null : Number(row.screenshot_amount),
     createdAt: row.created_at,
-    part: row.part === "delivery" ? "delivery" : "full",
+    part: toPart(row.part),
     reviewedAt: row.reviewed_at,
   };
 }
@@ -218,7 +225,7 @@ export async function reviewOnlinePayment(orderId: string, action: ReviewAction)
 
   const { data: row } = await supabaseAdmin
     .from("order_online_payments")
-    .select("*, orders:order_id (order_number, customer_id, branch_id)")
+    .select("*, orders:order_id (order_number, customer_id, branch_id, payment_method)")
     .eq("order_id", orderId)
     .eq("store_id", storeId)
     .maybeSingle();
@@ -264,6 +271,11 @@ export async function reviewOnlinePayment(orderId: string, action: ReviewAction)
         await undo();
         return { ok: false, error: paid.error ?? "Could not record the payment." };
       }
+      // A cash on delivery order that is now fully paid online is no longer cash on delivery.
+      if (row.part === "full" && row.orders.payment_method === "cod" && amount >= due - 0.01) {
+        const method = onlineMoneyMethod(row.method === "bangla_qr" ? "bangla_qr" : "bkash", (await readSettings(storeId)).qrSettlesTo);
+        await updateOrder(orderId, { payment_method: method }).catch(() => {});
+      }
     }
   } else if (action === "cod" || action === "cancel") {
     const result = await updateOrder(
@@ -285,6 +297,89 @@ export async function reviewOnlinePayment(orderId: string, action: ReviewAction)
   return { ok: true };
 }
 
+/**
+ * Lets the shop ask for payment online on an order that already exists (for example a cash on delivery order
+ * where the shop now wants the delivery charge in advance). Creates the same private pay link a checkout order
+ * gets. It never changes the order itself: the order changes only when the shop presses Received.
+ */
+export async function createOrderPaymentLink(
+  orderId: string,
+  requestedPart: PayPart,
+  customAmount?: number,
+): Promise<ActionResult<{ token: string; amount: number; part: PayPart }>> {
+  const auth = await requirePermission("orders.edit");
+  if (!auth.ok) return auth;
+  const storeId = auth.actor.storeId;
+
+  if (!(await onlinePaymentAllowed(storeId))) return { ok: false, error: "Online payment is not part of your plan." };
+  const options = toCheckoutOptions(await readSettings(storeId));
+  if (!options.bkash && !options.qr) return { ok: false, error: "Turn on bKash or Bangla QR in Payment setup first." };
+
+  const { data: order } = await supabaseAdmin
+    .from("orders")
+    .select("id, order_number, status, payment_status, total_amount, shipping_fee")
+    .eq("id", orderId)
+    .eq("store_id", storeId)
+    .maybeSingle();
+  if (!order) return { ok: false, error: "Order not found." };
+  if (order.status === "cancelled" || order.status === "returned") return { ok: false, error: "This order is cancelled." };
+  if (order.payment_status === "paid") return { ok: false, error: "This order is already paid." };
+
+  const { data: existing } = await supabaseAdmin
+    .from("order_online_payments")
+    .select("token, status, part, amount")
+    .eq("order_id", orderId)
+    .eq("store_id", storeId)
+    .maybeSingle();
+  if (existing && ["waiting", "submitted", "not_found"].includes(existing.status)) {
+    // A link is already out: hand back the same one, so the customer never has two different links.
+    return { ok: true, data: { token: existing.token, amount: Number(existing.amount), part: toPart(existing.part) } };
+  }
+  if (existing?.status === "received") return { ok: false, error: "Online payment was already received for this order." };
+
+  const { data: payments } = await supabaseAdmin.from("customer_payments").select("amount").eq("order_id", orderId).eq("store_id", storeId);
+  const paidSoFar = (payments ?? []).reduce((sum, p) => sum + Number(p.amount), 0);
+  const stillDue = Math.round((Number(order.total_amount) - paidSoFar) * 100) / 100;
+  if (stillDue <= 0.01) return { ok: false, error: "Nothing is due on this order." };
+
+  let part: PayPart = requestedPart;
+  let amount: number;
+  if (part === "delivery") {
+    amount = Math.round(Number(order.shipping_fee) * 100) / 100;
+    if (amount <= 0.01) return { ok: false, error: "This order has no delivery charge to ask for." };
+  } else if (part === "advance") {
+    amount = Math.round(Number(customAmount) * 100) / 100;
+    if (!Number.isFinite(amount) || amount <= 0.01) return { ok: false, error: "Type an amount to ask for." };
+    // Asking for everything that is due is simply the full amount.
+    if (amount >= stillDue - 0.01) part = "full";
+  } else {
+    amount = stillDue;
+  }
+  if (part === "full") amount = stillDue;
+  if (amount > stillDue + 0.01) return { ok: false, error: "That is more than what is still due on this order." };
+
+  const method: OnlineMethod = options.bkash ? "bkash" : "bangla_qr";
+  const now = new Date().toISOString();
+  const query = existing
+    ? // A link that was cancelled or moved to cash on delivery starts again with the same private code.
+      supabaseAdmin
+        .from("order_online_payments")
+        .update({ method, part, amount, status: "waiting", trx_id: null, screenshot_path: null, screenshot_amount: null, submitted_at: null, reviewed_at: null, created_at: now })
+        .eq("order_id", orderId)
+        .eq("store_id", storeId)
+    : supabaseAdmin.from("order_online_payments").insert({ order_id: orderId, store_id: storeId, method, part, amount });
+  const { data: saved, error } = await query.select("token").single();
+  if (error || !saved) return { ok: false, error: "Could not create the payment link." };
+
+  await logActivity(auth.actor, {
+    action: "orders.online_payment",
+    entityType: "order",
+    entityId: orderId,
+    summary: `Asked for ৳${amount} online (${part === "delivery" ? "delivery charge" : part === "advance" ? "advance" : "full amount"}) on #${order.order_number}`,
+  });
+  return { ok: true, data: { token: saved.token, amount, part } };
+}
+
 async function getOrderDueSafe(storeId: string, customerId: string, orderId: string, fallback: number): Promise<number> {
   // An order paid on delivery is the courier's money, so it has no "customer due" to read: use the advance asked for.
   const due = await getOrderDue(storeId, customerId, orderId);
@@ -293,10 +388,20 @@ async function getOrderDueSafe(storeId: string, customerId: string, orderId: str
 
 export interface OrderOnlineState {
   status: OnlinePayStatus;
+  /** The private pay link's code, so the shop can copy or send the link again. */
+  token: string;
   /** Money already received online for this order, to take off what the courier collects. */
   received: number;
   /** Whether the shopper pays the whole order online or only the delivery charge. */
   part: PayPart;
+  method: OnlineMethod;
+  /** What the shopper was asked to pay online. */
+  amount: number;
+  /** What the shopper sent, so it can be read on the order itself. */
+  trxId: string | null;
+  submittedAt: string | null;
+  hasScreenshot: boolean;
+  screenshotAmount: number | null;
 }
 
 /** For courier booking: which of these orders were placed with online payment, and what has come in. */
@@ -305,13 +410,20 @@ export async function getOrderOnlineStates(orderIds: string[]): Promise<Record<s
   if (!auth.ok || orderIds.length === 0) return {};
   const { data } = await supabaseAdmin
     .from("order_online_payments")
-    .select("order_id, status, amount, part")
+    .select("*")
     .eq("store_id", auth.actor.storeId)
     .in("order_id", orderIds);
   return Object.fromEntries(
     (data ?? []).map((row) => [
       row.order_id,
-      { status: row.status as OnlinePayStatus, received: row.status === "received" ? Number(row.amount) : 0, part: row.part === "delivery" ? "delivery" : "full" },
+      { status: row.status as OnlinePayStatus, token: row.token as string, received: row.status === "received" ? Number(row.amount) : 0, part: toPart(row.part),
+        method: row.method === "bangla_qr" ? "bangla_qr" : "bkash",
+        amount: Number(row.amount),
+        trxId: row.trx_id ?? null,
+        submittedAt: row.submitted_at ?? null,
+        hasScreenshot: !!row.screenshot_path,
+        screenshotAmount: row.screenshot_amount == null ? null : Number(row.screenshot_amount),
+      },
     ]),
   );
 }

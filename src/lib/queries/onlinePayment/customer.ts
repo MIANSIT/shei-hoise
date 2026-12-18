@@ -85,11 +85,20 @@ export async function submitPaymentProof(token: string, formData: FormData): Pro
     }
   }
 
-  const { error } = await supabaseAdmin
-    .from("order_online_payments")
-    .update({ trx_id: trxId, method, screenshot_path: screenshotPath, status: "submitted", submitted_at: new Date().toISOString() })
-    .eq("order_id", row.order_id)
-    .in("status", ["waiting", "not_found", "submitted"]);
+  // What the shopper's browser read from the screenshot. It is only a hint for the shop, so it is not trusted for anything.
+  const shown = Number(formData.get("shotAmount"));
+  const shotAmount = Number.isFinite(shown) && shown > 0 && shown < 10_000_000 ? Math.round(shown * 100) / 100 : null;
+
+  const base = { trx_id: trxId, method, screenshot_path: screenshotPath, status: "submitted", submitted_at: new Date().toISOString() };
+  const save = (fields: Record<string, unknown>) =>
+    supabaseAdmin
+      .from("order_online_payments")
+      .update(fields)
+      .eq("order_id", row.order_id)
+      .in("status", ["waiting", "not_found", "submitted"]);
+  let { error } = await save({ ...base, screenshot_amount: shotAmount });
+  // Before the database update adding that column is run, the payment must still go through without it.
+  if (error && (error.code === "42703" || error.code === "PGRST204")) ({ error } = await save(base));
   if (error) return { ok: false, error: error.code === "23505" ? "duplicate" : "failed" };
   return { ok: true };
 }

@@ -79,7 +79,9 @@ import { ReviewLinkButton } from "./ReviewLinkButton";
 
 import { formatDate, formatDateTime, formatDateTimeShort } from "@/lib/utils/formatDate";
 import { paymentMethodSummary } from "@/lib/utils/paymentSplit";
-import { getOrderOnlineStates, type OrderOnlineState } from "@/lib/queries/onlinePayment/owner";
+import { getOrderOnlineStates, getPaymentScreenshotUrl, type OrderOnlineState } from "@/lib/queries/onlinePayment/owner";
+import { getAuthenticatedStoreSlug } from "@/lib/queries/onlinePayment/storeSlug";
+import { OrderPaymentLinkCard } from "../OrderPaymentLinkCard";
 import { downloadXlsx } from "@/lib/utils/downloadXlsx";
 interface Props {
   orders: StoreOrder[];
@@ -205,19 +207,26 @@ const OrdersTable: React.FC<Props> = ({
   // The order open in the side drawer (looked up live, so it refreshes after an edit).
   const [drawerOrderId, setDrawerOrderId] = useState<string | null>(null);
   const [onlineStates, setOnlineStates] = useState<Record<string, OrderOnlineState>>({});
+  const [proofImage, setProofImage] = useState<{ url: string; trxId: string | null } | null>(null);
 
   // Orders placed with bKash / Bangla QR carry a tag; the lookup is one small query for this page of orders.
   const orderIdsKey = orders.map((o) => o.id).join(",");
-  useEffect(() => {
-    if (!orderIdsKey) return;
-    let cancelled = false;
-    getOrderOnlineStates(orderIdsKey.split(","))
-      .then((states) => !cancelled && setOnlineStates(states))
+  const refreshOnlineStates = useCallback(() => {
+    if (!orderIdsKey) return Promise.resolve();
+    return getOrderOnlineStates(orderIdsKey.split(","))
+      .then(setOnlineStates)
       .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
   }, [orderIdsKey]);
+
+  useEffect(() => {
+    refreshOnlineStates();
+  }, [refreshOnlineStates]);
+
+  // Needed to build a payment link the shop can copy again from an order that already has one.
+  const [shopSlug, setShopSlug] = useState("");
+  useEffect(() => {
+    getAuthenticatedStoreSlug().then(setShopSlug).catch(() => {});
+  }, []);
   const screens = Grid.useBreakpoint();
   const [selectedRowKeys, setSelectedRowKeys] = useState<string[]>([]);
   const [showInvoice, setShowInvoice] = useState(false);
@@ -908,17 +917,106 @@ const OrdersTable: React.FC<Props> = ({
       state.status === "received"
         ? state.part === "delivery"
           ? t.onlinePay.tagPaidDelivery
-          : t.onlinePay.tagPaidFull
+          : state.part === "advance"
+            ? t.onlinePay.tagPaidAdvance
+            : t.onlinePay.tagPaidFull
         : state.status === "submitted"
           ? t.onlinePay.tagCheck
           : state.status === "not_found"
             ? t.onlinePay.tagNotFound
             : t.onlinePay.tagWaiting;
     const color = state.status === "received" ? "green" : state.status === "not_found" ? "red" : "orange";
-    return (
+    const tag = (
       <Tag color={color} style={{ marginInlineEnd: 0 }}>
         {label}
       </Tag>
+    );
+    return state.trxId ? <Tooltip title={`TrxID ${state.trxId}`}>{tag}</Tooltip> : tag;
+  };
+
+  /** The online payment on the order itself: what was asked, the TrxID the shopper sent, and the screenshot. */
+  const renderOnlineCard = (orderId: string) => {
+    const state = onlineStates[orderId];
+    if (!state) return null;
+    const statusText: Record<OrderOnlineState["status"], string> = {
+      waiting: t.onlinePay.stWaiting,
+      submitted: t.onlinePay.stSubmitted,
+      not_found: t.onlinePay.stNotFound,
+      received: t.onlinePay.stReceived,
+      switched_cod: t.onlinePay.stSwitched,
+      cancelled: t.onlinePay.stCancelled,
+    };
+    const statusColor =
+      state.status === "received" ? "green" : state.status === "not_found" || state.status === "cancelled" ? "red" : state.status === "switched_cod" ? "default" : "orange";
+    const openProof = async () => {
+      const res = await getPaymentScreenshotUrl(orderId);
+      if (res.ok && res.data) setProofImage({ url: res.data, trxId: state.trxId });
+      else notification.error({ message: res.ok ? "No screenshot." : res.error });
+    };
+    return (
+      <div className="rounded-2xl border border-border bg-card px-4 py-3 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <p className="font-semibold">
+            {t.onlinePay.orderCardTitle} · {state.method === "bkash" ? "bKash" : "Bangla QR"}
+          </p>
+          <Tag color={statusColor} style={{ marginInlineEnd: 0 }}>
+            {statusText[state.status]}
+          </Tag>
+        </div>
+        <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+          <DetailField label={t.onlinePay.orderCardAmount}>
+            ৳{n(state.amount)} · {state.part === "delivery" ? t.onlinePay.partDelivery : state.part === "advance" ? t.onlinePay.partAdvance : t.onlinePay.partFull}
+          </DetailField>
+          <DetailField label={t.onlinePay.orderCardTrx}>
+            {state.trxId ? (
+              <button
+                type="button"
+                className="font-mono font-semibold"
+                title="Copy"
+                onClick={() => navigator.clipboard?.writeText(state.trxId ?? "").catch(() => {})}
+              >
+                {state.trxId}
+              </button>
+            ) : (
+              <span className="text-muted-foreground">{t.onlinePay.orderCardNoTrx}</span>
+            )}
+          </DetailField>
+          {state.submittedAt && (
+            <DetailField label={t.onlinePay.orderCardSent}>{formatDateTime(state.submittedAt)}</DetailField>
+          )}
+        </div>
+        {state.screenshotAmount != null &&
+          (Math.abs(state.screenshotAmount - state.amount) < 0.5 ? (
+            <p className="text-xs font-medium text-emerald-700">✓ {t.onlinePay.amountMatchOk}</p>
+          ) : (
+            <p role="alert" className="rounded-md bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-900">
+              ⚠ {t.onlinePay.amountWarnOwner.replace("{found}", n(state.screenshotAmount)).replace("{need}", n(state.amount))}
+            </p>
+          ))}
+        <div className="flex flex-wrap gap-2">
+          {state.hasScreenshot && (
+            <Button size="small" onClick={openProof}>
+              {t.onlinePay.screenshot}
+            </Button>
+          )}
+          {shopSlug && ["waiting", "not_found"].includes(state.status) && (
+            <Button
+              size="small"
+              onClick={() => {
+                navigator.clipboard
+                  ?.writeText(`${window.location.origin}/${shopSlug}/pay/${state.token}`)
+                  .then(() => notification.success({ message: t.onlinePay.linkCopied }))
+                  .catch(() => {});
+              }}
+            >
+              {t.onlinePay.copyLink}
+            </Button>
+          )}
+          <Button size="small" type="link" href="/dashboard/orders/online-payments">
+            {t.onlinePay.orderCardOpen}
+          </Button>
+        </div>
+      </div>
     );
   };
 
@@ -1444,12 +1542,46 @@ const OrdersTable: React.FC<Props> = ({
                 )}
 
                 {renderDeliveryStrip(order)}
+                {renderOnlineCard(order.id)}
+                <OrderPaymentLinkCard
+                  key={order.id}
+                  orderId={order.id}
+                  orderNumber={order.order_number}
+                  customerName={order.shipping_address?.customer_name ?? ""}
+                  customerPhone={order.shipping_address?.phone ?? ""}
+                  orderStatus={order.status}
+                  paymentStatus={order.payment_status}
+                  shippingFee={Number(order.shipping_fee) || 0}
+                  stillDue={Math.max(0, Number(order.total_amount) - (paidAmountByOrderId[order.id] ?? 0))}
+                  existing={onlineStates[order.id]}
+                  onChanged={() => {
+                    refreshOnlineStates();
+                  }}
+                />
                 <DetailedOrderView order={order} paidAmount={paidAmountByOrderId[order.id] ?? 0} />
               </div>
             )}
           </Drawer>
         );
       })()}
+
+      <Modal
+        open={proofImage !== null}
+        onCancel={() => setProofImage(null)}
+        footer={null}
+        centered
+        width={460}
+        title={t.onlinePay.proofTitle}
+        destroyOnHidden
+      >
+        {proofImage && (
+          <div className="space-y-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={proofImage.url} alt={t.onlinePay.proofTitle} className="mx-auto max-h-[65vh] w-auto rounded-xl object-contain" />
+            {proofImage.trxId && <p className="text-center font-mono text-base font-semibold">TrxID {proofImage.trxId}</p>}
+          </div>
+        )}
+      </Modal>
 
       {/* Invoice Modal */}
       <ExchangeDrawer

@@ -29,6 +29,8 @@ import { Badge } from "@/components/ui/badge";
 import { Store, Package, ExternalLink, Phone } from "lucide-react";
 import { useTranslation } from "@/lib/hook/useTranslation";
 import { useLocalNum } from "@/lib/hook/useLocalNum";
+import { getTrackingPayments } from "@/lib/queries/onlinePayment/tracking";
+import type { PayLink } from "@/lib/queries/onlinePayment/types";
 
 export default function StoreOrdersPage() {
   const params = useParams();
@@ -50,6 +52,9 @@ export default function StoreOrdersPage() {
   const [error, setError] = useState<string | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<StoreOrder | null>(null);
   const [showInvoice, setShowInvoice] = useState(false);
+  // Unpaid online orders of this shop, so each one in the list can have its own Pay button.
+  const [payLinks, setPayLinks] = useState<Record<string, PayLink>>({});
+  const [checkingPayments, setCheckingPayments] = useState<string[]>([]);
   const { 
     justCreatedAccount, 
     createdAccountEmail, 
@@ -156,6 +161,25 @@ export default function StoreOrdersPage() {
     shouldForceShowOrders,
     clearAccountCreationFlags,
   ]);
+
+  // Which of these orders still wait for online payment (re-read whenever the list changes, e.g. after paying).
+  useEffect(() => {
+    let cancelled = false;
+    getTrackingPayments(storeSlug)
+      .then((result) => {
+        if (cancelled) return;
+        setCheckingPayments(result.checking);
+        setPayLinks(
+          Object.fromEntries(
+            result.orders.map((o) => [o.orderNumber, { href: `/${storeSlug}/pay/${o.token}`, amount: o.amount }]),
+          ),
+        );
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [storeSlug, orders.length]);
 
   // Optimized effect for fetching orders
   useEffect(() => {
@@ -326,6 +350,8 @@ export default function StoreOrdersPage() {
                       <div className="hidden lg:block">
                         <OrdersTable
                           orders={storeOrders}
+                          payLinks={payLinks}
+                          checking={checkingPayments}
                           onViewInvoice={handleViewInvoice}
                         />
                       </div>
@@ -334,6 +360,8 @@ export default function StoreOrdersPage() {
                       <div className="lg:hidden space-y-4">
                         <OrdersCard
                           orders={storeOrders}
+                          payLinks={payLinks}
+                          checking={checkingPayments}
                           onViewInvoice={handleViewInvoice}
                         />
                       </div>

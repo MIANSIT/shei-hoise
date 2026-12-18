@@ -22,39 +22,50 @@ async function storeIdFor(storeSlug: string): Promise<string | null> {
   return data?.id ?? null;
 }
 
+export interface TrackingPayments {
+  show: boolean;
+  /** The shopper's own orders still to pay. */
+  orders: UnpaidOrder[];
+  /** Order numbers whose TrxID was sent and is waiting for the shop to check. */
+  checking: string[];
+}
+
 /** Whether this shop takes online payment, and the signed-in shopper's own unpaid orders. */
-export async function getTrackingPayments(storeSlug: string): Promise<{ show: boolean; orders: UnpaidOrder[] }> {
+export async function getTrackingPayments(storeSlug: string): Promise<TrackingPayments> {
   const storeId = await storeIdFor(storeSlug);
-  if (!storeId) return { show: false, orders: [] };
+  if (!storeId) return { show: false, orders: [], checking: [] };
   const options = await checkoutOptionsFor(storeId);
   const show = !!(options.bkash || options.qr);
 
   const {
     data: { user },
   } = await createClient().auth.getUser();
-  if (!user) return { show, orders: [] };
+  if (!user) return { show, orders: [], checking: [] };
 
   const { data: customers } = await supabaseAdmin
     .from("store_customers")
     .select("id")
     .eq("auth_user_id", user.id);
   const customerIds = (customers ?? []).map((c) => c.id);
-  if (customerIds.length === 0) return { show, orders: [] };
+  if (customerIds.length === 0) return { show, orders: [], checking: [] };
 
   const { data } = await supabaseAdmin
     .from("order_online_payments")
-    .select("token, amount, orders:order_id!inner (order_number, status, payment_status, customer_id)")
+    .select("token, amount, status, orders:order_id!inner (order_number, status, payment_status, customer_id)")
     .eq("store_id", storeId)
-    .in("status", OPEN)
+    .in("status", [...OPEN, "submitted"])
     .in("orders.customer_id", customerIds)
     .neq("orders.status", "cancelled")
     .neq("orders.payment_status", "paid")
     .order("created_at", { ascending: false });
 
-  const rows = (data ?? []) as unknown as { token: string; amount: number; orders: { order_number: string } }[];
+  const rows = (data ?? []) as unknown as { token: string; amount: number; status: string; orders: { order_number: string } }[];
   return {
     show,
-    orders: rows.map((r) => ({ orderNumber: r.orders.order_number, amount: Number(r.amount), token: r.token })),
+    orders: rows
+      .filter((r) => r.status !== "submitted")
+      .map((r) => ({ orderNumber: r.orders.order_number, amount: Number(r.amount), token: r.token })),
+    checking: rows.filter((r) => r.status === "submitted").map((r) => r.orders.order_number),
   };
 }
 

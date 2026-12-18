@@ -1,6 +1,7 @@
 export type OnlineMethod = "bkash" | "bangla_qr";
 export type QrSettlesTo = "mobile_banking" | "bank";
-export type PayPart = "full" | "delivery";
+/** full = the whole order, delivery = the delivery charge, advance = any other amount the shop asked for. */
+export type PayPart = "full" | "delivery" | "advance";
 export type OnlinePayStatus = "waiting" | "submitted" | "received" | "not_found" | "switched_cod" | "cancelled";
 
 export interface OnlinePaymentSettings {
@@ -47,10 +48,18 @@ export interface OnlinePaymentRow {
   trxId: string | null;
   token: string;
   hasScreenshot: boolean;
+  /** The amount read from the screenshot, when it could be read. */
+  screenshotAmount: number | null;
   createdAt: string;
   part: PayPart;
   /** When the shop last confirmed, cancelled or moved it to cash on delivery. */
   reviewedAt: string | null;
+}
+
+/** Where a shopper pays for one unpaid online order, and how much is due now. */
+export interface PayLink {
+  href: string;
+  amount: number;
 }
 
 export type ReviewAction = "received" | "not_found" | "cod" | "cancel";

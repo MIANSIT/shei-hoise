@@ -2592,12 +2592,13 @@ CREATE TABLE IF NOT EXISTS "public"."order_online_payments" (
     -- The private part of the customer's payment page link.
     "token" uuid DEFAULT gen_random_uuid() NOT NULL UNIQUE,
     "method" text NOT NULL CHECK ("method" IN ('bkash', 'bangla_qr')),
-    "part" text NOT NULL CHECK ("part" IN ('full', 'delivery')),
+    "part" text NOT NULL CHECK ("part" IN ('full', 'delivery', 'advance')),
     "amount" numeric(10,2) NOT NULL,
     "status" text DEFAULT 'waiting' NOT NULL
         CHECK ("status" IN ('waiting', 'submitted', 'received', 'not_found', 'switched_cod', 'cancelled')),
     "trx_id" text,
     "screenshot_path" text,
+    "screenshot_amount" numeric(10,2),
     "submitted_at" timestamp with time zone,
     "reviewed_at" timestamp with time zone,
     "created_at" timestamp with time zone DEFAULT now() NOT NULL

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { getPayPage, submitPaymentProof, switchToCashOnDelivery, type PayResult } from "@/lib/queries/onlinePayment/customer";
 import type { OnlineMethod, PayPageData } from "@/lib/queries/onlinePayment/types";
 import { forgetPayment, rememberPayment } from "@/lib/utils/pendingPayment";
-import { readTrxId } from "@/lib/utils/readTrxId";
+import { mismatchedAmount, readScreenshot } from "@/lib/utils/readTrxId";
 import { useTranslation } from "@/lib/hook/useTranslation";
 import { useLocalNum } from "@/lib/hook/useLocalNum";
 
@@ -27,6 +27,9 @@ export function PayOrderView({ storeSlug, token, initial }: PayOrderViewProps) {
   const [trxId, setTrxId] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [reading, setReading] = useState<"idle" | "busy" | "ok" | "fail">("idle");
+  // The amount read from the screenshot, kept as a hint for the shop (and a gentle check for the shopper).
+  const [shotAmount, setShotAmount] = useState<number | null>(null);
+  const [wrongAmount, setWrongAmount] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -80,10 +83,16 @@ export function PayOrderView({ storeSlug, token, initial }: PayOrderViewProps) {
     if (!picked) return;
     setFile(picked);
     setReading("busy");
+    setShotAmount(null);
+    setWrongAmount(null);
     try {
-      const found = await readTrxId(picked);
+      const { trxId: found, amounts } = await readScreenshot(picked);
       if (found) setTrxId(found);
       setReading(found ? "ok" : "fail");
+      const off = mismatchedAmount(data.amount, amounts);
+      setWrongAmount(off);
+      // Send the amount that was read: the one that matches, or else the one that does not.
+      setShotAmount(off ?? (amounts.find((value) => Math.abs(value - data.amount) < 0.5) ?? null));
     } catch {
       setReading("fail");
     }
@@ -94,6 +103,7 @@ export function PayOrderView({ storeSlug, token, initial }: PayOrderViewProps) {
     form.set("trxId", trxId);
     form.set("method", shown);
     if (file) form.set("file", file);
+    if (file && shotAmount != null) form.set("shotAmount", String(shotAmount));
     return run(() => submitPaymentProof(token, form));
   };
 
@@ -213,6 +223,11 @@ export function PayOrderView({ storeSlug, token, initial }: PayOrderViewProps) {
         {reading !== "idle" && (
           <p role="status" className="text-xs text-muted-foreground">
             {reading === "busy" ? t.onlinePay.reading : reading === "ok" ? t.onlinePay.readOk : t.onlinePay.readFail}
+          </p>
+        )}
+        {wrongAmount != null && (
+          <p role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            {t.onlinePay.amountWarnCustomer.replace("{found}", n(wrongAmount)).replace("{need}", n(data.amount))}
           </p>
         )}
         <label className="block text-xs font-semibold">

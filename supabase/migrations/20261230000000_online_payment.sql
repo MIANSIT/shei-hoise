@@ -39,6 +39,15 @@ CREATE TABLE IF NOT EXISTS "public"."order_online_payments" (
     "created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 
+-- "advance" = any other amount the shop asks for on an existing order (besides the whole order or the delivery charge).
+ALTER TABLE "public"."order_online_payments" DROP CONSTRAINT IF EXISTS "order_online_payments_part_check";
+ALTER TABLE "public"."order_online_payments"
+    ADD CONSTRAINT "order_online_payments_part_check" CHECK ("part" IN ('full', 'delivery', 'advance'));
+
+-- The amount read from the shopper's screenshot: a hint for the shop when it differs from what the order needs.
+ALTER TABLE "public"."order_online_payments"
+    ADD COLUMN IF NOT EXISTS "screenshot_amount" numeric(10,2);
+
 CREATE INDEX IF NOT EXISTS "order_online_payments_store_status_idx"
     ON "public"."order_online_payments" ("store_id", "status");
 

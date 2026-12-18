@@ -54,6 +54,21 @@ function MethodChip({ method }: { method: OnlinePaymentRow["method"] }) {
   );
 }
 
+/** A small hint from the screenshot: amber when its amount differs from what the payment needs, green when it matches. */
+function AmountNote({ row }: { row: OnlinePaymentRow }) {
+  const t = useTranslation();
+  const n = useLocalNum();
+  if (row.screenshotAmount == null) return null;
+  if (Math.abs(row.screenshotAmount - row.amount) < 0.5) {
+    return <p className="text-xs font-medium text-emerald-700">✓ {t.onlinePay.amountMatchOk}</p>;
+  }
+  return (
+    <p role="alert" className="rounded-md bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-900">
+      ⚠ {t.onlinePay.amountWarnOwner.replace("{found}", n(row.screenshotAmount)).replace("{need}", n(row.amount))}
+    </p>
+  );
+}
+
 function OnlinePaymentsPage() {
   const t = useTranslation();
   const n = useLocalNum();
@@ -159,6 +174,16 @@ function OnlinePaymentsPage() {
     }
   };
 
+  // The customer's private pay link, to paste into any app (Messenger, SMS, WhatsApp Business and so on).
+  const copyPayLink = async (target: OnlinePaymentRow) => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/${slug}/pay/${target.token}`);
+      toast.success(t.onlinePay.linkCopied);
+    } catch {
+      toast.error(t.onlinePay.copy);
+    }
+  };
+
   const whatsAppLink = (row: OnlinePaymentRow) => {
     const link = `${window.location.origin}/${slug}/pay/${row.token}`;
     const message = t.onlinePay.linkMessage
@@ -215,6 +240,12 @@ function OnlinePaymentsPage() {
             <Button variant="outline" size="sm" disabled={busy} onClick={() => setCancelRow(row)}>
               {t.onlinePay.cancelOrder}
             </Button>
+            {slug && (
+              <Button variant="ghost" size="sm" onClick={() => copyPayLink(row)}>
+                <Copy className="mr-1 h-4 w-4" />
+                {t.onlinePay.copyLink}
+              </Button>
+            )}
             {slug && row.customerPhone && (
               <a
                 href={whatsAppLink(row)}
@@ -262,8 +293,9 @@ function OnlinePaymentsPage() {
             )}
           </p>
           <p className="text-xs text-muted-foreground">
-            {r.part === "delivery" ? t.onlinePay.partDelivery : t.onlinePay.partFull} · {when(r.reviewedAt ?? r.createdAt)}
+            {r.part === "delivery" ? t.onlinePay.partDelivery : r.part === "advance" ? t.onlinePay.partAdvance : t.onlinePay.partFull} · {when(r.reviewedAt ?? r.createdAt)}
           </p>
+          <AmountNote row={r} />
         </div>
       </div>
 
@@ -339,6 +371,7 @@ function OnlinePaymentsPage() {
                 )}
               </div>
 
+              <AmountNote row={proof.row} />
               {proof.row.trxId && (
                 <div className="flex items-center justify-between rounded-xl bg-muted px-3 py-2">
                   <span className="font-mono text-base font-semibold tracking-wide">{proof.row.trxId}</span>
