@@ -11,10 +11,11 @@ import { StoreSettingsCard } from "@/app/components/admin/dashboard/store-settin
 import { WhatsAppChatCard } from "@/app/components/admin/dashboard/store-settings/storeCard/WhatsAppChatCard";
 import { InvoiceOptionsCard } from "@/app/components/admin/dashboard/store-settings/storeCard/InvoiceOptionsCard";
 import { FacebookCatalogCard } from "@/app/components/admin/dashboard/store-settings/storeCard/FacebookCatalogCard";
+import { GoogleTagCard } from "@/app/components/admin/dashboard/store-settings/storeCard/GoogleTagCard";
 import { ShippingFeesCard } from "@/app/components/admin/dashboard/store-settings/storeCard/ShippingFeesCard";
 import { PoliciesCard } from "@/app/components/admin/dashboard/store-settings/storeCard/PoliciesCard";
 import { SheiSkeleton } from "@/app/components/ui/shei-skeleton";
-import { Store, Info, Settings, Truck, Shield, Facebook, Activity, MessageCircle } from "lucide-react";
+import { Store, Info, Settings, Truck, Shield, Facebook, Activity, MessageCircle, BarChart3 } from "lucide-react";
 
 import type {
   StoreData,
@@ -128,6 +129,7 @@ export default function StorePage() {
     { id: "tracking", label: t.admin.storeMgmtNavTracking, icon: <Activity className="h-3.5 w-3.5" /> },
     { id: "whatsapp-chat", label: t.admin.storeMgmtNavWhatsapp, icon: <MessageCircle className="h-3.5 w-3.5" /> },
     { id: "facebook-catalog", label: t.admin.storeMgmtNavFacebook, icon: <Facebook className="h-3.5 w-3.5" /> },
+    { id: "google-analytics", label: t.googleTag.navLabel, icon: <BarChart3 className="h-3.5 w-3.5" /> },
     { id: "shipping", label: t.admin.storeMgmtNavShipping, icon: <Truck className="h-3.5 w-3.5" /> },
     { id: "policies", label: t.admin.storeMgmtNavPolicies, icon: <Shield className="h-3.5 w-3.5" /> },
   ];
@@ -200,6 +202,9 @@ export default function StorePage() {
             />
             <div id="facebook-catalog" className="scroll-mt-20">
               <FacebookCatalogCard storeSlug={store.store_slug} />
+            </div>
+            <div id="google-analytics" className="scroll-mt-20">
+              <GoogleTagCard storeSlug={store.store_slug} />
             </div>
           </div>
         )}

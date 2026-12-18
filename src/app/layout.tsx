@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import Script from "next/script";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "./components/ui/sheiSonner/sonner"; // Import your custom Toaster
 import { CartProvider } from "@/lib/context/CartContext";
 import MotionProvider from "./components/motion/MotionProvider";
 import { AntdRegistry } from "@ant-design/nextjs-registry";
+import { PlatformGoogleTag } from "./components/common/PlatformGoogleTag";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -40,24 +40,8 @@ export default function RootLayout({
   return (
 <html lang='en' suppressHydrationWarning>
   <head>
-    {/* lazyOnload: loads once the browser is idle after the load event.
-        afterInteractive ran gtag (~100ms + a ~75ms timer task at 4x CPU
-        throttle) during hydration, right when shoppers first tap. The inline
-        dataLayer queue below records everything until the library arrives. */}
-    <Script
-      src='https://www.googletagmanager.com/gtag/js?id=GT-TXB8WH4D'
-      strategy='lazyOnload'
-    />
-    <Script id='google-analytics' strategy='lazyOnload'>
-      {`
-        window.dataLayer = window.dataLayer || [];
-        function gtag() {
-          window.dataLayer.push(arguments);
-        }
-        gtag('js', new Date());
-        gtag('config', 'GT-TXB8WH4D');
-      `}
-    </Script>
+    {/* Shei Hoise's own tag: platform pages only. Shop pages load the shop's own tag. */}
+    <PlatformGoogleTag />
   </head>
   <body
     suppressHydrationWarning

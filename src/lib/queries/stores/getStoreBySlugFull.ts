@@ -15,6 +15,8 @@ export interface StoreFull {
   contact_phone: string | null;
   business_address: string | null;
   facebook_pixel_id: string | null;
+  /** The shop's own Google tags. Null when not set, or before the columns exist. */
+  google_tag: StoreGoogleTag | null;
   is_active: boolean;
   social: {
     facebook_link: string | null;
@@ -22,6 +24,12 @@ export interface StoreFull {
     twitter_link: string | null;
     youtube_link: string | null;
   } | null;
+}
+
+export interface StoreGoogleTag {
+  analyticsId: string | null;
+  adsId: string | null;
+  adsPurchaseLabel: string | null;
 }
 
 const cache = new Map<string, { data: StoreFull | null; ts: number }>();
@@ -70,8 +78,10 @@ export async function getStoreBySlugFull(store_slug: string): Promise<StoreFull 
     return null;
   }
 
-  // fetch social + pixel settings in parallel
-  const [{ data: social }, { data: pixelSettings }] = await Promise.all([
+  // fetch social + pixel settings + Google tags in parallel. The Google tag
+  // columns are read on their own: if their migration has not been applied, only
+  // that select fails and the storefront still loads (without the tag).
+  const [{ data: social }, { data: pixelSettings }, { data: googleSettings }] = await Promise.all([
     supabase
       .from("store_social_media")
       .select("facebook_link, instagram_link, twitter_link, youtube_link")
@@ -82,11 +92,26 @@ export async function getStoreBySlugFull(store_slug: string): Promise<StoreFull 
       .select("facebook_pixel_id")
       .eq("store_id", store.id)
       .single(),
+    supabase
+      .from("store_settings")
+      .select("google_analytics_id, google_ads_id, google_ads_purchase_label")
+      .eq("store_id", store.id)
+      .maybeSingle(),
   ]);
+
+  const googleTag: StoreGoogleTag | null =
+    googleSettings && (googleSettings.google_analytics_id || googleSettings.google_ads_id)
+      ? {
+          analyticsId: googleSettings.google_analytics_id ?? null,
+          adsId: googleSettings.google_ads_id ?? null,
+          adsPurchaseLabel: googleSettings.google_ads_purchase_label ?? null,
+        }
+      : null;
 
   const full: StoreFull = {
     ...store,
     facebook_pixel_id: pixelSettings?.facebook_pixel_id ?? null,
+    google_tag: googleTag,
     social: social ?? null,
   };
 
