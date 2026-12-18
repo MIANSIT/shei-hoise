@@ -5,11 +5,13 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { authorizeForStore, BRANCH_SCOPE_ERROR, canUseBranch, logActivity } from "@/lib/permissions/server";
 import { adjustInventory } from "@/lib/queries/inventory/updateInventory";
 import type { ReturnToSupplierInput } from "./purchaseTypes";
+import { formatReturnNo } from "./supplierReturnTypes";
 
 /**
  * Returning goods to a supplier: the stock of each product goes down and the supplier's
  * account is credited (a "credit" ledger entry), so Accounts payable falls by what they credit.
  * No cost change (the remaining stock keeps its average cost) and no cash moves.
+ * The return and its products are kept (numbered per store) for the printed Return Memo.
  * Needs both the stock edit and supplier bills permissions.
  */
 
@@ -36,12 +38,12 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
  * Takes the goods out of stock and credits the supplier's account.
- * @returns the credit amount, or why it failed (stock already taken out is put back)
+ * @returns the credit amount and the saved return, or why it failed (stock already taken out is put back)
  */
 export async function returnToSupplier(
   storeId: string,
   input: ReturnToSupplierInput,
-): Promise<{ success: true; credit: number } | { success: false; error: string }> {
+): Promise<{ success: true; credit: number; returnId: string; returnNo: number } | { success: false; error: string }> {
   const taken: { productId: string; variantId: string | null; quantity: number }[] = [];
   const branch = (id: string | null | undefined) => id ?? null;
   try {
@@ -88,26 +90,29 @@ export async function returnToSupplier(
       taken.push({ productId: item.productId, variantId: item.variantId ?? null, quantity: item.quantity });
     }
 
-    const { error } = await supabaseAdmin.from("supplier_ledger").insert({
-      store_id: storeId,
-      supplier_id: v.supplierId,
-      kind: "credit",
-      amount: credit,
-      entry_date: v.date,
-      note: v.note || `Goods returned (${v.items.length} products)`,
-      branch_id: branch(v.branchId),
-      created_by: actor.userId,
+    // Saves the return, its products and the supplier's credit together.
+    const { data: saved, error } = await supabaseAdmin.rpc("save_supplier_return", {
+      p_store_id: storeId,
+      p_supplier_id: v.supplierId,
+      p_branch_id: branch(v.branchId),
+      p_date: v.date,
+      p_note: v.note ?? null,
+      p_items: v.items.map((i) => ({ product_id: i.productId, variant_id: i.variantId ?? null, quantity: i.quantity, unit_credit: unitCreditFor(i) })),
+      p_created_by: actor.userId,
     });
     if (error) throw new Error(error.message);
+    const { return_id: returnId, return_no: returnNo } = saved as { return_id: string; return_no: number };
+    // Saved: from here on the stock must stay out.
+    taken.length = 0;
 
     await logActivity(actor, {
       action: "stock.supplier",
       branchId: branch(v.branchId),
-      entityType: "supplier_ledger",
-      entityId: null,
-      summary: `Returned goods to ${(supplier as { name: string }).name}: credit ৳${credit}`,
+      entityType: "supplier_return",
+      entityId: returnId,
+      summary: `Returned goods to ${(supplier as { name: string }).name} (${formatReturnNo(returnNo)}): credit ৳${credit}`,
     });
-    return { success: true, credit };
+    return { success: true, credit, returnId, returnNo };
   } catch (error) {
     // Put back whatever was already taken out, so stock and the supplier's account stay in step.
     for (const t of taken) {

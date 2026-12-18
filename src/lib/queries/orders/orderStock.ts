@@ -23,15 +23,39 @@ export interface StockLine {
  * - release:  cancelled or returned before delivery — reserved → available
  * - finalize: delivered — the reservation is cleared, the stock has left
  * - restock:  returned after delivery — straight back to available
+ * - rehold:   a delivered order reopened — the hold comes back on reserved only; available was already reduced
+ *             when the order was placed, so it must not be reduced a second time
  */
-export type OrderStockOp = "reserve" | "release" | "finalize" | "restock";
+export type OrderStockOp = "reserve" | "release" | "finalize" | "restock" | "rehold";
 
 const SQL_OP: Record<OrderStockOp, { op: "reserve" | "take" | "finalize"; sign: 1 | -1 }> = {
   reserve: { op: "reserve", sign: 1 },
   release: { op: "reserve", sign: -1 },
   finalize: { op: "finalize", sign: 1 },
   restock: { op: "take", sign: -1 },
+  rehold: { op: "finalize", sign: -1 },
 };
+
+/**
+ * Which stock moves an order's status change needs. One rule for every screen that changes a status.
+ *  - open (pending, confirmed, shipped): stock is out of available and held as reserved
+ *  - delivered: stock is out of available, nothing is held
+ *  - closed (cancelled, returned): stock is back in available, nothing is held
+ * Moves between two states of the same kind need nothing.
+ */
+export function stockOpsForStatusChange(oldStatus: string, newStatus: string): OrderStockOp[] {
+  const kind = (s: string): "open" | "delivered" | "closed" =>
+    s === "delivered" ? "delivered" : s === "cancelled" || s === "returned" ? "closed" : "open";
+  const from = kind(oldStatus);
+  const to = kind(newStatus);
+  if (from === to) return [];
+  if (from === "open" && to === "delivered") return ["finalize"];
+  if (from === "open" && to === "closed") return ["release"];
+  if (from === "delivered" && to === "closed") return ["restock"];
+  if (from === "delivered" && to === "open") return ["rehold"];
+  if (from === "closed" && to === "open") return ["reserve"];
+  return ["reserve", "finalize"]; // closed -> delivered
+}
 
 async function callStockMove(
   orderId: string,
@@ -101,6 +125,35 @@ export async function moveOrderStock(
     return { success: false, error: errors.join("; ") };
   }
   return { success: true };
+}
+
+/**
+ * A courier exchange whose old items travel back with the courier: they go into stock once, when it is delivered.
+ * Does nothing for every other order, and before 20261222000000 is applied.
+ */
+export async function receiveExchangeReturns(orderId: string): Promise<void> {
+  // Claiming the flag first means a repeated "delivered" can't restock twice.
+  const { data: claimed } = await supabaseAdmin
+    .from("orders")
+    .update({ return_restock_pending: false })
+    .eq("id", orderId)
+    .eq("return_restock_pending", true)
+    .select("id");
+  if (!claimed?.length) return;
+
+  const { data } = await supabaseAdmin
+    .from("order_items")
+    .select("product_id, variant_id, quantity, return_of_item_id")
+    .eq("order_id", orderId)
+    .not("return_of_item_id", "is", null);
+  // A damaged item has a second, positive line that cancels the return out of stock.
+  const net = new Map<string, StockLine>();
+  for (const row of (data ?? []) as (StockLine & { return_of_item_id: string })[]) {
+    const line = net.get(row.return_of_item_id);
+    net.set(row.return_of_item_id, { ...row, quantity: (line?.quantity ?? 0) + row.quantity });
+  }
+  const back = [...net.values()].filter((l) => l.quantity < 0).map((l) => ({ ...l, quantity: -l.quantity }));
+  await moveOrderStock(orderId, back, "restock");
 }
 
 /**

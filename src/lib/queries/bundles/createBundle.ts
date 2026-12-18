@@ -7,6 +7,7 @@ import { ProductStatus } from "@/lib/types/enums";
 import { checkLimit } from "@/lib/utils/planFeatures";
 import { getStoreFeatureSubscription } from "@/lib/utils/getStoreFeatureSubscription";
 import { validateBundleOptionGroups } from "./validateBundleOptionGroups";
+import { mergeBundleItems } from "./mergeBundleItems";
 import { getAuthorizedStoreId } from "@/lib/permissions/server";
 
 /**
@@ -30,6 +31,7 @@ export async function createBundle(bundle: BundleType) {
   if (!bundle.bundle_items?.length)
     throw new Error("❌ Add at least one product to the bundle");
 
+  bundle = { ...bundle, bundle_items: mergeBundleItems(bundle.bundle_items) };
   validateBundleOptionGroups(bundle.bundle_items);
 
   // Plan limit check — a bundle still counts as a product against the quota.
@@ -90,7 +92,8 @@ export async function createBundle(bundle: BundleType) {
       .from("products")
       .insert({
         store_id: bundle.store_id,
-        category_id: bundle.category_id,
+        // category_id (the main one) is set from this by a database trigger.
+        category_ids: bundle.category_ids,
         name: bundle.name.trim(),
         slug: bundle.slug.trim(),
         description: bundle.description.trim(),
@@ -102,6 +105,7 @@ export async function createBundle(bundle: BundleType) {
         status: bundle.status ?? ProductStatus.ACTIVE,
         featured: bundle.featured,
         free_delivery: bundle.free_delivery ?? false,
+        available_until: bundle.available_until ?? null,
         product_type: "bundle",
       })
       .select("id")

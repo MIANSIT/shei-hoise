@@ -379,11 +379,18 @@ CREATE TABLE IF NOT EXISTS "public"."orders" (
     "courier" character varying(20),
     "whatsapp_notified_at" timestamp with time zone,
     "cash_received" numeric(10,2),
-    "order_date" date DEFAULT CURRENT_DATE NOT NULL,
+    -- [{method, amount}] when payment_method = 'split' (20261214000000), else NULL.
+    "payment_split" jsonb CONSTRAINT "orders_payment_split_array_check" CHECK ("payment_split" IS NULL OR jsonb_typeof("payment_split") = 'array'),
+    "order_date" date DEFAULT ((now() AT TIME ZONE 'Asia/Dhaka')::date) NOT NULL,
     "cod_settlement_id" uuid,
     "paid_at" timestamp with time zone,
     "membership_id" uuid REFERENCES "public"."customer_memberships"("id") ON DELETE SET NULL,
     "membership_discount" numeric(12,2) DEFAULT 0 NOT NULL,
+    -- A return / exchange order: where the items came back from (20261221000000).
+    "exchange_of_order_id" uuid REFERENCES "public"."orders"("id") ON DELETE SET NULL,
+    "exchange_of_order_number" text,
+    -- A courier exchange whose old items are not back in stock yet (20261222000000).
+    "return_restock_pending" boolean DEFAULT false NOT NULL,
     CONSTRAINT "orders_payment_status_check" CHECK ((("payment_status")::"text" = ANY (ARRAY[('pending'::character varying)::"text", ('paid'::character varying)::"text", ('failed'::character varying)::"text", ('refunded'::character varying)::"text"]))),
     CONSTRAINT "orders_status_check" CHECK ((("status")::"text" = ANY (ARRAY[('pending'::character varying)::"text", ('confirmed'::character varying)::"text", ('shipped'::character varying)::"text", ('delivered'::character varying)::"text", ('cancelled'::character varying)::"text", ('returned'::character varying)::"text"]))),
     CONSTRAINT "orders_fb_purchase_event_status_check" CHECK ((("fb_purchase_event_status")::"text" = ANY (ARRAY[('sent'::character varying)::"text", ('held'::character varying)::"text", ('suppressed'::character varying)::"text"])))
@@ -668,7 +675,7 @@ CREATE TABLE IF NOT EXISTS "public"."branch_stock_transfer_items" (
 --     updated_at); unique per store, branch and method. The earliest as_of_date is the day the new system started.
 --   investor_deals (id, store_id, partner_id -> money_partners, kind [loan|profit_share|payback], profit_share_pct
 --     (profit_share only), note, created_by, created_at)
---   investor_entries (id, store_id, deal_id, entry_type [put_in|repay|pay_back|profit_share_paid], amount, entry_date,
+--   investor_entries (id, store_id, deal_id, entry_type [put_in|previous_in|repay|pay_back|profit_share_paid|interest], amount, entry_date,
 --     pay_from [business|investor] (null for put_in), payment_method, branch_id, period_month 'YYYY-MM' (profit_share_paid
 --     only), note, created_by, created_at)
 --   Payments from the Investor account on expenses and supplier bills keep using paid_from = 'outside' + funder_id.
@@ -686,6 +693,16 @@ CREATE TABLE IF NOT EXISTS "public"."branch_stock_transfer_items" (
 --   stock_movements."purchase_id" uuid  (all optional; old rows untouched)
 --   receive_purchase(...) adds stock, sets weighted-average cost, adds the bill and any
 --     "paid now" payment in one transaction. service_role only.
+
+-- Invoice price — 20261209000000_order_item_invoice_price.sql:
+--   order_items."invoice_unit_price" numeric(10,2) NULL — the per-unit price printed on the invoice when a
+--   Quick Sale line was sold at a changed MRP. unit_price keeps the product's own price; the difference
+--   ((invoice_unit_price - unit_price) * quantity) is part of orders.additional_charges.
+
+-- Order line cost — 20261205000000_order_line_cost_snapshot.sql. Triggers only: fill_order_item_cost (BEFORE INSERT on
+--   order_items fills a missing cost_price from the variant or product TP), backfill_order_costs_from_product / _variant
+--   (AFTER UPDATE OF tp_price: a TP added where there was none fills old lines of that product or variant that have no
+--   cost, closed months skipped, never blocks the TP save).
 
 -- Month close — 20261120000000_add_period_closes.sql. One new table:
 --   period_closes(id, store_id, branch_id NULL = whole store, period_start, period_end,
@@ -902,6 +919,11 @@ CREATE TABLE IF NOT EXISTS "public"."products" (
     "tp_price" numeric,
     "free_delivery" boolean DEFAULT false NOT NULL,
     "sort_order" integer,
+    -- Offer end date: expire_ended_products() (pg_cron, every minute) sets an active product inactive once it passes (migration 20261228000000).
+    "available_until" timestamptz,
+    -- Every category the product sits in, main one first; category_id mirrors
+    -- category_ids[1] (see migration 20261210000000).
+    "category_ids" uuid[] DEFAULT '{}' NOT NULL,
     CONSTRAINT "products_status_check" CHECK ((("status")::"text" = ANY (ARRAY[('draft'::character varying)::"text", ('active'::character varying)::"text", ('inactive'::character varying)::"text", ('archived'::character varying)::"text"])))
 );
 
@@ -1027,6 +1049,8 @@ CREATE TABLE IF NOT EXISTS "public"."store_hero_slides" (
     "button_link" "text",
     "button_position" "text",
     "button_position_mobile" "text",
+    "mobile_image_url" "text",
+    "ends_at" timestamp with time zone,
     "button_new_tab" boolean DEFAULT false NOT NULL,
     "sort_order" integer DEFAULT 0 NOT NULL,
     "is_active" boolean DEFAULT true NOT NULL,
@@ -1122,7 +1146,8 @@ CREATE TABLE IF NOT EXISTS "public"."store_social_media" (
     "twitter_link" "text",
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "youtube_link" "text",
-    "updated_at" timestamp with time zone DEFAULT "now"()
+    "updated_at" timestamp with time zone DEFAULT "now"(),
+    "links" "jsonb"
 );
 
 
@@ -1165,6 +1190,9 @@ CREATE TABLE IF NOT EXISTS "public"."stores" (
     "banner_url" "text",
     "contact_email" character varying(255),
     "contact_phone" character varying(20),
+    "whatsapp_number" character varying(20),
+    "whatsapp_chat_enabled" boolean DEFAULT true NOT NULL,
+    "invoice_show_previous_due" boolean DEFAULT false NOT NULL,
     "business_address" "text",
     "business_license" character varying(100),
     "tax_id" character varying(50),
@@ -1638,6 +1666,14 @@ CREATE INDEX "idx_expenses_category_id" ON "public"."expenses" USING "btree" ("c
 
 
 
+CREATE INDEX IF NOT EXISTS "order_items_order_id_idx" ON "public"."order_items" USING "btree" ("order_id");
+
+
+
+CREATE INDEX IF NOT EXISTS "orders_store_id_created_at_idx" ON "public"."orders" USING "btree" ("store_id", "created_at" DESC);
+
+
+
 CREATE INDEX "idx_expenses_date" ON "public"."expenses" USING "btree" ("expense_date");
 
 
@@ -1651,6 +1687,79 @@ CREATE INDEX "idx_expenses_user_id" ON "public"."expenses" USING "btree" ("store
 
 
 CREATE INDEX "idx_products_store_id_sort_order" ON "public"."products" USING "btree" ("store_id", "sort_order");
+
+CREATE INDEX "products_category_ids_gin_idx" ON "public"."products" USING "gin" ("category_ids");
+
+CREATE OR REPLACE FUNCTION "public"."sync_product_category_ids"()
+RETURNS trigger
+LANGUAGE plpgsql
+SET "search_path" TO 'public'
+AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF cardinality(NEW.category_ids) = 0 AND NEW.category_id IS NOT NULL THEN
+      NEW.category_ids := ARRAY[NEW.category_id];
+    END IF;
+  ELSIF NEW.category_ids IS DISTINCT FROM OLD.category_ids THEN
+    NULL; -- the list was written: it is the source of truth
+  ELSIF NEW.category_id IS DISTINCT FROM OLD.category_id THEN
+    -- Only the main category was written (older code): swap it in, keep the rest.
+    NEW.category_ids :=
+      (CASE WHEN NEW.category_id IS NULL THEN '{}'::uuid[] ELSE ARRAY[NEW.category_id] END)
+      || array_remove(array_remove(OLD.category_ids, OLD.category_id), NEW.category_id);
+  ELSE
+    RETURN NEW;
+  END IF;
+
+  NEW.category_ids := COALESCE((
+    SELECT array_agg(c ORDER BY pos)
+      FROM (SELECT c, min(ord) AS pos
+              FROM unnest(NEW.category_ids) WITH ORDINALITY AS u(c, ord)
+             WHERE c IS NOT NULL
+             GROUP BY c) s
+  ), '{}'::uuid[]);
+  NEW.category_id := NEW.category_ids[1];
+
+  IF EXISTS (
+    SELECT 1 FROM unnest(NEW.category_ids) AS c
+     WHERE NOT EXISTS (
+       SELECT 1 FROM public.categories k WHERE k.id = c AND k.store_id = NEW.store_id
+     )
+  ) THEN
+    RAISE EXCEPTION 'A selected category does not belong to this store. Refresh the page and choose the categories again.'
+      USING ERRCODE = '23503';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS "products_sync_category_ids" ON "public"."products";
+CREATE TRIGGER "products_sync_category_ids"
+  BEFORE INSERT OR UPDATE OF "category_ids", "category_id" ON "public"."products"
+  FOR EACH ROW EXECUTE FUNCTION "public"."sync_product_category_ids"();
+
+-- A deleted category drops out of every product that listed it. (A product's
+-- main category still can't be deleted — products_category_id_fkey blocks
+-- that exactly as before.)
+CREATE OR REPLACE FUNCTION "public"."remove_deleted_category_from_products"()
+RETURNS trigger
+LANGUAGE plpgsql
+SET "search_path" TO 'public'
+AS $$
+BEGIN
+  UPDATE public.products
+     SET category_ids = array_remove(category_ids, OLD.id)
+   WHERE store_id = OLD.store_id
+     AND category_ids @> ARRAY[OLD.id];
+  RETURN OLD;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS "categories_remove_from_products" ON "public"."categories";
+CREATE TRIGGER "categories_remove_from_products"
+  AFTER DELETE ON "public"."categories"
+  FOR EACH ROW EXECUTE FUNCTION "public"."remove_deleted_category_from_products"();
 
 
 
@@ -2443,3 +2552,77 @@ DROP TRIGGER IF EXISTS "store_customers_normalize_phone" ON "public"."store_cust
 CREATE TRIGGER "store_customers_normalize_phone"
   BEFORE INSERT OR UPDATE OF "phone" ON "public"."store_customers"
   FOR EACH ROW EXECUTE FUNCTION "public"."store_customers_normalize_phone"();
+
+-- Returns to suppliers (see migration 20261218000000):
+--   supplier_returns (id, store_id, branch_id, supplier_id, return_no per store, return_date, total, note)
+--   supplier_return_items (return_id, product_id, variant_id, product_name, variant_name, quantity, unit_credit)
+--   supplier_ledger."supplier_return_id" links the 'credit' entry to its return
+--   save_supplier_return(...) writes the return, its lines and the credit in one transaction. service_role only.
+
+-- Stock transfers (see migration 20261219000000):
+--   branch_stock_transfer_items."sent_quantity" set when fewer arrived than were sent ("quantity" = what arrived)
+--   update_branch_transfer_draft(...) edits a draft; set_branch_transfer_received_quantity(...) returns the
+--     missing units to the sending branch. Both service_role only.
+
+-- Gift order lines (see migration 20261220000000):
+--   order_items."gift_unit_price" numeric(10,2): set = a free gift (unit_price 0); holds the usual price.
+
+-- Bundle cost (see migration 20261229000000): get_profit_loss_accrual / get_profit_loss_report ignore the cost and
+-- the "no TP" flag on a bundle line that has items under it; the items carry the cost.
+
+
+-- Online payment (20261230000000)
+CREATE TABLE IF NOT EXISTS "public"."store_online_payment" (
+    "store_id" uuid PRIMARY KEY REFERENCES "public"."stores"("id") ON DELETE CASCADE,
+    "bkash_enabled" boolean DEFAULT false NOT NULL,
+    "bkash_number" text,
+    "bkash_type" text DEFAULT 'merchant' NOT NULL CHECK ("bkash_type" IN ('merchant', 'personal')),
+    "qr_enabled" boolean DEFAULT false NOT NULL,
+    "qr_url" text,
+    "qr_name" text,
+    "allow_delivery_only" boolean DEFAULT true NOT NULL,
+    "cod_enabled" boolean DEFAULT true NOT NULL,
+    "qr_settles_to" text DEFAULT 'mobile_banking' NOT NULL CHECK ("qr_settles_to" IN ('mobile_banking', 'bank')),
+    "updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "public"."order_online_payments" (
+    "order_id" uuid PRIMARY KEY REFERENCES "public"."orders"("id") ON DELETE CASCADE,
+    "store_id" uuid NOT NULL REFERENCES "public"."stores"("id") ON DELETE CASCADE,
+    -- The private part of the customer's payment page link.
+    "token" uuid DEFAULT gen_random_uuid() NOT NULL UNIQUE,
+    "method" text NOT NULL CHECK ("method" IN ('bkash', 'bangla_qr')),
+    "part" text NOT NULL CHECK ("part" IN ('full', 'delivery', 'advance')),
+    "amount" numeric(10,2) NOT NULL,
+    "status" text DEFAULT 'waiting' NOT NULL
+        CHECK ("status" IN ('waiting', 'submitted', 'received', 'not_found', 'switched_cod', 'cancelled')),
+    "trx_id" text,
+    "screenshot_path" text,
+    "screenshot_amount" numeric(10,2),
+    "submitted_at" timestamp with time zone,
+    "reviewed_at" timestamp with time zone,
+    "created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS "order_online_payments_store_status_idx"
+    ON "public"."order_online_payments" ("store_id", "status");
+
+-- One transaction ID pays for one order in a shop.
+CREATE UNIQUE INDEX IF NOT EXISTS "order_online_payments_trx_uidx"
+    ON "public"."order_online_payments" ("store_id", "trx_id")
+    WHERE "trx_id" IS NOT NULL AND "status" IN ('submitted', 'received');
+
+-- Read and written only by the server (service role): no policies on purpose.
+ALTER TABLE "public"."store_online_payment" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."order_online_payments" ENABLE ROW LEVEL SECURITY;
+GRANT ALL ON "public"."store_online_payment", "public"."order_online_payments" TO service_role;
+
+-- Which "What's new" notes an owner has already seen (shown once per owner).
+CREATE TABLE IF NOT EXISTS "public"."dashboard_updates_seen" (
+    "user_id" uuid NOT NULL,
+    "update_id" text NOT NULL,
+    "seen_at" timestamp with time zone DEFAULT now() NOT NULL,
+    PRIMARY KEY ("user_id", "update_id")
+);
+ALTER TABLE "public"."dashboard_updates_seen" ENABLE ROW LEVEL SECURITY;
+GRANT ALL ON "public"."dashboard_updates_seen" TO service_role;

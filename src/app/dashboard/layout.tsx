@@ -3,7 +3,9 @@
 import React, { useState, useEffect, useRef } from "react";
 // import Image from "next/image";
 import Sidebar from "../components/admin/sidebar/Sidebar";
+import MobileBottomNav from "../components/admin/sidebar/MobileBottomNav";
 import SidebarProfile from "../components/admin/sidebar/SidebarProfile";
+import { HeaderSearch } from "../components/admin/common/HeaderSearch";
 import Breadcrumb from "@/app/components/admin/common/Breadcrumb";
 import { Toaster } from "@/app/components/ui/sheiSonner/sonner";
 import { Moon, PanelLeft, Sun, ArrowUp } from "lucide-react";
@@ -29,6 +31,7 @@ import AccessRestricted from "@/app/components/admin/StoreStatus/AccessRestricte
 import SubscriptionLocked from "@/app/components/admin/StoreStatus/SubscriptionLocked";
 import GracePeriodBanner from "@/app/components/admin/StoreStatus/GracePeriodBanner";
 import SetupChecklistBanner from "@/app/components/admin/common/SetupChecklistBanner";
+import { WhatsNewDialog } from "@/app/components/admin/common/WhatsNewDialog";
 import { onStoreSetupCompleted, onStoreSetupProgress } from "@/lib/utils/storeSetupEvent";
 import { getStoreSubscription, type StoreSubscription } from "@/lib/queries/subscription/getStoreSubscription";
 import { getSubscriptionAccessState } from "@/lib/utils/subscriptionAccess";
@@ -445,32 +448,40 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         <div className="h-screen flex flex-col overflow-x-hidden">
           {/* Header */}
           <header
-            className="flex flex-wrap items-center justify-between gap-2 p-1 shadow-md sticky top-0 z-50 shrink-0"
+            className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1.5 py-1.5 shadow-md sticky top-0 z-50 shrink-0"
             style={{
               background: "var(--card)",
               color: "var(--card-foreground)",
             }}
           >
-            <div className="flex items-center gap-2 px-2 min-w-0">
-              <h1 className="text-lg font-bold truncate max-w-[45vw] sm:max-w-[50vw]">
+            <div className="flex items-center gap-2 min-w-0 flex-1 sm:flex-none px-1">
+              {/* Phones open the menu from the bottom tab bar, so the button is only for the desktop sidebar. */}
+              {!isMobile && (
+                <button
+                  onClick={handleSidebarToggle}
+                  aria-label={t.admin.menu}
+                  className="p-2 rounded hover:opacity-70 transition-transform duration-300 shrink-0"
+                  style={{ background: "var(--muted)" }}
+                >
+                  <PanelLeft
+                    className={`w-5 h-5 transition-transform duration-300 ${
+                      !isSidebarOpen ? "rotate-0" : "rotate-180"
+                    }`}
+                  />
+                </button>
+              )}
+
+              <h1 className="text-lg font-extrabold tracking-tight leading-none truncate sm:max-w-[50vw]">
                 {store?.store_name ? `${store.store_name} ` : t.admin.dashboardFallback}
               </h1>
-
-              <button
-                onClick={handleSidebarToggle}
-                className="p-2 rounded hover:opacity-70 transition-transform duration-300 shrink-0"
-                style={{ background: "var(--muted)" }}
-              >
-                <PanelLeft
-                  className={`w-5 h-5 transition-transform duration-300 ${
-                    isMobile || !isSidebarOpen ? "rotate-0" : "rotate-180"
-                  }`}
-                />
-              </button>
             </div>
 
+            <HeaderSearch />
+
             <div className="flex items-center gap-2 sm:gap-4 shrink-0">
-              <BranchSwitcher />
+              <div className="hidden sm:block">
+                <BranchSwitcher />
+              </div>
               <LanguageSwitcher />
               {/* Theme toggle button */}
               <button
@@ -494,6 +505,11 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
 
               {/* User profile + logout */}
               <SidebarProfile />
+            </div>
+
+            {/* Phones: the branch picker gets its own row (nothing shows when the store has no branches). */}
+            <div className="order-last w-full sm:hidden empty:hidden">
+              <BranchSwitcher />
             </div>
           </header>
 
@@ -552,6 +568,8 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
             >
               <Toaster position="top-right" />
 
+              {!isStaff && <WhatsNewDialog />}
+
               {accessState.state === "grace" && (
                 <GracePeriodBanner daysLeftInGrace={accessState.daysLeftInGrace} />
               )}
@@ -577,7 +595,8 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
               </div>
 
               <div
-                className="flex-1 p-3 bg-background"
+                // On phones the fixed tab bar covers the bottom ~64px, so leave room for it.
+                className={`flex-1 p-3 bg-background ${isMobile ? "pb-24" : ""}`}
                 ref={mainContentRef}
               >
                 <StaffAccessGuard>{children}</StaffAccessGuard>
@@ -585,11 +604,13 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
             </main>
           </div>
 
+          {isMobile && <MobileBottomNav onOpenMenu={() => setMobileDrawerOpen(true)} />}
+
           {/* Back to Top Button - Only visible after scrolling down */}
           {showBackToTop && (
             <button
               onClick={scrollToTop}
-              className="fixed bottom-4 right-2 p-4 rounded-full shadow-2xl hover:shadow-xl transition-all duration-300 hover:scale-110"
+              className={`fixed ${isMobile ? "bottom-20" : "bottom-4"} right-2 p-4 rounded-full shadow-2xl hover:shadow-xl transition-all duration-300 hover:scale-110`}
               style={{
                 background: "#3b82f6",
                 color: "#ffffff",

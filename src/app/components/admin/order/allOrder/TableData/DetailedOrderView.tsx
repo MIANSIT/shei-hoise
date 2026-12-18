@@ -1,5 +1,7 @@
 "use client";
 
+import { printableLines, returnedName } from "@/lib/utils/exchange";
+import { groupBundleLines } from "@/lib/utils/bundleLines";
 import React, { useState } from "react";
 import { App } from "antd";
 import { StoreOrder } from "@/lib/types/order";
@@ -131,7 +133,11 @@ const DetailedOrderView: React.FC<Props> = ({ order, paidAmount = 0 }) => {
     </div>
   );
 
-  const totalSavings = order.order_items.reduce((sum, item) => {
+  const items = printableLines(order.order_items);
+  // A bundle is one item; what is inside it is listed under it.
+  const groups = groupBundleLines(items);
+  const totalSavings = items.reduce((sum, item) => {
+    if (item.gift_unit_price != null || item.quantity < 0) return sum;
     const basePrice = item.variant_details?.base_price ?? item.unit_price;
     const finalPrice = item.variant_details?.discounted_price ?? item.discounted_price ?? basePrice;
     return finalPrice < basePrice ? sum + (basePrice - finalPrice) * item.quantity : sum;
@@ -155,19 +161,30 @@ const DetailedOrderView: React.FC<Props> = ({ order, paidAmount = 0 }) => {
         <Section
           title={t.admin.odItems}
           icon={<Package size={15} />}
-          aside={t.admin.odItemsCount.replace("{n}", n(order.order_items.length))}
+          aside={t.admin.odItemsCount.replace("{n}", n(groups.length))}
         >
           <ul className="m-0 list-none divide-y divide-border p-0">
-            {(showAllItems ? order.order_items : order.order_items.slice(0, VISIBLE_ITEMS)).map((item) => {
+            {(showAllItems ? groups : groups.slice(0, VISIBLE_ITEMS)).map(({ item, parts }) => {
               const variant = item.variant_details;
-              const basePrice = variant?.base_price ?? item.unit_price;
-              const finalPrice = variant?.discounted_price ?? item.discounted_price ?? basePrice;
+              const gift = item.gift_unit_price != null;
+              // A returned line shows what was credited for it, not today's list price.
+              const returned = item.quantity < 0;
+              const basePrice = gift
+                ? Number(item.gift_unit_price)
+                : returned
+                  ? item.unit_price
+                  : (variant?.base_price ?? item.unit_price);
+              const finalPrice = gift
+                ? 0
+                : returned
+                  ? item.unit_price
+                  : (variant?.discounted_price ?? item.discounted_price ?? basePrice);
               const hasDiscount = finalPrice < basePrice;
               const sku = item.variant_sku || item.product_sku || "";
               return (
                 <li key={item.id} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
                   <div className="min-w-0">
-                    <div className="wrap-break-word text-sm font-medium text-foreground">{item.product_name}</div>
+                    <div className="wrap-break-word text-sm font-medium text-foreground">{returnedName(item.product_name, item)}</div>
                     {(variant || sku) && (
                       <div className="mt-0.5 text-xs text-muted-foreground">
                         {[variant?.variant_name, sku && `${t.admin.odSku}: ${sku}`].filter(Boolean).join(" · ")}
@@ -178,10 +195,15 @@ const DetailedOrderView: React.FC<Props> = ({ order, paidAmount = 0 }) => {
                       <span className={`font-semibold ${hasDiscount ? "text-emerald-600 dark:text-emerald-400" : "text-foreground"}`}>
                         {money(finalPrice)}
                       </span>
+                      {gift && (
+                        <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                          {t.admin.giftTag}
+                        </span>
+                      )}
                       <span className="rounded-md bg-muted px-1.5 py-0.5 font-semibold text-foreground">
                         × {n(item.quantity)}
                       </span>
-                      {isDelivered && (
+                      {isDelivered && !returned && (
                         <button
                           type="button"
                           onClick={() => handleGetReviewLink(item.id, item.product_id)}
@@ -193,6 +215,25 @@ const DetailedOrderView: React.FC<Props> = ({ order, paidAmount = 0 }) => {
                         </button>
                       )}
                     </div>
+                    {parts.length > 0 && (
+                      <div className="mt-2 border-l-2 border-border pl-3 text-xs">
+                        <div className="font-semibold text-muted-foreground">{t.admin.odIncludes}</div>
+                        <ul className="m-0 list-none space-y-1 p-0">
+                          {parts.map((part) => {
+                            const partSku = part.variant_sku || part.product_sku || "";
+                            return (
+                              <li key={part.id} className="mt-1 flex items-start justify-between gap-3">
+                                <span className="min-w-0 wrap-break-word text-foreground">
+                                  {part.product_name}
+                                  {partSku && <span className="text-muted-foreground"> · {t.admin.odSku}: {partSku}</span>}
+                                </span>
+                                <span className="shrink-0 font-semibold text-foreground">× {n(part.quantity)}</span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    )}
                   </div>
                   <div className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
                     {money(finalPrice * item.quantity)}
@@ -201,7 +242,7 @@ const DetailedOrderView: React.FC<Props> = ({ order, paidAmount = 0 }) => {
               );
             })}
           </ul>
-          {order.order_items.length > VISIBLE_ITEMS && (
+          {groups.length > VISIBLE_ITEMS && (
             <button
               type="button"
               onClick={() => setShowAllItems((open) => !open)}
@@ -209,7 +250,7 @@ const DetailedOrderView: React.FC<Props> = ({ order, paidAmount = 0 }) => {
             >
               {showAllItems
                 ? t.admin.odShowFewer
-                : t.admin.odShowAllItems.replace("{n}", n(order.order_items.length))}
+                : t.admin.odShowAllItems.replace("{n}", n(groups.length))}
             </button>
           )}
         </Section>

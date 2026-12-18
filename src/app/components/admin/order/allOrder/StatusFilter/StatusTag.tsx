@@ -33,6 +33,7 @@ const statusColors: Record<StatusType, string> = {
   other: "geekblue",
   "inside dhaka": "geekblue",
   "outside dhaka": "volcano",
+  "in shop": "green",
 
   // Payment methods
   cod: "magenta",
@@ -41,6 +42,7 @@ const statusColors: Record<StatusType, string> = {
   card: "purple",
   bank_transfer: "gold",
   mobile_banking: "lime",
+  split: "cyan",
 };
 
 
@@ -65,6 +67,7 @@ const statusLabels: Record<StatusType, string> = {
   other: "Other",
   "inside dhaka": "Inside Dhaka",
   "outside dhaka": "Outside Dhaka",
+  "in shop": "In shop",
 
   // Payment methods
   cod: "COD",
@@ -73,6 +76,7 @@ const statusLabels: Record<StatusType, string> = {
   card: "Card",
   bank_transfer: "Bank Transfer",
   mobile_banking: "Mobile Banking",
+  split: "Split",
 };
 
 

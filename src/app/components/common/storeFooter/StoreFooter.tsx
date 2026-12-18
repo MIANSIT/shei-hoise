@@ -6,14 +6,14 @@ import Image from "next/image";
 import { supabase } from "@/lib/supabase";
 import { useTranslation } from "@/lib/hook/useTranslation";
 import { fbq, FbEvent } from "@/lib/utils/fbPixel";
+import { SocialIcon } from "@/app/components/common/SocialIcon";
 import {
-  FaFacebookF,
-  FaInstagram,
-  FaTwitter,
-  FaYoutube,
-  FaLinkedinIn,
-  FaTiktok,
-} from "react-icons/fa";
+  getPlatform,
+  socialLinkName,
+  socialLinksFromRow,
+  type SocialLink,
+  type SocialRow,
+} from "@/lib/social/socialPlatforms";
 import { FiMail, FiPhone, FiMapPin } from "react-icons/fi";
 
 export type StoreFooterProps = {
@@ -28,14 +28,7 @@ export type StoreFooterProps = {
   contactPhone?: string;
   contactAddress?: string;
   aboutLink?: string;
-  socialLinks?: {
-    facebook?: string;
-    instagram?: string;
-    twitter?: string;
-    youtube?: string;
-    linkedin?: string;
-    tiktok?: string;
-  };
+  socialLinks?: SocialLink[];
   bottomLinks: { label: string; href: string }[];
   newsletterCTA?: {
     title: string;
@@ -87,105 +80,56 @@ export default function StoreFooter({
 
   // The storefront layout is cached, so the server-rendered links can be stale.
   // Refetch them live in the browser; the cached props are just the first paint.
-  const [liveLinks, setLiveLinks] = useState<StoreFooterProps["socialLinks"]>();
+  const [liveLinks, setLiveLinks] = useState<SocialLink[]>();
   useEffect(() => {
     if (!storeId) return;
     let cancelled = false;
-    supabase
-      .from("store_social_media")
-      .select("facebook_link, instagram_link, twitter_link, youtube_link")
-      .eq("store_id", storeId)
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (cancelled || error) return;
-        setLiveLinks({
-          facebook: data?.facebook_link?.trim() || undefined,
-          instagram: data?.instagram_link?.trim() || undefined,
-          twitter: data?.twitter_link?.trim() || undefined,
-          youtube: data?.youtube_link?.trim() || undefined,
-        });
-      });
+    const load = async () => {
+      // "links" may not exist yet on a database that has not had its update applied.
+      const full = await supabase
+        .from("store_social_media")
+        .select("links, facebook_link, instagram_link, twitter_link, youtube_link")
+        .eq("store_id", storeId)
+        .maybeSingle();
+      const result = full.error
+        ? await supabase
+            .from("store_social_media")
+            .select("facebook_link, instagram_link, twitter_link, youtube_link")
+            .eq("store_id", storeId)
+            .maybeSingle()
+        : full;
+      if (cancelled || result.error) return;
+      setLiveLinks(socialLinksFromRow(result.data as SocialRow | null));
+    };
+    void load();
     return () => {
       cancelled = true;
     };
   }, [storeId]);
 
-  const socialLinks = liveLinks ?? initialSocialLinks;
-  const hasSocialLinks = !!socialLinks && Object.values(socialLinks).some(Boolean);
+  const socialLinks = liveLinks ?? initialSocialLinks ?? [];
+  const hasSocialLinks = socialLinks.length > 0;
   const renderSocialIcons = () => (
-    <div className="flex gap-3">
-      {socialLinks?.facebook && (
+    <div className="flex flex-wrap gap-3">
+      {socialLinks.map((link) => (
         <Link
-          href={socialLinks.facebook}
+          key={`${link.platform}-${link.url}`}
+          href={link.url}
           target="_blank"
-          aria-label="Facebook"
+          rel="noopener noreferrer"
+          aria-label={socialLinkName(link)}
+          title={socialLinkName(link)}
           className="group relative"
+          style={{ ["--social-brand" as string]: getPlatform(link.platform).color } as React.CSSProperties}
         >
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-linear-to-br from-gray-100 to-white border border-gray-200 shadow-sm group-hover:shadow-md group-hover:scale-105 transition-all duration-300 dark:from-gray-800 dark:to-gray-900 dark:border-gray-700">
-            <FaFacebookF className="text-primary group-hover:text-[#1877F2]  dark:group-hover:text-[#1877F2]" />
+            <SocialIcon
+              platform={link.platform}
+              className="text-primary transition-colors group-hover:[color:var(--social-brand)]"
+            />
           </span>
         </Link>
-      )}
-      {socialLinks?.instagram && (
-        <Link
-          href={socialLinks.instagram}
-          target="_blank"
-          aria-label="Instagram"
-          className="group relative"
-        >
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-linear-to-br from-gray-100 to-white border border-gray-200 shadow-sm group-hover:shadow-md group-hover:scale-105 transition-all duration-300 dark:from-gray-800 dark:to-gray-900 dark:border-gray-700">
-            <FaInstagram className="text-primary group-hover:text-[#E4405F]  dark:group-hover:text-[#E4405F]" />
-          </span>
-        </Link>
-      )}
-      {socialLinks?.twitter && (
-        <Link
-          href={socialLinks.twitter}
-          target="_blank"
-          aria-label="Twitter"
-          className="group relative"
-        >
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-linear-to-br from-gray-100 to-white border border-gray-200 shadow-sm group-hover:shadow-md group-hover:scale-105 transition-all duration-300 dark:from-gray-800 dark:to-gray-900 dark:border-gray-700">
-            <FaTwitter className="text-primary group-hover:text-[#1DA1F2]  dark:group-hover:text-[#1DA1F2]" />
-          </span>
-        </Link>
-      )}
-      {socialLinks?.youtube && (
-        <Link
-          href={socialLinks.youtube}
-          target="_blank"
-          aria-label="YouTube"
-          className="group relative"
-        >
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-linear-to-br from-gray-100 to-white border border-gray-200 shadow-sm group-hover:shadow-md group-hover:scale-105 transition-all duration-300 dark:from-gray-800 dark:to-gray-900 dark:border-gray-700">
-            <FaYoutube className="text-primary group-hover:text-[#FF0000]  dark:group-hover:text-[#FF0000]" />
-          </span>
-        </Link>
-      )}
-      {socialLinks?.linkedin && (
-        <Link
-          href={socialLinks.linkedin}
-          target="_blank"
-          aria-label="LinkedIn"
-          className="group relative"
-        >
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-linear-to-br from-gray-100 to-white border border-gray-200 shadow-sm group-hover:shadow-md group-hover:scale-105 transition-all duration-300 dark:from-gray-800 dark:to-gray-900 dark:border-gray-700">
-            <FaLinkedinIn className="text-footer-foreground/70 group-hover:text-[#0077B5] dark:group-hover:text-[#0077B5]" />
-          </span>
-        </Link>
-      )}
-      {socialLinks?.tiktok && (
-        <Link
-          href={socialLinks.tiktok}
-          target="_blank"
-          aria-label="TikTok"
-          className="group relative"
-        >
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-linear-to-br from-gray-100 to-white border border-gray-200 shadow-sm group-hover:shadow-md group-hover:scale-105 transition-all duration-300 dark:from-gray-800 dark:to-gray-900 dark:border-gray-700">
-            <FaTiktok className="text-primary group-hover:text-[#000000] dark:group-hover:text-[#000000]" />
-          </span>
-        </Link>
-      )}
+      ))}
     </div>
   );
 

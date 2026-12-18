@@ -58,14 +58,15 @@ export default function AllStores() {
   return (
     <section className="py-12 md:py-16 px-3 bg-muted/10">
       <div className="container mx-auto text-center mb-12 md:mb-16">
-        <m.h2
+        {/* The page's only H1 — this component renders the whole /stores page. */}
+        <m.h1
           initial={{ opacity: 0, y: 40 }}
           whileInView={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
           className="text-3xl md:text-4xl font-bold mb-4"
         >
           Featured Stores
-        </m.h2>
+        </m.h1>
         <m.p
           initial={{ opacity: 0, y: 40 }}
           whileInView={{ opacity: 1, y: 0 }}

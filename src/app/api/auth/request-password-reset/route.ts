@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { RequestPasswordResetSchema } from "@/lib/schema/auth";
 import { generateResetToken } from "@/lib/utils/passwordResetToken";
 import { sendPasswordResetEmail } from "@/lib/email/passwordResetEmail";
+import { getClientIp, rateLimit, tooManyRequests } from "@/lib/utils/rateLimit";
 
 const GENERIC_RESPONSE = {
   message: "If an account exists for that email, a reset link has been sent.",
@@ -11,8 +12,16 @@ const GENERIC_RESPONSE = {
 
 export async function POST(req: NextRequest) {
   try {
+    // Each request sends an email: cap per IP, and per address so one inbox
+    // can't be flooded from many IPs.
+    const ipLimit = rateLimit(`pw-reset:ip:${getClientIp(req)}`, 5, 15 * 60 * 1000);
+    if (!ipLimit.ok) return tooManyRequests(ipLimit.retryAfter);
+
     const body = await req.json();
     const { email, type, storeSlug } = RequestPasswordResetSchema.parse(body);
+
+    const emailLimit = rateLimit(`pw-reset:email:${email.toLowerCase()}`, 3, 60 * 60 * 1000);
+    if (!emailLimit.ok) return Response.json(GENERIC_RESPONSE, { status: 200 });
 
     const { data: userId, error: lookupError } = await supabaseAdmin.rpc(
       "get_auth_user_id_by_email",

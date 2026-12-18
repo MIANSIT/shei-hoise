@@ -1,6 +1,7 @@
 "use server";
 
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { getActor } from "@/lib/permissions/server";
 
 export type CourierType = "pathao" | "steadfast" | "paperfly";
 
@@ -24,6 +25,11 @@ export interface CourierAccountStatus {
 export async function getConnectedCourierAccounts(
   storeId: string,
 ): Promise<CourierAccountStatus[]> {
+  // Shown on store settings, the orders table and the courier pages, so any
+  // signed-in member of this store may read it — but only for their own store.
+  const actorResult = await getActor();
+  if (!actorResult.ok || actorResult.actor.storeId !== storeId) return [];
+
   const { data } = await supabaseAdmin
     .from("store_courier_credentials")
     .select("id, courier, label, environment, pathao_store_id, pathao_store_name, api_key, token_expires_at, connected_at")

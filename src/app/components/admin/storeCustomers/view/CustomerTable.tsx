@@ -1,4 +1,6 @@
 // app/components/admin/customers/view/CustomerTable.tsx
+import { useState } from "react";
+import { PaymentHistoryDrawer, type PaymentHistoryCustomer } from "@/app/components/admin/dashboard/customers/PaymentHistoryDrawer";
 import {
   Table,
   Card,
@@ -13,6 +15,7 @@ import {
 import {
   EyeOutlined,
   EditOutlined,
+  HistoryOutlined,
   DeleteOutlined,
   MailOutlined,
   PhoneOutlined,
@@ -23,6 +26,7 @@ import { DetailedCustomer } from "@/lib/types/users";
 import { deleteUserWithCheck } from "@/lib/queries/user/deleteUserWithCheck";
 import { useTranslation } from "@/lib/hook/useTranslation";
 import { useLocalNum } from "@/lib/hook/useLocalNum";
+import { useUserCurrencyIcon } from "@/lib/hook/currecncyStore/useUserCurrencyIcon";
 import { usePermissions } from "@/lib/context/PermissionsContext";
 
 import Link from "next/link";
@@ -48,6 +52,16 @@ export function CustomerTable({
   const { notification, modal } = App.useApp();
   const t = useTranslation();
   const { can } = usePermissions();
+  const { icon: currencyIcon } = useUserCurrencyIcon();
+  const symbol = typeof currencyIcon === "string" ? currencyIcon : "৳";
+  /** What the customer has bought, as a tag; nothing for a customer who has bought nothing. */
+  const totalTag = (customer: DetailedCustomer) =>
+    typeof customer.total_purchase === "number" && customer.total_purchase > 0 ? (
+      <Tag color="blue" className="text-xs" title={t.admin.customerTotalPurchase}>
+        {symbol}
+        {n(Math.round(customer.total_purchase).toLocaleString())}
+      </Tag>
+    ) : null;
   const n = useLocalNum();
 
   const handleDelete = (customer: DetailedCustomer) => {
@@ -81,6 +95,10 @@ export function CustomerTable({
       },
     });
   };
+
+  const [historyFor, setHistoryFor] = useState<PaymentHistoryCustomer | null>(null);
+  const openHistory = (customer: DetailedCustomer) =>
+    setHistoryFor({ id: customer.id, name: customer.name || "", phone: customer.phone });
 
   const columns = [
     {
@@ -125,6 +143,7 @@ export function CustomerTable({
                     {n(record.order_count)} {t.admin.customerTableOrdersTag}
                   </Tag>
                 )}
+              {totalTag(record)}
             </Space>
           </div>
         </Space>
@@ -171,6 +190,9 @@ export function CustomerTable({
             onClick={() => onViewDetails(record)}
           >
             {t.admin.customerTableViewBtn}
+          </Button>
+          <Button icon={<HistoryOutlined />} size="small" onClick={() => openHistory(record)}>
+            {t.admin.phTitle}
           </Button>
           <Button
             icon={<EditOutlined />}
@@ -286,6 +308,7 @@ export function CustomerTable({
                             {n(customer.order_count)} {t.admin.customerTableOrdersTag}
                           </Tag>
                         )}
+                      {totalTag(customer)}
                     </div>
                   </div>
                 </div>
@@ -318,6 +341,13 @@ export function CustomerTable({
                   className="flex-1 flex items-center justify-center gap-1 h-9 text-sm font-medium"
                 />
                 <Button
+                  icon={<HistoryOutlined />}
+                  size="middle"
+                  aria-label={t.admin.phTitle}
+                  onClick={() => openHistory(customer)}
+                  className="flex-1 flex items-center justify-center gap-1 h-9 text-sm font-medium border-border text-foreground"
+                />
+                <Button
                   icon={<EditOutlined />}
                   size="middle"
                   onClick={() => onEdit(customer)}
@@ -335,6 +365,7 @@ export function CustomerTable({
           ))}
         </div>
       </div>
+      <PaymentHistoryDrawer customer={historyFor} onClose={() => setHistoryFor(null)} />
     </div>
   );
 }

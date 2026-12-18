@@ -11,6 +11,7 @@ export const heroSlideFieldsSchema = z.object({
   button_position: z.enum(HERO_BUTTON_POSITIONS).optional().nullable(),
   button_position_mobile: z.enum(HERO_BUTTON_POSITIONS).optional().nullable(),
   button_new_tab: z.boolean().default(false),
+  ends_at: z.string().datetime({ offset: true }).optional().nullable(),
   is_active: z.boolean().default(true),
 });
 

@@ -37,7 +37,8 @@ export async function deleteCodSettlement(settlementId: string): Promise<void> {
 
   const { error: updateError } = await supabaseAdmin
     .from("orders")
-    .update({ cod_settlement_id: null })
+    // Back to Cash on Delivery: it was a COD order until the settlement paid it.
+    .update({ cod_settlement_id: null, payment_method: "cod" })
     .eq("store_id", storeId)
     .eq("cod_settlement_id", settlementId);
 

@@ -468,6 +468,8 @@ export default function EditOrder({ orderNumber, returnUrl }: EditOrderProps) {
             unit_price: Number(item.unit_price),
             total_price: Number(item.total_price),
             variant_name: item.variant_details?.variant_name,
+            gift_unit_price: item.gift_unit_price != null ? Number(item.gift_unit_price) : null,
+            is_bundle_part: !!item.parent_order_item_id,
           })
         );
 

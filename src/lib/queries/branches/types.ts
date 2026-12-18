@@ -45,6 +45,8 @@ export interface TransferItem {
   quantity: number;
   /** Set once this line has been received into the target branch. */
   receivedAt: string | null;
+  /** Set when fewer arrived than were sent: how many were sent. `quantity` is then what arrived. */
+  sentQuantity: number | null;
 }
 
 export interface TransferListItem {
@@ -75,3 +77,34 @@ export interface BranchStockOption {
 export type BranchActionResult<T = undefined> =
   | ({ ok: true } & (T extends undefined ? object : { data: T }))
   | { ok: false; error: string };
+
+export interface TransferMemoBranch {
+  name: string;
+  address: string | null;
+  phone: string | null;
+}
+
+/** What the printed stock transfer memo shows. A cancelled transfer has none. */
+export interface TransferMemo {
+  number: string;
+  status: Exclude<TransferStatus, "cancelled">;
+  createdAt: string;
+  sentAt: string | null;
+  note: string | null;
+  store: { name: string; address: string | null; phone: string | null };
+  from: TransferMemoBranch;
+  to: TransferMemoBranch;
+  /** `quantity` is what was sent; `receivedQuantity` is set once the line has been received. */
+  items: {
+    name: string;
+    quantity: number;
+    receivedQuantity: number | null;
+    receivedAt: string | null;
+    /** Selling price (MRP) per unit; null when the product has none on record. */
+    mrp: number | null;
+    /** Cost (TP) per unit; always null unless `showTp`. */
+    tp: number | null;
+  }[];
+  /** TP is the buying cost, so it is only filled in for the owner and staff who can see reports. */
+  showTp: boolean;
+}

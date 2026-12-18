@@ -37,7 +37,8 @@ export async function getCustomerOrderBalances(
     .neq("status", OrderStatus.CANCELLED)
     .neq("status", OrderStatus.RETURNED);
   if (excludeCourierCod) {
-    ordersQuery = ordersQuery.or("payment_method.is.null,payment_method.neq.cod,channel.eq.pos");
+    // A settled order (its payment method is now how the courier paid) is the courier's money too.
+    ordersQuery = ordersQuery.or("payment_method.is.null,payment_method.neq.cod,channel.eq.pos").is("cod_settlement_id", null);
   }
 
   const [ordersRes, paymentsRes] = await Promise.all([

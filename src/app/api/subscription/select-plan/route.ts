@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { z } from "zod";
 import { sendSubscriptionRequestAdminNotice } from "@/lib/email/subscriptionAdminEmail";
 import { GRACE_PERIOD_DAYS } from "@/lib/utils/subscriptionAccess";
+import { requirePermission, logActivityForCurrentUser } from "@/lib/permissions/server";
 import { computePeriodEnd, planPriceForCycle } from "@/lib/utils/billingCycle";
 
 const selectPlanSchema = z.object({
@@ -38,9 +39,12 @@ export async function POST(req: Request) {
     if (dbUser?.user_type === "super_admin") {
       return Response.json({ error: "Admins cannot subscribe to a plan" }, { status: 403 });
     }
-    // Staff carry users.store_id too, but the plan is the owner's decision.
+    // Staff carry users.store_id too, but the plan is the owner's decision: only a role the owner gave "Plan & billing: edit" may.
     if (dbUser?.user_type === "store_staff") {
-      return Response.json({ error: "Only the store owner can change the plan" }, { status: 403 });
+      const allowed = await requirePermission("billing.edit");
+      if (!allowed.ok) {
+        return Response.json({ error: "Only the store owner, or staff the owner allowed, can change the plan" }, { status: 403 });
+      }
     }
 
     const storeId = dbUser?.store_id;
@@ -204,6 +208,14 @@ export async function POST(req: Request) {
     } catch (noticeErr) {
       console.error("sendSubscriptionRequestAdminNotice failed (non-fatal):", noticeErr);
     }
+
+    // Plan changes are money: the activity log names who made the request (owner or an allowed staff member).
+    await logActivityForCurrentUser({
+      action: "billing.plan_selected",
+      entityType: "invoice",
+      entityId: invoice.id,
+      summary: `Requested a plan (invoice ${invoice.invoice_number})`,
+    }).catch(() => {});
 
     return Response.json(
       { invoiceId: invoice.id, invoiceNumber: invoice.invoice_number },

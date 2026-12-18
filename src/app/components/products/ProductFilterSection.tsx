@@ -227,6 +227,9 @@ export default function ProductFilterSection({
       {/* ── What is applied right now: one removable chip per filter ── */}
       {(activeFilterCount > 0 || !!searchQuery) && (
         <div className="flex flex-wrap items-center gap-2 pb-4">
+          {values.bundlesOnly && (
+            <FilterChip label={t.shop.bundlesOnly} onRemove={() => onFiltersChange({ ...values, bundlesOnly: false })} />
+          )}
           {values.categories.map((slug) => (
             <FilterChip
               key={`c-${slug}`}

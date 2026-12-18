@@ -59,7 +59,7 @@ function CustomerOrderHistoryTags({
       // row; antd's own overflow adjustment still flips it back up for rows
       // right at the bottom edge of the viewport.
       placement="bottom"
-      overlayStyle={{ maxWidth: 280 }}
+      styles={{ root: { maxWidth: 280 } }}
       title={
         <div className="text-[12px] leading-relaxed">
           <div className="font-semibold mb-1">

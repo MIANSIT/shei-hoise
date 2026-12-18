@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { getCustomerOrderHistory } from "@/lib/queries/orders/getCustomerOrderHistory";
+import { authorizeForStoreAny } from "@/lib/permissions/server";
 
 /**
  * Prior order history for a batch of phone numbers, for the status tags on the
@@ -9,7 +10,8 @@ import { getCustomerOrderHistory } from "@/lib/queries/orders/getCustomerOrderHi
  * rather than once per row.
  *
  * `storeId` is required and every lookup is scoped to it — history from another
- * shop must never surface here.
+ * shop must never surface here. The caller must be signed in as staff of that
+ * store — the storeId in the body is only checked against the session.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -17,6 +19,11 @@ export async function POST(req: NextRequest) {
 
     if (typeof storeId !== "string" || !storeId) {
       return Response.json({ error: "storeId is required" }, { status: 400 });
+    }
+
+    const auth = await authorizeForStoreAny(storeId, ["orders.view", "orders.edit", "customers.view"]);
+    if (!auth.ok) {
+      return Response.json({ error: auth.error }, { status: 401 });
     }
     if (!Array.isArray(phones)) {
       return Response.json(

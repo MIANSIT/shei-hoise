@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Lock } from "lucide-react";
 import { useTranslation } from "@/lib/hook/useTranslation";
+import { usePermissions } from "@/lib/context/PermissionsContext";
 
 interface FeatureLockedProps {
   title?: React.ReactNode;
@@ -11,6 +12,9 @@ interface FeatureLockedProps {
 /** Full-page lock shown when the store's plan doesn't include a given feature (e.g. expense tracking). */
 export default function FeatureLocked({ title }: FeatureLockedProps) {
   const t = useTranslation();
+  // The owner always can; staff only when the owner gave their role "Plan & billing: edit". Others are told to ask the owner.
+  const { can } = usePermissions();
+  const canUpgrade = can("billing.edit");
 
   return (
     <div className="min-h-[70vh] flex items-center justify-center px-4">
@@ -24,9 +28,10 @@ export default function FeatureLocked({ title }: FeatureLockedProps) {
         </h1>
 
         <p className="mt-3 text-sm text-muted-foreground leading-relaxed">
-          {t.admin.featureLockedHint}
+          {canUpgrade ? t.admin.featureLockedHint : t.admin.featureLockedStaffHint}
         </p>
 
+        {canUpgrade && (
         <div className="mt-6">
           <Link
             href="/dashboard/subscription/plans"
@@ -35,6 +40,7 @@ export default function FeatureLocked({ title }: FeatureLockedProps) {
             {t.admin.featureLockedCta}
           </Link>
         </div>
+        )}
       </div>
     </div>
   );

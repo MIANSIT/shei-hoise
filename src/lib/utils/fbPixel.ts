@@ -1,3 +1,5 @@
+import { yieldToMain } from "@/lib/utils/yieldToMain";
+
 declare global {
   interface Window {
     fbq: ((...args: unknown[]) => void) & {
@@ -103,6 +105,8 @@ function postServerEvent(
 
   fetch("/api/pixel-event", {
     method: "POST",
+    // Survives the page being closed right after the event (e.g. a contact tap).
+    keepalive: true,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       event,
@@ -133,8 +137,22 @@ export const FbEvent = {
 
 const CUSTOM_EVENTS: ReadonlySet<string> = new Set([FbEvent.VIEW_CATEGORY]);
 
+/**
+ * Sends one event to the browser pixel and the Conversions API.
+ *
+ * Fire-and-forget, and deliberately deferred: callers are click handlers
+ * (add to cart, buy now, contact), and Meta's synchronous `track` call plus
+ * the cookie/localStorage reads here used to run before the browser could
+ * paint the click's response, inflating INP. Yielding first lets the UI
+ * update paint; the event goes out a moment later. Every call site navigates
+ * client-side (or not at all), so nothing unloads in between.
+ */
 export function fbq(event: string, params?: FbqParams, storeSlug?: string, identity?: FbqIdentity): void {
   if (typeof window === "undefined") return;
+  void yieldToMain().then(() => sendFbq(event, params, storeSlug, identity));
+}
+
+function sendFbq(event: string, params?: FbqParams, storeSlug?: string, identity?: FbqIdentity): void {
   const eventId = newEventId(event, params);
 
   // Send to Facebook (browser pixel) — eventID lets Meta dedup this against

@@ -1,10 +1,12 @@
 "use client";
 
+import { getCategoriesQuery } from "@/lib/queries/categories/getCategories";
+import { listProductBrandOptions, type ProductBrandOptions } from "@/lib/queries/products/bulkSetBrand";
 import React, { useEffect, useState, useCallback, useRef } from "react";
-import { Button, Input, Space, Pagination, notification, Popover, Select } from "antd";
+import { Button, Dropdown, Input, Space, Pagination, notification, Popover, Select } from "antd";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SearchOutlined, PlusOutlined, DownloadOutlined, QrcodeOutlined, LockOutlined } from "@ant-design/icons";
-import { Star, ArrowUpDown } from "lucide-react";
+import { Star, ArrowUpDown, MoreHorizontal } from "lucide-react";
 import ProductTable from "./ProductTable";
 import { ExportProductsModal, UNCATEGORISED_KEY, type ProductExportOptions } from "./ExportProductsModal";
 import { adjustMrp } from "@/lib/utils/mrpAdjust";
@@ -27,7 +29,6 @@ import {
 import { sanitizeFilename } from "@/lib/utils/printWindow";
 import { useUrlSync, parseInteger } from "@/lib/hook/filterWithUrl/useUrlSync";
 import { ProductStatus } from "@/lib/types/enums";
-import MobileFilter from "@/app/components/admin/common/MobileFilter";
 import { useTranslation } from "@/lib/hook/useTranslation";
 import { useLocalNum } from "@/lib/hook/useLocalNum";
 import { useBranches } from "@/lib/context/BranchContext";
@@ -76,6 +77,15 @@ const Products: React.FC = () => {
     "ALL",
     (v) => v as ProductStatus | "ALL",
   );
+  // A category id, "none" for products without one, or "" for all.
+  const [category, setCategory] = useUrlSync<string>("category", "", (v) => v ?? "");
+  const categoryFilter = category === "none" ? { uncategorised: true } : category ? { categoryId: category } : {};
+  const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
+  // A brand id, "none" for products without one, or "" for all. Only used on plans with brands.
+  const [brand, setBrand] = useUrlSync<string>("brand", "", (v) => v ?? "");
+  const brandFilter = brand === "none" ? { noBrand: true } : brand ? { brandId: brand } : {};
+  const [selectedCount, setSelectedCount] = useState(0);
+  const [brandOptions, setBrandOptions] = useState<ProductBrandOptions>({ allowed: false, brands: [] });
   const [featuredOnly, setFeaturedOnly] = useUrlSync<boolean>(
     "featured",
     false,
@@ -95,6 +105,49 @@ const Products: React.FC = () => {
     { value: "store", label: t.admin.productSortStore },
     { value: "name", label: t.admin.productSortName },
   ];
+
+  const categorySelect = (className: string, size: "small" | "middle") => (
+    <Select
+      className={className}
+      size={size}
+      showSearch
+      allowClear
+      optionFilterProp="label"
+      aria-label={t.admin.productCategoryFilter}
+      placeholder={t.admin.productAllCategories}
+      value={category || undefined}
+      onChange={(value?: string) => {
+        setCategory(value ?? "");
+        setPage(1);
+      }}
+      options={[
+        { value: "none", label: t.admin.productUncategorised },
+        ...categories.map((c) => ({ value: c.id, label: c.name })),
+      ]}
+    />
+  );
+
+  const brandSelect = (className: string, size: "small" | "middle") =>
+    brandOptions.allowed && brandOptions.brands.length > 0 ? (
+      <Select
+        className={className}
+        size={size}
+        showSearch
+        allowClear
+        optionFilterProp="label"
+        aria-label={t.admin.productBrandFilter}
+        placeholder={t.admin.productAllBrands}
+        value={brand || undefined}
+        onChange={(value?: string) => {
+          setBrand(value ?? "");
+          setPage(1);
+        }}
+        options={[
+          { value: "none", label: t.admin.productNoBrand },
+          ...brandOptions.brands.map((b) => ({ value: b.id, label: b.name })),
+        ]}
+      />
+    ) : null;
 
   const [localSearch, setLocalSearch] = useState(search);
   // Transient, not URL-synced — reorder mode is a view toggle on this same
@@ -145,6 +198,8 @@ const Products: React.FC = () => {
         pageSize,
         status: status === "ALL" ? undefined : status,
         featured: featuredOnly ? true : undefined,
+        ...categoryFilter,
+        ...brandFilter,
         excludeBundles: true,
         sort,
         branchId: stockBranchId,
@@ -160,7 +215,30 @@ const Products: React.FC = () => {
     } finally {
       if (requestId === latestRequestRef.current) setLoading(false);
     }
-  }, [user?.store_id, search, page, pageSize, status, featuredOnly, sort, stockBranchId, branchesLoading]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- categoryFilter and brandFilter are rebuilt from `category` and `brand` each render
+  }, [user?.store_id, search, page, pageSize, status, featuredOnly, category, brand, sort, stockBranchId, branchesLoading]);
+
+  useEffect(() => {
+    if (!user?.store_id) return;
+    getCategoriesQuery(user.store_id).then(({ data, error }) => {
+      if (error) {
+        console.error("Failed to load categories for the product filter:", error);
+        return;
+      }
+      setCategories(
+        (data ?? [])
+          .map((c: { id: string; name: string }) => ({ id: c.id, name: c.name }))
+          .sort((a, b) => a.name.localeCompare(b.name)),
+      );
+    });
+  }, [user?.store_id]);
+
+  useEffect(() => {
+    if (!user?.store_id) return;
+    listProductBrandOptions()
+      .then(setBrandOptions)
+      .catch(() => setBrandOptions({ allowed: false, brands: [] }));
+  }, [user?.store_id]);
 
   useEffect(() => {
     fetchProducts();
@@ -190,13 +268,16 @@ const Products: React.FC = () => {
         search,
         status: status === "ALL" ? undefined : status,
         featured: featuredOnly ? true : undefined,
+        ...categoryFilter,
+        ...brandFilter,
         excludeBundles: true,
         sort,
         branchId: branchesOn ? (branches.find((b) => b.id === scope)?.id ?? null) : null,
       });
       return res.data;
     },
-    [user?.store_id, search, status, featuredOnly, sort, branchesOn, branches],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- categoryFilter and brandFilter are rebuilt from `category` and `brand` each render
+    [user?.store_id, search, status, featuredOnly, category, brand, sort, branchesOn, branches],
   );
 
   const handleDownloadProductsCsv = async (
@@ -370,6 +451,8 @@ const Products: React.FC = () => {
         search,
         status: status === "ALL" ? undefined : status,
         featured: featuredOnly ? true : undefined,
+        ...categoryFilter,
+        ...brandFilter,
         excludeBundles: true,
         sort,
         branchId: stockBranchId,
@@ -449,7 +532,7 @@ const Products: React.FC = () => {
       {/* ── Toolbar ── */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         {/* Search */}
-        <div className="w-full md:max-w-sm">
+        <div className="flex w-full items-center gap-2 md:max-w-sm">
           <Space.Compact className="w-full">
             <Input
               placeholder={t.admin.searchProducts}
@@ -472,10 +555,46 @@ const Products: React.FC = () => {
               }}
             />
           </Space.Compact>
+
+          {/* Phone: Reorder / QR labels / CSV live in one menu so they stop crowding the screen. */}
+          <Dropdown
+            trigger={["click"]}
+            placement="bottomRight"
+            menu={{
+              items: [
+                { key: "reorder", label: "Reorder", icon: <ArrowUpDown className="h-3.5 w-3.5" /> },
+                {
+                  key: "qr",
+                  label: qrAllowed ? "Print All QR Labels" : "Print All QR Labels (Pro)",
+                  icon: <QrcodeOutlined />,
+                  disabled: !qrAllowed || !storeSlug || printingLabels,
+                },
+                {
+                  key: "csv",
+                  label: csvExportAllowed ? t.admin.productDownloadCsv : `${t.admin.productDownloadCsv} (Pro)`,
+                  icon: <DownloadOutlined />,
+                  disabled: !csvExportAllowed || exporting,
+                },
+              ],
+              onClick: ({ key }) => {
+                if (key === "reorder") setReorderMode(true);
+                else if (key === "qr") void handlePrintAllQrLabels();
+                else if (key === "csv") setExportModalOpen(true);
+              },
+            }}
+          >
+            <button
+              type="button"
+              aria-label="More actions"
+              className="md:hidden flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-foreground"
+            >
+              <MoreHorizontal className="h-5 w-5" />
+            </button>
+          </Dropdown>
         </div>
 
-        {/* Download / QR labels */}
-        <div className="flex items-center gap-2">
+        {/* Download / QR labels — desktop; on a phone they are in the menu next to the search */}
+        <div className="hidden flex-wrap items-center gap-2 md:flex">
           <Button
             icon={<ArrowUpDown className="h-3.5 w-3.5" />}
             onClick={() => setReorderMode(true)}
@@ -626,8 +745,11 @@ const Products: React.FC = () => {
           </span>
         </button>
 
+        {categorySelect("ml-auto min-w-44", "small")}
+        {brandSelect("min-w-40", "small")}
+
         <Select
-          className="ml-auto min-w-40"
+          className="min-w-40"
           size="small"
           aria-label={t.admin.productSortLabel}
           value={sort}
@@ -639,10 +761,64 @@ const Products: React.FC = () => {
         />
       </div>
 
-      {/* Status + sort — mobile */}
-      <div className="md:hidden flex gap-2">
+      {/* Status chips — mobile: one swipeable row with counts */}
+      <div className="md:hidden -mx-3 flex items-center gap-2 overflow-x-auto px-3 pb-1 *:shrink-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+        {statusConfig.map(({ key, label }) => {
+          const isActive = status === key && !featuredOnly;
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => {
+                setStatus(key as ProductStatus | "ALL");
+                setFeaturedOnly(false);
+                setPage(1);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${
+                isActive
+                  ? "border-indigo-500 bg-indigo-500 text-white"
+                  : "border-border bg-card text-muted-foreground"
+              }`}
+            >
+              {label}
+              <span
+                className={`rounded-full px-1.5 text-[11px] font-bold ${
+                  isActive ? "bg-white/25 text-white" : "bg-muted text-muted-foreground"
+                }`}
+              >
+                {n(counts[key as ProductStatus | "ALL"] ?? 0)}
+              </span>
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => {
+            setFeaturedOnly(!featuredOnly);
+            setPage(1);
+          }}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${
+            featuredOnly ? "border-amber-400 bg-amber-400 text-white" : "border-border bg-card text-muted-foreground"
+          }`}
+        >
+          <Star className="h-3 w-3" fill={featuredOnly ? "currentColor" : "none"} />
+          {t.admin.featuredFilter}
+          <span
+            className={`rounded-full px-1.5 text-[11px] font-bold ${
+              featuredOnly ? "bg-white/25 text-white" : "bg-muted text-muted-foreground"
+            }`}
+          >
+            {n(featuredCount)}
+          </span>
+        </button>
+      </div>
+
+      {/* Category / brand / sort — mobile: one swipeable row */}
+      <div className="md:hidden -mx-3 flex items-center gap-2 overflow-x-auto px-3 pb-1 *:shrink-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+        {categorySelect("min-w-40", "middle")}
+        {brandSelect("min-w-40", "middle")}
         <Select
-          className="min-w-36"
+          className="min-w-40"
           aria-label={t.admin.productSortLabel}
           value={sort}
           onChange={(v: ProductListSort) => {
@@ -650,24 +826,6 @@ const Products: React.FC = () => {
             setPage(1);
           }}
           options={sortOptions}
-        />
-        <MobileFilter<ProductStatus | "ALL">
-          value={status}
-          defaultValue="ALL"
-          options={[
-            "ALL",
-            ProductStatus.ACTIVE,
-            ProductStatus.INACTIVE,
-            ProductStatus.DRAFT,
-          ]}
-          onChange={(v) => {
-            setStatus(v);
-            setFeaturedOnly(false);
-            setPage(1);
-          }}
-          getLabel={(s) =>
-            `${statusConfig.find((c) => c.key === s)?.label ?? s} (${n(counts[s as ProductStatus | "ALL"] ?? 0)})`
-          }
         />
       </div>
 
@@ -686,7 +844,9 @@ const Products: React.FC = () => {
             storeLogoUrl={store?.logo_url}
             qrAllowed={qrAllowed}
             barcodeAllowed={barcodeAllowed}
-            allowDrag={sort === "store" && !search}
+            allowDrag={sort === "store" && !search && !category && !brand}
+            brands={brandOptions.allowed ? brandOptions.brands : undefined}
+            onSelectionCountChange={setSelectedCount}
             highlightId={highlightId}
           />
         </div>
@@ -744,14 +904,17 @@ const Products: React.FC = () => {
         </>
       )}
 
-      {/* ── FAB — mobile ── */}
+      {/* ── FAB — mobile; hidden while products are ticked (the bulk bar takes the bottom) ── */}
+      {selectedCount === 0 && (
       <button
         onClick={handleAddProduct}
         aria-label={t.admin.addProductBtn}
-        className="md:hidden fixed bottom-6 right-5 z-50 w-14 h-14 rounded-full bg-indigo-500 hover:bg-indigo-600 active:scale-95 text-white text-xl shadow-xl shadow-indigo-500/40 flex items-center justify-center transition-all duration-150 cursor-pointer"
+        className="md:hidden fixed bottom-20 right-4 z-30 flex h-12 items-center gap-2 rounded-2xl bg-indigo-500 px-5 text-sm font-bold text-white shadow-xl shadow-indigo-500/40 transition-all duration-150 hover:bg-indigo-600 active:scale-95 cursor-pointer"
       >
-        <PlusOutlined />
+        <PlusOutlined className="text-base" />
+        {t.admin.addProductBtn}
       </button>
+      )}
     </div>
   );
 };

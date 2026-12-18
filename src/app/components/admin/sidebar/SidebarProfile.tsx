@@ -2,9 +2,8 @@
 
 import React, { useState, useEffect } from "react";
 import { Dropdown, MenuProps, Spin } from "antd";
-import { User, LogOut, Store } from "lucide-react";
+import { User, LogOut, Store, BadgeCheck, ExternalLink, KeyRound, Copy } from "lucide-react";
 import Image from "next/image";
-import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 import { useSheiNotification } from "@/lib/hook/useSheiNotification";
 import { useCurrentUser } from "@/lib/hook/useCurrentUser";
@@ -14,17 +13,35 @@ import {
 } from "@/lib/queries/stores/getStoreBySlugWithLogo";
 import { useTranslation } from "@/lib/hook/useTranslation";
 import { usePermissions } from "@/lib/context/PermissionsContext";
-import { clearUserCache } from "@/lib/hook/useCurrentUser";
+import { useLogout } from "@/lib/hook/useLogout";
+import {
+  getStoreSubscription,
+  type StoreSubscription,
+} from "@/lib/queries/subscription/getStoreSubscription";
 
 export default function SidebarProfile() {
-  const { user, storeSlug } = useCurrentUser();
+  const { user, storeSlug, storeId } = useCurrentUser();
   const router = useRouter();
   const notify = useSheiNotification();
   const t = useTranslation();
   const { access, isOwner } = usePermissions();
-  const [logoutLoading, setLogoutLoading] = useState(false);
+  const { logout: handleLogout, loading: logoutLoading } = useLogout();
   const [store, setStore] = useState<StoreWithLogo | null>(null);
   const [storeLoading, setStoreLoading] = useState(false);
+  const [subscription, setSubscription] = useState<StoreSubscription | null>(null);
+
+  useEffect(() => {
+    if (!storeId || !isOwner) return;
+    let cancelled = false;
+    getStoreSubscription(storeId)
+      .then((s) => {
+        if (!cancelled) setSubscription(s);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [storeId, isOwner]);
 
   // Fetch store data
   // storeLoading must not be a dependency: flipping it would re-run this
@@ -50,25 +67,6 @@ export default function SidebarProfile() {
     };
   }, [storeSlug]);
 
-  const handleLogout = async () => {
-    try {
-      setLogoutLoading(true);
-      await supabase.auth.signOut();
-      clearUserCache();
-      notify.success(t.admin.logoutSuccess);
-      router.push("/admin-login");
-    } catch (err: unknown) {
-      console.error("Logout error:", err);
-      if (err instanceof Error) {
-        notify.error(`${t.admin.logoutFailed}${err.message}`);
-      } else {
-        notify.error(t.admin.logoutRetry);
-      }
-    } finally {
-      setLogoutLoading(false);
-    }
-  };
-
   // Staff log in with a username; their auth email is an internal
   // placeholder, so show "username · role" instead.
   const subtitle =
@@ -85,6 +83,22 @@ export default function SidebarProfile() {
           className: "!py-2",
         },
         {
+          key: "subscription",
+          icon: <BadgeCheck className="w-4 h-4" />,
+          label: (
+            <span className="flex items-center justify-between gap-3 text-sm font-medium">
+              {t.admin.profileSubscriptionItem}
+              {subscription?.plan?.name && (
+                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary">
+                  {subscription.plan.name}
+                </span>
+              )}
+            </span>
+          ),
+          onClick: () => router.push("/dashboard/subscription"),
+          className: "!py-2",
+        },
+        {
           key: "store-management",
           icon: <Store className="w-4 h-4" />,
           label: <span className="text-sm font-medium">{t.admin.storeManagement}</span>,
@@ -93,6 +107,14 @@ export default function SidebarProfile() {
         },
       ]
     : [];
+
+  const changePasswordItem: NonNullable<MenuProps["items"]>[number] = {
+    key: "change-password",
+    icon: <KeyRound className="w-4 h-4" />,
+    label: <span className="text-sm font-medium">{t.admin.ownerPasswordTitle}</span>,
+    onClick: () => router.push("/dashboard/change-password"),
+    className: "!py-2",
+  };
 
   const userMenu: MenuProps = {
     items: [
@@ -112,6 +134,30 @@ export default function SidebarProfile() {
         className: "!cursor-default hover:!bg-transparent",
       },
       ...ownerItems,
+      changePasswordItem,
+      ...(storeSlug
+        ? [
+            {
+              key: "view-shop",
+              icon: <ExternalLink className="w-4 h-4" />,
+              label: <span className="text-sm font-medium">{t.admin.menuViewStore}</span>,
+              onClick: () => router.push(`/${storeSlug}`),
+              className: "!py-2",
+            },
+            {
+              key: "copy-store-link",
+              icon: <Copy className="w-4 h-4" />,
+              label: <span className="text-sm font-medium">{t.admin.menuCopyStoreLink}</span>,
+              onClick: () => {
+                navigator.clipboard
+                  .writeText(`${window.location.origin}/${storeSlug}`)
+                  .then(() => notify.success(t.admin.menuStoreLinkCopied))
+                  .catch(() => notify.error(t.admin.menuStoreLinkCopyFailed));
+              },
+              className: "!py-2",
+            },
+          ]
+        : []),
       {
         type: "divider",
       },
@@ -143,24 +189,32 @@ export default function SidebarProfile() {
         },
       }}
     >
-      <button className="flex items-center gap-2 p-2 rounded-full hover:bg-muted transition-all duration-200 hover:scale-105 active:scale-95">
+      <button className="flex items-center gap-2.5 rounded-full border border-transparent p-0.5 hover:bg-muted transition-colors duration-200 active:scale-95 sm:border-border sm:py-1 sm:pl-1 sm:pr-3">
         {storeLoading ? (
-          <div className="w-8 h-8 rounded-full bg-muted animate-pulse" />
+          <div className="w-9 h-9 rounded-full bg-muted animate-pulse" />
         ) : store?.logo_url ? (
-          <div className="w-8 h-8 rounded-full overflow-hidden shrink-0">
+          <div className="w-9 h-9 rounded-full overflow-hidden shrink-0 ring-1 ring-border">
             <Image
               src={store.logo_url}
               alt={store.store_name || "Store Logo"}
-              width={32}
-              height={32}
+              width={36}
+              height={36}
               className="w-full h-full object-cover"
             />
           </div>
         ) : (
-          <div className="flex items-center justify-center w-8 h-8 rounded-full bg-blue-500 text-white font-medium">
+          <div className="flex items-center justify-center w-9 h-9 rounded-full bg-blue-500 text-white font-medium">
             {user?.first_name ? user.first_name.charAt(0).toUpperCase() : "U"}
           </div>
         )}
+        <span className="hidden sm:flex flex-col items-start leading-tight text-left">
+          <b className="max-w-[140px] truncate text-sm font-bold">
+            {user?.first_name} {user?.last_name}
+          </b>
+          <small className="max-w-[140px] truncate text-xs text-muted-foreground">
+            {access?.kind === "staff" ? access.roleName : t.admin.profileRoleOwner}
+          </small>
+        </span>
         {logoutLoading && <Spin size="small" />}
       </button>
     </Dropdown>

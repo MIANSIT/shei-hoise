@@ -18,6 +18,7 @@ import { getRegisterOpeningCash } from "@/lib/queries/orders/registerOpeningCash
 import { setRegisterOpeningCash } from "@/lib/queries/orders/setRegisterOpeningCash";
 import { useSheiNotification } from "@/lib/hook/useSheiNotification";
 import { PAYMENT_LABELS } from "@/lib/utils/paymentLabels";
+import { paymentMethodSummary } from "@/lib/utils/paymentSplit";
 import StatusTag from "@/app/components/admin/order/allOrder/StatusFilter/StatusTag";
 import FeatureLocked from "@/app/components/admin/common/FeatureLocked";
 import { MenuLabel } from "@/app/components/admin/common/MenuLabel";
@@ -35,6 +36,7 @@ const EMPTY_SUMMARY: QuickSaleDailySummary = {
   dueOutstanding: 0,
   dueCollectedToday: 0,
   codCashSettled: 0,
+  codOtherSettled: {},
   costOfGoods: 0,
   listSales: 0,
   discountTotal: 0,
@@ -139,7 +141,7 @@ function LinesTable({
     <Table<RegisterLine>
       columns={columns}
       dataSource={lines}
-      rowKey={(line, i) => `${line.productName}-${i}`}
+      rowKey="id"
       pagination={false}
       size="small"
     />
@@ -231,6 +233,17 @@ export default function QuickSaleAudit() {
     }
   };
 
+  // One card per way the money came in: a courier's payout counts under how the courier paid.
+  const courierByMethod: Record<string, number> = {
+    ...summary.codOtherSettled,
+    ...(summary.codCashSettled > 0 ? { cash: summary.codCashSettled } : {}),
+  };
+  const receivedByMethod = { ...summary.collectedByMethod };
+  for (const [method, amount] of Object.entries(courierByMethod)) {
+    receivedByMethod[method] = (receivedByMethod[method] ?? 0) + amount;
+  }
+  const courierTotal = Object.values(courierByMethod).reduce((sum, amount) => sum + amount, 0);
+
   // Cash on hand for the day also includes whatever float the drawer
   // started with, plus any COD payout a courier handed over today (see
   // codCashSettled's doc comment) — not just cash-method Quick
@@ -279,7 +292,9 @@ export default function QuickSaleAudit() {
       title: "Method",
       dataIndex: "payment_method",
       key: "payment_method",
-      render: (v: string | null) => (v ? methodLabel(v) : "—"),
+      // A split sale lists what came in by each method.
+      render: (v: string | null, row: QuickSaleDailyOrderRow) =>
+        v ? paymentMethodSummary(v, row.payment_split) : "—",
     },
     {
       title: "Total",
@@ -356,9 +371,9 @@ export default function QuickSaleAudit() {
               tone={summary.dueOutstanding > 0.01 ? "warning" : "default"}
             />
             <StatCard
-              label="Due Collected Today (all sources)"
-              value={money(summary.dueCollectedToday + summary.codCashSettled)}
-              hint={summary.codCashSettled > 0 ? "Includes COD settlements" : undefined}
+              label="Old Dues Collected Today"
+              value={money(summary.dueCollectedToday + courierTotal)}
+              hint={courierTotal > 0 ? "Includes COD settlements" : undefined}
             />
           </div>
 
@@ -420,24 +435,19 @@ export default function QuickSaleAudit() {
               Collected by payment method
             </Text>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {Object.keys(summary.collectedByMethod).length === 0 &&
-              summary.codCashSettled === 0 ? (
+              {Object.keys(receivedByMethod).length === 0 ? (
                 <Text type="secondary" className="text-sm col-span-full">
                   Nothing collected on this day.
                 </Text>
               ) : (
-                <>
-                  {Object.entries(summary.collectedByMethod).map(([method, amount]) => (
-                    <StatCard key={method} label={methodLabel(method)} value={money(amount)} />
-                  ))}
-                  {summary.codCashSettled > 0 && (
-                    <StatCard
-                      label={methodLabel("cod")}
-                      value={money(summary.codCashSettled)}
-                      hint="Handed over by courier"
-                    />
-                  )}
-                </>
+                Object.entries(receivedByMethod).map(([method, amount]) => (
+                  <StatCard
+                    key={method}
+                    label={methodLabel(method)}
+                    value={money(amount)}
+                    hint={courierByMethod[method] ? `Includes ${money(courierByMethod[method])} from courier` : undefined}
+                  />
+                ))
               )}
             </div>
           </div>

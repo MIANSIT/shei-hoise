@@ -23,6 +23,8 @@ import {
 } from "@ant-design/icons";
 import { ProductImage } from "@/app/components/products/ProductImage";
 import { OrderProduct } from "@/lib/types/order";
+import { GiftToggle } from "@/app/components/admin/order/common/GiftToggle";
+import { giftUnits, isGiftLine, removeGift, unitsOfProduct } from "@/lib/utils/giftLine";
 import {
   ProductWithVariants,
   ProductVariant,
@@ -31,6 +33,8 @@ import { useUserCurrencyIcon } from "@/lib/hook/currecncyStore/useUserCurrencyIc
 import { ProductStatus } from "@/lib/types/enums";
 import dataService from "@/lib/queries/dataService";
 import { useBranches } from "@/lib/context/BranchContext";
+import { useTranslation } from "@/lib/hook/useTranslation";
+import { useBundleChoice, sameBundleChoice, type BundleChoice } from "@/app/components/admin/order/useBundleChoice";
 
 const { Option } = Select;
 const { Title, Text } = Typography;
@@ -77,6 +81,8 @@ export default function AdminOrderDetails({
     useState<string>("no-variant");
   const [quantity, setQuantity] = useState(1);
   const [api, contextHolder] = notification.useNotification();
+  const t = useTranslation();
+  const { askBundleChoice, modal: bundleChoiceModal } = useBundleChoice();
   const { icon: currencyIcon, loading: currencyLoading } =
     useUserCurrencyIcon();
 
@@ -186,12 +192,9 @@ export default function AdminOrderDetails({
   // `quantity_reserved`, it needs to be added back so editing an order
   // doesn't get capped at "stock minus what this order already has".
   const getOriginalReservedQuantity = (productId: string, variantId?: string) => {
-    const match = originalOrderProducts.find(
-      (item) =>
-        item.product_id === productId &&
-        (item.variant_id || undefined) === (variantId || undefined),
-    );
-    return match?.quantity || 0;
+    // Paid and free lines of the product both hold stock.
+    const reserved = unitsOfProduct(originalOrderProducts, productId, variantId);
+    return reserved;
   };
 
   // Effective available quantity = truly free stock + whatever this order
@@ -236,12 +239,7 @@ export default function AdminOrderDetails({
 
   // Get how much of the selected product/variant is already in this order's draft
   const getExistingDraftQuantity = () => {
-    const existingItem = orderProducts.find(
-      (item) =>
-        item.product_id === selectedProductId &&
-        (item.variant_id || "no-variant") === selectedVariantId,
-    );
-    return existingItem?.quantity || 0;
+    return unitsOfProduct(orderProducts, selectedProductId, selectedVariantId !== "no-variant" ? selectedVariantId : null);
   };
 
   // Check if we can add the product (validation)
@@ -264,8 +262,16 @@ export default function AdminOrderDetails({
     return getExistingDraftQuantity() + quantity <= maxAllowed;
   };
 
-  const handleAddProduct = () => {
+  const handleAddProduct = (bundle?: BundleChoice) => {
     if (!canAddProduct() || !selectedProduct) return;
+    if (selectedProduct.product_type === "bundle" && !bundle) {
+      void askBundleChoice(selectedProduct, handleAddProduct);
+      return;
+    }
+    if (bundle && orderProducts.some((p) => p.product_id === selectedProduct.id && !sameBundleChoice(p.bundle_selections, bundle.selections))) {
+      api.warning({ message: t.admin.bundleChoiceInCart });
+      return;
+    }
 
     const unitPrice = getEffectivePrice(selectedProduct, selectedVariant);
     const totalPrice = unitPrice * quantity;
@@ -273,6 +279,14 @@ export default function AdminOrderDetails({
       selectedVariantId !== "no-variant" && selectedVariant
         ? (selectedVariant.tp_price ?? null)
         : (selectedProduct.tp_price ?? null);
+    // A product with no TP cannot be added: its profit would be counted as free. Bundles take the TP of their parts.
+    if (selectedProduct.product_type !== "bundle" && !(Number(costPrice) > 0)) {
+      api.error({
+        message: t.admin.npBlockTitle,
+        description: t.admin.npBlockBody.replace("{name}", selectedVariantId !== "no-variant" && selectedVariant ? `${selectedProduct.name} · ${selectedVariant.variant_name}` : selectedProduct.name),
+      });
+      return;
+    }
 
     const variantDetails =
       selectedVariantId !== "no-variant" && selectedVariant
@@ -288,6 +302,7 @@ export default function AdminOrderDetails({
       // Check if product + variant already exists
       const existingIndex = prev.findIndex(
         (p) =>
+          !isGiftLine(p) &&
           p.product_id === selectedProduct.id &&
           (p.variant_id || "no-variant") ===
             (selectedVariantId !== "no-variant"
@@ -302,10 +317,12 @@ export default function AdminOrderDetails({
         const newQuantity = existingItem.quantity + quantity;
 
         // Make sure not exceeding stock
+        // The product's free units use the same stock.
         const maxQuantity =
-          selectedVariantId !== "no-variant" && selectedVariant
+          (selectedVariantId !== "no-variant" && selectedVariant
             ? getEffectiveAvailableQuantity(selectedVariant, selectedProduct.id)
-            : getEffectiveBaseProductAvailableQuantity(selectedProduct);
+            : getEffectiveBaseProductAvailableQuantity(selectedProduct)) -
+          (unitsOfProduct(prev, existingItem.product_id, existingItem.variant_id) - existingItem.quantity);
 
         updated[existingIndex] = {
           ...existingItem,
@@ -332,7 +349,8 @@ export default function AdminOrderDetails({
           variant_name:
             selectedVariantId !== "no-variant"
               ? selectedVariant?.variant_name || undefined
-              : undefined,
+              : bundle?.label || undefined,
+          ...(bundle?.selections ? { bundle_selections: bundle.selections } : {}),
         },
       ];
     });
@@ -365,9 +383,11 @@ export default function AdminOrderDetails({
       (v) => v.id === item.variant_id,
     );
 
-    const maxAllowed = item.variant_id
-      ? getEffectiveAvailableQuantity(variant, item.product_id)
-      : getEffectiveBaseProductAvailableQuantity(product);
+    const maxAllowed =
+      (item.variant_id
+        ? getEffectiveAvailableQuantity(variant, item.product_id)
+        : getEffectiveBaseProductAvailableQuantity(product)) -
+      (unitsOfProduct(orderProducts, item.product_id, item.variant_id) - item.quantity);
 
     const clampedQuantity = product ? Math.min(newQuantity, maxAllowed) : newQuantity;
 
@@ -466,6 +486,7 @@ export default function AdminOrderDetails({
   return (
     <>
       {contextHolder}
+      {bundleChoiceModal}
       <Card
         styles={{
           body: {
@@ -689,7 +710,7 @@ export default function AdminOrderDetails({
                     <Button
                       type="primary"
                       icon={<PlusOutlined />}
-                      onClick={handleAddProduct}
+                      onClick={() => handleAddProduct()}
                       disabled={isAddButtonDisabled}
                       style={{ width: "50%" }}
                       size="large"
@@ -801,6 +822,11 @@ export default function AdminOrderDetails({
                             ) : null;
                           })()}
                           <div>
+                            {isGiftLine(item) && (
+                              <Text type="success" strong style={{ marginRight: 8 }}>
+                                {t.admin.giftTag} · <Text type="secondary" delete>{displayCurrencyIconSafe}{item.gift_unit_price}</Text>
+                              </Text>
+                            )}
                             <Text>
                               {displayCurrencyIconSafe}
                               {item.unit_price} × {item.quantity} ={" "}
@@ -861,6 +887,17 @@ export default function AdminOrderDetails({
                               +
                             </Button>
                           </Space.Compact>
+
+                          {/* A bundle already on a saved order is not changed by an edit, so it cannot be gifted there. */}
+                          {!item.is_bundle_part &&
+                            !(originalOrderProducts.length > 0 && products.find((p) => p.id === item.product_id)?.product_type === "bundle") && (
+                              <GiftToggle
+                                quantity={item.quantity}
+                                isGift={isGiftLine(item)}
+                                onGift={(count) => setOrderProducts((prev) => giftUnits(prev, index, count))}
+                                onRemove={() => setOrderProducts((prev) => removeGift(prev, index))}
+                              />
+                            )}
 
                           <Button
                             key="delete"

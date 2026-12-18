@@ -39,6 +39,8 @@ import { useFeatureGate } from "@/lib/hook/useFeatureGate";
 import { getCourierStatusStyle, prettifyCourierStatus } from "@/lib/utils/courierStatusDisplay";
 import type { StoreOrder } from "@/lib/types/order";
 import { buildShipmentItemDescription } from "@/lib/utils/shipmentItemDescription";
+import { physicalLines } from "@/lib/utils/bundleLines";
+import { getOrderOnlineStates } from "@/lib/queries/onlinePayment/owner";
 
 interface CourierShipmentPanelProps {
   order: StoreOrder;
@@ -95,13 +97,13 @@ export default function CourierShipmentPanel({
   // Sum of every line's quantity, not the number of distinct product
   // lines — an order with one line at quantity 3 is 3 items, not 1.
   const totalItemQuantity =
-    order.order_items?.reduce((sum, item) => sum + item.quantity, 0) || 1;
+    physicalLines(order.order_items ?? []).reduce((sum, item) => sum + item.quantity, 0) || 1;
 
   // Sum of (per-unit weight × quantity) across every line, clamped to
   // Pathao's accepted 0.5–10kg range. Falls back to 0.5 when no product in
   // the order has a weight recorded yet, same as the old static default.
   const calculatedWeight =
-    order.order_items?.reduce((sum, item) => sum + (item.weight ?? 0) * item.quantity, 0) || 0;
+    physicalLines(order.order_items ?? []).reduce((sum, item) => sum + (item.weight ?? 0) * item.quantity, 0) || 0;
   const defaultWeight = calculatedWeight > 0 ? Math.min(10, Math.max(0.5, calculatedWeight)) : 0.5;
 
   const [name, setName] = useState(recipientName);
@@ -112,7 +114,28 @@ export default function CourierShipmentPanel({
   // Defaults to the order's full total — staff can still edit this down
   // (e.g. to 0) for an order that was genuinely paid in full up front, but
   // it should never be silently assumed on their behalf.
-  const [amountToCollect, setAmountToCollect] = useState(order.total_amount);
+  const [amountToCollect, setAmountToCollect] = useState(
+    // A paid return / exchange has nothing left to collect (its total can even be money given back).
+    order.exchange_of_order_id && order.payment_status === "paid" ? 0 : order.total_amount,
+  );
+
+  // Placed with online payment: warn until it is confirmed, and take any advance off what the courier collects.
+  const [onlineUnpaid, setOnlineUnpaid] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    getOrderOnlineStates([order.id]).then((states) => {
+      const online = states[order.id];
+      if (cancelled || !online) return;
+      const paid = order.payment_status === "paid";
+      setOnlineUnpaid(!paid && ["waiting", "submitted", "not_found"].includes(online.status));
+      // Money already sent online comes off, also when the order says paid. A charge added later is still collected.
+      if (online.received > 0) setAmountToCollect(Math.max(0, order.total_amount - online.received));
+      else if (paid) setAmountToCollect(0);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [order.id, order.payment_status, order.total_amount]);
 
   const accountsForCourier = (accounts ?? []).filter(
     (a) => a.courier === order.courier && a.connected,
@@ -383,6 +406,8 @@ export default function CourierShipmentPanel({
         );
       } else {
         activeContent = (
+          <div className="space-y-2">
+          {onlineUnpaid && <p role="alert" className="text-sm text-amber-700">{t.onlinePay.courierUnpaid}</p>}
           <div className="flex items-center justify-between p-3 sm:p-4 rounded-md border">
             <div className="flex items-center gap-2">
               <Truck className="h-4 w-4 text-muted-foreground" />
@@ -390,9 +415,10 @@ export default function CourierShipmentPanel({
                 {courierLabel} — {t.admin.pathaoNotShipped}
               </span>
             </div>
-            <Button size="sm" onClick={() => setModalOpen(true)}>
+            <Button size="sm" disabled={onlineUnpaid} onClick={() => setModalOpen(true)}>
               {courierLabel} — {t.admin.pathaoCreateShipmentBtn}
             </Button>
+          </div>
           </div>
         );
       }

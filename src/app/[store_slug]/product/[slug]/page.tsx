@@ -14,6 +14,8 @@ import { getProductRatingSummary } from "@/lib/queries/reviews/getProductRatingS
 import { getProductSoldCount } from "@/lib/queries/products/getProductSoldCount";
 import { getStoreRatingSummary } from "@/lib/queries/storeReviews/getStoreRatingSummary";
 import { ReviewsSection } from "@/app/components/products/reviews/ReviewsSection";
+import { RelatedProducts } from "@/app/components/products/singleProduct/RelatedProducts";
+import { getProductCategoryIds } from "@/lib/queries/products/getProductCategoryIds";
 import { StoreReviewsSection } from "@/app/components/store/reviews/StoreReviewsSection";
 import ProductImage from "@/app/components/products/singleProduct/ProductImage";
 import ProductPrice from "@/app/components/products/singleProduct/ProductPrice";
@@ -56,7 +58,7 @@ interface ApiProduct {
   sale_starts_at?: string | null;
   sale_ends_at?: string | null;
   free_delivery?: boolean;
-  categories: { id: string; name: string } | null;
+  categories: { id: string; name: string; slug?: string | null } | null;
   product_images: Array<{ id: string; image_url: string; is_primary: boolean }>;
   product_inventory: Array<{
     quantity_available: number;
@@ -326,6 +328,8 @@ export default function ProductPage() {
   const [brand, setBrand] = useState<StorefrontBrand | null>(null);
   const [storeId, setStoreId] = useState<string | null>(null);
   const [autoCoupons, setAutoCoupons] = useState<Coupon[]>([]);
+  // Every category of this product, to match coupons limited to categories (the product's main category until loaded).
+  const [categoryIds, setCategoryIds] = useState<string[] | null>(null);
   const [storeRatingSummary, setStoreRatingSummary] = useState({ average: 0, total: 0 });
   const [descExpanded, setDescExpanded] = useState(false);
   const [descOverflows, setDescOverflows] = useState(false);
@@ -339,7 +343,7 @@ export default function ProductPage() {
 
   const { icon: currencyIcon, loading: currencyLoading } =
     useUserCurrencyIcon();
-  const { cart, addToCart } = useCartStore();
+  const addToCart = useCartStore((s) => s.addToCart);
   const { success: toastSuccess, error: toastError } = useSheiNotification();
   const router = useRouter();
   const t = useTranslation();
@@ -377,17 +381,19 @@ export default function ProductPage() {
       ? (selectedVariantData.product_inventory?.[0]?.quantity_available ?? 0)
       : (product?.product_inventory?.[0]?.quantity_available ?? 0);
 
-  const cartQty = (() => {
+  // Only this line's quantity: subscribing to the whole cart re-rendered
+  // this entire page on any cart change.
+  const cartQty = useCartStore((s) => {
     if (!product) return 0;
     return (
-      cart.find(
+      s.cart.find(
         (i) =>
           i.productId === product.id &&
           i.variantId === (selectedVariantData?.id ?? null) &&
           i.storeSlug === store_slug,
       )?.quantity ?? 0
     );
-  })();
+  });
 
   const remaining = Math.max(0, availableStock - cartQty);
   const isOutOfStock = remaining <= 0;
@@ -554,14 +560,37 @@ export default function ProductPage() {
     };
   }, [storeId]);
 
+  useEffect(() => {
+    if (!product?.id) return;
+    let cancelled = false;
+    getProductCategoryIds([product.id]).then((map) => {
+      const ids = map.get(product.id);
+      if (!cancelled && ids && ids.length > 0) setCategoryIds(ids);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [product?.id]);
+
   // Cap the open-by-default description at a fixed height with a
   // "Read more" toggle — only for descriptions that actually overflow it,
   // so a typical short/medium description shows in full with no extra click.
+  //
+  // Measured in a ResizeObserver, not straight in the effect: reading
+  // scrollHeight right after the page mounts forced a synchronous layout of
+  // the whole freshly rendered page (~280ms at 4x CPU throttle). The observer
+  // reports after the browser's own layout pass. One-shot, as before — once
+  // expanded, the box no longer overflows and must keep its toggle.
   useEffect(() => {
     setDescExpanded(false);
     const el = descRef.current;
     if (!el) return;
-    setDescOverflows(el.scrollHeight > el.clientHeight + 1);
+    const ro = new ResizeObserver(() => {
+      setDescOverflows(el.scrollHeight > el.clientHeight + 1);
+      ro.disconnect();
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
   }, [product?.description]);
 
   useEffect(() => {
@@ -695,7 +724,7 @@ export default function ProductPage() {
   const couponPreview = autoCoupons
     .map((c) => ({
       code: c.code,
-      finalPrice: displayPrice - computeCouponDiscount(c, displayPrice),
+      finalPrice: displayPrice - computeCouponDiscount(c, displayPrice, categoryIds ?? (product.categories?.id ? [product.categories.id] : [])),
       minOrder: c.min_order_amount !== null && displayPrice < c.min_order_amount ? c.min_order_amount : null,
     }))
     .filter((p) => p.finalPrice < displayPrice)
@@ -1296,6 +1325,15 @@ export default function ProductPage() {
             </div>
           </m.div>
         </div>
+
+        {product.categories?.slug && (
+          <RelatedProducts
+            storeSlug={store_slug}
+            storeId={storeId}
+            currentProductId={product.id}
+            categorySlug={product.categories.slug}
+          />
+        )}
 
         <ReviewsSection
           productId={product.id}

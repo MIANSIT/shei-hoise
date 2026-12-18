@@ -1,3 +1,5 @@
+import { invoiceDue, invoicePreviousDue } from "@/lib/utils/invoiceDue";
+import { getActor } from "@/lib/permissions/server";
 import { NextRequest, NextResponse } from "next/server";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -13,6 +15,8 @@ import {
   registerBengaliFont,
 } from "@/lib/utils/invoicePdfHelpers";
 import { enableBengaliText } from "@/lib/pdf/bengaliPdfText";
+import { splitGiftNote } from "@/lib/utils/giftLine";
+import { exchangeTotalLabel } from "@/lib/utils/exchange";
 import { loadBengaliFontServer } from "@/lib/pdf/bengaliFontServer";
 
 import { formatDate } from "@/lib/utils/formatDate";
@@ -32,6 +36,11 @@ interface InvoiceRequest {
   memberNumber?: string | null;
   additionalCharges?: AdditionalCharge[];
   totalDue: number;
+  amountPaid?: number;
+  /** What the customer still owes on their other unpaid orders (store option). */
+  previousDue?: number;
+  /** A return / exchange: the original order number. totalDue may then be negative. */
+  exchangeOf?: string | null;
   paymentStatus?: string;
   paymentMethod?: string;
   orderStatus?: string;
@@ -42,6 +51,12 @@ interface InvoiceRequest {
 
 export async function POST(req: NextRequest) {
   try {
+    // Dashboard-only: the caller must be signed in as store staff.
+    const actorResult = await getActor();
+    if (!actorResult.ok) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const body: InvoiceRequest = await req.json();
     const { type = "A4", ...invoiceData } = body;
 
@@ -82,6 +97,9 @@ async function generateA4PDF(body: Omit<InvoiceRequest, "type">) {
     memberNumber = null,
     additionalCharges = [],
     totalDue,
+    amountPaid,
+    previousDue = 0,
+    exchangeOf = null,
     paymentStatus = "Pending",
     paymentMethod = "N/A",
     orderStatus = "Processing",
@@ -155,7 +173,7 @@ async function generateA4PDF(body: Omit<InvoiceRequest, "type">) {
   pdf.setFontSize(20);
   pdf.setFont("helvetica", "bold");
   pdf.setTextColor(29, 78, 216);
-  const invoiceTitle = "INVOICE";
+  const invoiceTitle = exchangeOf ? "EXCHANGE INVOICE" : "INVOICE";
   const invoiceTitleWidth = pdf.getTextWidth(invoiceTitle);
   pdf.text(invoiceTitle, pageWidth - margin - invoiceTitleWidth, margin);
 
@@ -165,6 +183,7 @@ async function generateA4PDF(body: Omit<InvoiceRequest, "type">) {
 
   const invoiceDetails = [
     { label: "Invoice #", value: orderId },
+    ...(exchangeOf ? [{ label: "Exchange of", value: exchangeOf }] : []),
     {
       label: "Currency",
       value: CURRENCY_NAMES[currency as Currency] || "Taka",
@@ -321,13 +340,47 @@ async function generateA4PDF(body: Omit<InvoiceRequest, "type">) {
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(14);
   pdf.setTextColor(29, 78, 216);
-  pdf.text("GRAND TOTAL", summaryX, summaryY);
-  pdf.text(`${totalDue.toFixed(2)}`, pageWidth - margin, summaryY, {
+  pdf.text(exchangeOf ? exchangeTotalLabel(totalDue, paymentMethod, paymentStatus).toUpperCase() : "GRAND TOTAL", summaryX, summaryY);
+  pdf.text(`${(exchangeOf ? Math.abs(totalDue) : totalDue).toFixed(2)}`, pageWidth - margin, summaryY, {
     align: "right",
   });
 
   pdf.setTextColor(0, 0, 0);
   summaryY += 6;
+
+  const payment = invoiceDue(totalDue, amountPaid, paymentStatus);
+  if (payment.show) {
+    ensureSpace(12);
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(11);
+    pdf.text("Paid", summaryX, summaryY);
+    pdf.text(payment.paid.toFixed(2), pageWidth - margin, summaryY, { align: "right" });
+    summaryY += 5;
+
+    pdf.setFont("helvetica", "bold");
+    pdf.setTextColor(220, 38, 38);
+    pdf.text("Due", summaryX, summaryY);
+    pdf.text(payment.due.toFixed(2), pageWidth - margin, summaryY, { align: "right" });
+    pdf.setTextColor(0, 0, 0);
+    summaryY += 6;
+  }
+
+  const previous = invoicePreviousDue(totalDue, amountPaid, paymentStatus, previousDue);
+  if (previous.show) {
+    ensureSpace(12);
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(11);
+    pdf.text("Previous due", summaryX, summaryY);
+    pdf.text(previous.previous.toFixed(2), pageWidth - margin, summaryY, { align: "right" });
+    summaryY += 5;
+
+    pdf.setFont("helvetica", "bold");
+    pdf.setTextColor(220, 38, 38);
+    pdf.text("Total outstanding", summaryX, summaryY);
+    pdf.text(previous.outstanding.toFixed(2), pageWidth - margin, summaryY, { align: "right" });
+    pdf.setTextColor(0, 0, 0);
+    summaryY += 6;
+  }
 
   // ==================== PAYMENT METHOD ====================
   if (paymentMethod && paymentMethod !== "N/A") {
@@ -432,6 +485,9 @@ async function generatePOSPDF(body: Omit<InvoiceRequest, "type">) {
     memberDiscount = 0,
     additionalCharges = [],
     totalDue,
+    amountPaid,
+    previousDue = 0,
+    exchangeOf = null,
     paymentStatus = "Pending",
     paymentMethod = "N/A",
     orderStatus = "Processing",
@@ -507,13 +563,18 @@ async function generatePOSPDF(body: Omit<InvoiceRequest, "type">) {
   // ==================== INVOICE HEADER ====================
   pdf.setFontSize(10);
   pdf.setFont("courier", "bold");
-  pdf.text("INVOICE", pageWidth / 2, y, { align: "center" });
+  pdf.text(exchangeOf ? "EXCHANGE" : "INVOICE", pageWidth / 2, y, { align: "center" });
   y += 4;
 
   pdf.setFontSize(8);
   pdf.setFont("courier", "normal");
   pdf.text(`#${orderId}`, pageWidth / 2, y, { align: "center" });
   y += 3;
+
+  if (exchangeOf) {
+    pdf.text(`Exchange of #${exchangeOf}`, pageWidth / 2, y, { align: "center" });
+    y += 3;
+  }
 
   pdf.text(
     `${orderDateStr} ${orderTimeStr}`,
@@ -591,7 +652,11 @@ async function generatePOSPDF(body: Omit<InvoiceRequest, "type">) {
     const totalText = (product.qty * product.price).toFixed(2);
 
     const maxChars = Math.floor(colWidths.item / 1.5);
-    let itemName = product.name;
+    // A free gift's note goes on its own line below, so cutting a long name never drops it.
+    const { base, note } = splitGiftNote(product.name);
+    // A bundle's contents follow its name, one per line (see bundleLines.ts).
+    const [title, ...contents] = base.split("\n");
+    let itemName = title;
     if (itemName.length > maxChars) {
       itemName = itemName.substring(0, maxChars - 3) + "...";
     }
@@ -609,6 +674,21 @@ async function generatePOSPDF(body: Omit<InvoiceRequest, "type">) {
     pdf.text(totalText, pageWidth - margin, y, { align: "right" });
 
     y += smallLineHeight;
+
+    for (const content of contents) {
+      const text = content.trim().length > maxChars ? `${content.trim().substring(0, maxChars - 3)}...` : content.trim();
+      applyBengaliFont(pdf, text, bengaliLoaded);
+      pdf.text(text, margin, y);
+      pdf.setFont("courier", "normal");
+      y += smallLineHeight;
+    }
+
+    if (note) {
+      applyBengaliFont(pdf, note, bengaliLoaded);
+      pdf.text(note.trim(), margin, y);
+      pdf.setFont("courier", "normal");
+      y += smallLineHeight;
+    }
   });
 
   y += 2;
@@ -675,9 +755,29 @@ async function generatePOSPDF(body: Omit<InvoiceRequest, "type">) {
 
   pdf.setFont("courier", "bold");
   pdf.setFontSize(10);
-  pdf.text("TOTAL:", summaryLabelX, y);
-  pdf.text(`${totalDue.toFixed(2)}`, summaryValueX, y, { align: "right" });
+  pdf.text(exchangeOf ? `${exchangeTotalLabel(totalDue, paymentMethod, paymentStatus)}:` : "TOTAL:", summaryLabelX, y);
+  pdf.text(`${(exchangeOf ? Math.abs(totalDue) : totalDue).toFixed(2)}`, summaryValueX, y, { align: "right" });
   y += 4;
+
+  const payment = invoiceDue(totalDue, amountPaid, paymentStatus);
+  if (payment.show) {
+    pdf.text("Paid:", summaryLabelX, y);
+    pdf.text(payment.paid.toFixed(2), summaryValueX, y, { align: "right" });
+    y += 4;
+    pdf.text("Due:", summaryLabelX, y);
+    pdf.text(payment.due.toFixed(2), summaryValueX, y, { align: "right" });
+    y += 4;
+  }
+
+  const previous = invoicePreviousDue(totalDue, amountPaid, paymentStatus, previousDue);
+  if (previous.show) {
+    pdf.text("Previous due:", summaryLabelX, y);
+    pdf.text(previous.previous.toFixed(2), summaryValueX, y, { align: "right" });
+    y += 4;
+    pdf.text("Total outstanding:", summaryLabelX, y);
+    pdf.text(previous.outstanding.toFixed(2), summaryValueX, y, { align: "right" });
+    y += 4;
+  }
 
   y += 2;
   pdf.line(margin, y, pageWidth - margin, y);

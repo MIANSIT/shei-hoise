@@ -8,11 +8,13 @@ import { useUpdateStore } from "@/lib/hook/stores/update/useUpdateStore";
 import { StoreHeader } from "@/app/components/admin/dashboard/store-settings/storeCard/StoreHeader";
 import { StoreInfoCard } from "@/app/components/admin/dashboard/store-settings/storeCard/StoreInfoCard";
 import { StoreSettingsCard } from "@/app/components/admin/dashboard/store-settings/storeCard/StoreSettingsCard";
+import { WhatsAppChatCard } from "@/app/components/admin/dashboard/store-settings/storeCard/WhatsAppChatCard";
+import { InvoiceOptionsCard } from "@/app/components/admin/dashboard/store-settings/storeCard/InvoiceOptionsCard";
 import { FacebookCatalogCard } from "@/app/components/admin/dashboard/store-settings/storeCard/FacebookCatalogCard";
 import { ShippingFeesCard } from "@/app/components/admin/dashboard/store-settings/storeCard/ShippingFeesCard";
 import { PoliciesCard } from "@/app/components/admin/dashboard/store-settings/storeCard/PoliciesCard";
 import { SheiSkeleton } from "@/app/components/ui/shei-skeleton";
-import { Store, Info, Settings, Truck, Shield } from "lucide-react";
+import { Store, Info, Settings, Truck, Shield, Facebook, Activity, MessageCircle } from "lucide-react";
 
 import type {
   StoreData,
@@ -123,6 +125,9 @@ export default function StorePage() {
   const navItems = [
     { id: "store-info", label: t.admin.storeMgmtNavInfo, icon: <Info className="h-3.5 w-3.5" /> },
     { id: "store-settings", label: t.admin.storeMgmtNavSettings, icon: <Settings className="h-3.5 w-3.5" /> },
+    { id: "tracking", label: t.admin.storeMgmtNavTracking, icon: <Activity className="h-3.5 w-3.5" /> },
+    { id: "whatsapp-chat", label: t.admin.storeMgmtNavWhatsapp, icon: <MessageCircle className="h-3.5 w-3.5" /> },
+    { id: "facebook-catalog", label: t.admin.storeMgmtNavFacebook, icon: <Facebook className="h-3.5 w-3.5" /> },
     { id: "shipping", label: t.admin.storeMgmtNavShipping, icon: <Truck className="h-3.5 w-3.5" /> },
     { id: "policies", label: t.admin.storeMgmtNavPolicies, icon: <Shield className="h-3.5 w-3.5" /> },
   ];
@@ -171,13 +176,19 @@ export default function StorePage() {
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <div id="store-info">
+        <div id="store-info" className="space-y-5">
           <StoreInfoCard
             store={store}
             onUpdate={async (data) => {
               await handleUpdateStore(data);
             }}
           />
+          <div id="whatsapp-chat" className="scroll-mt-20">
+            <WhatsAppChatCard />
+          </div>
+          <div id="invoice-options" className="scroll-mt-20">
+            <InvoiceOptionsCard />
+          </div>
         </div>
         {settings && (
           <div id="store-settings" className="space-y-5">
@@ -187,7 +198,9 @@ export default function StorePage() {
                 await handleUpdateStore({}, updatedSettings);
               }}
             />
-            <FacebookCatalogCard storeSlug={store.store_slug} />
+            <div id="facebook-catalog" className="scroll-mt-20">
+              <FacebookCatalogCard storeSlug={store.store_slug} />
+            </div>
           </div>
         )}
       </div>

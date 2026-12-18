@@ -15,6 +15,7 @@ import { generateLabelPdf } from "@/lib/utils/generateLabelPdf";
 import { generateLabelSheetPdf } from "@/lib/utils/generateLabelSheetPdf";
 import { generateBarcodeLabelPdf, isSkuTooLongForBarcodeLabel } from "@/lib/utils/generateBarcodeLabelPdf";
 import { TriangleAlert } from "lucide-react";
+import { DownOutlined } from "@ant-design/icons";
 
 type CodeMode = "qr" | "barcode";
 type LabelFormat = "58mm" | "a4";
@@ -336,29 +337,32 @@ export default function ProductQrModal({
           </Button>
           {mode === "qr" ? (
             <>
-              <Dropdown.Button
-                onClick={() => handleDownloadPdf("58mm")}
-                loading={exporting}
-                disabled={rendering}
-                menu={{
-                  items: LABEL_FORMAT_MENU_ITEMS,
-                  onClick: ({ key }) => handleDownloadPdf(key as LabelFormat),
-                }}
-              >
-                Download PDF
-              </Dropdown.Button>
-              <Dropdown.Button
-                type="primary"
-                onClick={() => handlePrint("58mm")}
-                loading={exporting}
-                disabled={rendering}
-                menu={{
-                  items: LABEL_FORMAT_MENU_ITEMS,
-                  onClick: ({ key }) => handlePrint(key as LabelFormat),
-                }}
-              >
-                Print Label
-              </Dropdown.Button>
+              <Space.Compact>
+                <Button onClick={() => handleDownloadPdf("58mm")} loading={exporting} disabled={rendering}>
+                  Download PDF
+                </Button>
+                <Dropdown
+                  menu={{
+                    items: LABEL_FORMAT_MENU_ITEMS,
+                    onClick: ({ key }) => handleDownloadPdf(key as LabelFormat),
+                  }}
+                >
+                  <Button icon={<DownOutlined />} disabled={rendering || exporting} aria-label="More PDF sizes" />
+                </Dropdown>
+              </Space.Compact>
+              <Space.Compact>
+                <Button type="primary" onClick={() => handlePrint("58mm")} loading={exporting} disabled={rendering}>
+                  Print Label
+                </Button>
+                <Dropdown
+                  menu={{
+                    items: LABEL_FORMAT_MENU_ITEMS,
+                    onClick: ({ key }) => handlePrint(key as LabelFormat),
+                  }}
+                >
+                  <Button type="primary" icon={<DownOutlined />} disabled={rendering || exporting} aria-label="More label sizes" />
+                </Dropdown>
+              </Space.Compact>
             </>
           ) : (
             <>

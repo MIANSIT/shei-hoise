@@ -7,9 +7,10 @@
  * migration for existing roles.
  *
  * The store owner is never checked against this list — they can do
- * everything. Store settings, courier accounts, subscription, staff and roles
- * are owner-only and deliberately have no permission here, so they can never
- * be handed to a role.
+ * everything. Store settings, courier accounts, staff and roles are owner-only
+ * and deliberately have no permission here, so they can never be handed to a
+ * role. The plan and billing ("billing") is the one money area an owner may
+ * hand to a trusted role: off by default, and each use is written to the activity log.
  */
 
 export type PermissionAction = "view" | "add" | "edit" | "delete";
@@ -80,7 +81,10 @@ export const PERMISSION_AREAS: readonly PermissionArea[] = [
     hint: "Customer list and the money they owe",
     hintBn: "কাস্টমার তালিকা ও তাদের বকেয়া",
     actions: ["view", "add", "edit", "delete"],
-    extras: [{ key: "collect_payment", label: "Collect due payment", labelBn: "বকেয়া আদায়" }],
+    extras: [
+      { key: "collect_payment", label: "Collect due payment", labelBn: "বকেয়া আদায়" },
+      { key: "edit_payment", label: "Edit or delete due payment", labelBn: "বকেয়া আদায় সংশোধন বা মোছা" },
+    ],
   },
   {
     key: "memberships",
@@ -235,6 +239,15 @@ export const PERMISSION_AREAS: readonly PermissionArea[] = [
     actions: ["view"],
     extras: [],
   },
+  {
+    key: "billing",
+    label: "Plan & billing",
+    labelBn: "প্ল্যান ও বিল",
+    hint: "View: see the plan, days left and invoices. Edit: choose a plan and pay for it",
+    hintBn: "দেখা: প্ল্যান, বাকি দিন ও ইনভয়েস দেখা। এডিট: প্ল্যান বেছে নেওয়া ও টাকা দেওয়া",
+    actions: ["view", "edit"],
+    extras: [],
+  },
 ] as const;
 
 export interface PermissionSection {
@@ -275,6 +288,12 @@ export const PERMISSION_SECTIONS: readonly PermissionSection[] = [
     label: "Team",
     labelBn: "টিম",
     areas: ["activity"],
+  },
+  {
+    key: "plan",
+    label: "Plan & billing",
+    labelBn: "প্ল্যান ও বিল",
+    areas: ["billing"],
   },
 ];
 
@@ -411,8 +430,9 @@ export interface SystemRoleTemplate {
 export const SYSTEM_ROLE_TEMPLATES: readonly SystemRoleTemplate[] = [
   {
     name: "Branch Manager",
-    description: "Runs the shop day to day. Everything except store settings, staff and roles.",
-    permissions: ALL_PERMISSIONS.filter((p) => p !== "activity.view"),
+    description: "Runs the shop day to day. Everything except store settings, staff, roles and the plan.",
+    // The plan and billing is money, so it is never part of a ready-made role: the owner ticks it on purpose.
+    permissions: ALL_PERMISSIONS.filter((p) => p !== "activity.view" && !p.startsWith("billing.")),
     limits: {},
   },
   {

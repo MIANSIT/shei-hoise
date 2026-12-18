@@ -90,7 +90,7 @@ interface MainDashboardProps {
   /** Profit & Loss on one accounting basis (and the money position strip), shown above the snapshot. */
   statements?: React.ReactNode;
   /** Money alerts (bills due, old dues, courier cash, negative cash), shown under the stock and order alerts. */
-  moneyAlerts?: React.ReactNode;
+  moneyAlerts?: (scope: "sales" | "accounts") => React.ReactNode;
   /** The statements card already tells the profit story, so the older snapshot above the cards is left out. */
   hideProfitHero?: boolean;
   /** The P&L as a step-by-step story (sales → costs → net). Replaces the three-cell bar when given. */
@@ -107,7 +107,7 @@ interface MainDashboardProps {
 type DashboardTab = "sales" | "accounts";
 
 // ─── Period Selector ──────────────────────────────────────────────────────────
-const PeriodSelector: React.FC<{
+export const PeriodSelector: React.FC<{
   value: TimePeriod;
   onChange: (v: TimePeriod) => void;
 }> = ({ value, onChange }) => {
@@ -365,7 +365,8 @@ const MainDashboard: React.FC<MainDashboardProps> = ({
               </span>
             )}
           </div>
-          <PeriodSelector value={timePeriod} onChange={onTimePeriodChange} />
+          {/* The Accounts tab puts its own period choice beside the parts it changes; its top box is always as of today. */}
+          {tab === "sales" && <PeriodSelector value={timePeriod} onChange={onTimePeriodChange} />}
         </div>
         {accountsView && (
           <div className="max-w-400 mx-auto px-3 sm:px-6 pb-2 flex gap-2" role="tablist" aria-label={t.admin.businessOverview}>
@@ -417,7 +418,8 @@ const MainDashboard: React.FC<MainDashboardProps> = ({
           </div>
         )}
 
-        {moneyAlerts}
+        {/* Each money alert shows once: customer dues and courier COD (money from sales) on Sales, bills and cash on Accounts. */}
+        {moneyAlerts?.(tab)}
 
         {tab === "accounts" ? (
           accountsView?.(() => setTab("sales"))

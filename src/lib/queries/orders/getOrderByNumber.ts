@@ -66,6 +66,10 @@ export interface OrderItem {
   unit_price: number;
   total_price: number;
   created_at: string;
+  /** Set on a gift line: the usual price of one unit. */
+  gift_unit_price?: number | null;
+  /** Set on a part of a bundle. */
+  parent_order_item_id?: string | null;
 }
 
 export async function getOrderByNumber(

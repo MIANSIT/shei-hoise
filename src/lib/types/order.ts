@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import { OrderStatus, PaymentStatus, DeliveryOption } from "./enums";
+import type { PaymentSplitPart } from "../utils/paymentSplit";
 
 // ===== CORE ORDER TYPES =====
 export interface OrderProduct {
@@ -15,6 +16,12 @@ export interface OrderProduct {
   variant_name?: string | null;
   /** The product/variant's tp_price at the moment it was added to the order — snapshot, not looked up live at report time. */
   cost_price?: number | null;
+  /** Quick Sale: the per-unit price printed on the invoice when it differs from unit_price; the difference is booked as an additional charge. */
+  invoice_unit_price?: number | null;
+  /** Set on a gift line: the usual price of one unit. unit_price and total_price are then 0 — see giftLine.ts. */
+  gift_unit_price?: number | null;
+  /** Edit Order: a part of a bundle already on the order, which cannot be changed or gifted on its own. */
+  is_bundle_part?: boolean;
   /** Bundle lines only: option_group_id -> chosen bundle_item id, resolved during bundle explosion. */
   bundle_selections?: Record<string, string> | null;
 }
@@ -67,6 +74,12 @@ export interface OrderItem {
   variant_details: any;
   /** Cost at the moment of sale — null for orders placed before this was tracked. */
   cost_price?: number | null;
+  /** Quick Sale: the per-unit price printed on the invoice — see OrderProduct.invoice_unit_price. */
+  invoice_unit_price?: number | null;
+  /** Set on a gift line: the usual price of one unit — see OrderProduct.gift_unit_price. */
+  gift_unit_price?: number | null;
+  /** The original line a returned (negative) or written-off line belongs to — see exchange.ts. */
+  return_of_item_id?: string | null;
   products?: OrderItemProduct | null;
   product_variants?: OrderItemVariant | null;
   discounted_price?: number;
@@ -83,6 +96,9 @@ export interface StoreOrder {
   order_number: string;
   customer_id: string | null;
   store_id: string;
+  /** Set on a return / exchange order: the order the items came back from. */
+  exchange_of_order_id?: string | null;
+  exchange_of_order_number?: string | null;
   /** Stores with branches: the branch fulfilling this order. */
   branch_id?: string | null;
   /** No branch had every item when the order came in. */
@@ -144,8 +160,12 @@ export interface StoreOrder {
   whatsapp_notified_at?: string | null;
   /** 'pos' for a walk-in Quick Sale order, 'online' for everything else. */
   channel?: "online" | "pos";
+  /** The COD settlement that paid this order; once set, payment_method is how the courier paid. */
+  cod_settlement_id?: string | null;
   /** Cash actually tendered at checkout for a fully-paid POS cash sale — null for due sales, non-cash payments, and online orders. Lets the receipt's "Cash received"/"Change due" lines be reprinted later instead of only ever existing in the checkout page's transient state. */
   cash_received?: number | null;
+  /** How a split-payment sale (payment_method 'split') was paid: [{ method, amount }]. Null for every other order — see paymentSplit.ts. */
+  payment_split?: PaymentSplitPart[] | null;
 }
 
 // ===== FORM DATA TYPES =====
@@ -185,6 +205,8 @@ export interface CreateOrderData {
   channel?: "online" | "pos";
   /** Cash tendered at checkout for a fully-paid POS cash sale — see StoreOrder.cash_received. */
   cashReceived?: number | null;
+  /** Quick Sale paid by more than one method (paymentMethod 'split'): what came in by each. */
+  paymentSplit?: PaymentSplitPart[] | null;
   /** "YYYY-MM-DD" — when the sale actually happened. Omit to let the DB default order_date to today. */
   orderDate?: string;
   /** Stores with branches: the branch that fulfils the order. Omitted/null = picked automatically. */

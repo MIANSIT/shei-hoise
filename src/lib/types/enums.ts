@@ -22,6 +22,8 @@ export enum PaymentMethod {
   CARD = "card",
   BANK_TRANSFER = "bank_transfer",
   MOBILE_BANKING = "mobile_banking",
+  /** Paid partly by one method and partly by another — the parts are in orders.payment_split. */
+  SPLIT = "split",
 }
 
 export enum DeliveryOption {
@@ -30,6 +32,8 @@ export enum DeliveryOption {
   OTHER = "other",
   INSIDE_DHAKA = "inside dhaka",
   OUTSIDE_DHAKA = "outside dhaka",
+  /** Bought at the counter (Quick Sale, return / exchange): nothing to deliver. */
+  IN_SHOP = "in shop",
 }
 export enum StockFilter {
   ALL = "all",

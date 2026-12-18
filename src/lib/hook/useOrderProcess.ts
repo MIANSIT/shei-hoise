@@ -8,6 +8,7 @@ import { getStoreIdBySlug } from '../queries/stores/getStoreIdBySlug';
 import useCartStore from '../store/cartStore';
 import { CartProductWithDetails, CartCalculations } from '../types/cart';
 import { OrderStatus, PaymentStatus } from '../types/enums';
+import type { OnlineMethod, PayPart } from '../queries/onlinePayment/types';
 
 export function useOrderProcess(store_slug: string) {
   const [loading, setLoading] = useState(false);
@@ -26,7 +27,11 @@ export function useOrderProcess(store_slug: string) {
     couponCode?: string,
     discountAmount: number = 0,
     /** A membership number typed at checkout; only counts server-side when the phone number matches it. */
-    membershipNumber?: string
+    membershipNumber?: string,
+    /** Set when the shopper pays by bKash or Bangla QR; the server decides the amount. */
+    onlinePayment?: { method: OnlineMethod; part: PayPart },
+    /** The shared order link this order came from, when it did. */
+    orderLinkToken?: string
   ) => {
     setLoading(true);
     setError(null);
@@ -105,6 +110,8 @@ export function useOrderProcess(store_slug: string) {
         status: OrderStatus.PENDING,
         paymentStatus: PaymentStatus.PENDING,
         paymentMethod,
+        onlinePayment,
+        orderLinkToken,
         currency: 'BDT',
         deliveryOption,
       };
@@ -147,6 +154,7 @@ export function useOrderProcess(store_slug: string) {
           orderId: result.orderId,
           orderNumber: orderData.orderNumber,
           fbPurchaseEventStatus: result.fbPurchaseEventStatus,
+          payToken: result.payToken,
           message: 'Order placed successfully! Your cart has been cleared.'
         };
       } else {

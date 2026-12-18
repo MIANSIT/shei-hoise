@@ -1,5 +1,8 @@
 "use client";
 
+import { bundleNameHtml } from "@/lib/utils/bundleLines";
+import { invoiceDue, invoicePreviousDue } from "@/lib/utils/invoiceDue";
+import { exchangeTotalLabel } from "@/lib/utils/exchange";
 import React, { useRef, useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -201,6 +204,8 @@ interface InvoiceModalProps {
   totalDue: number;
   /** Sum of any customer_payments recorded against this order (advance/partial payment) — omit or 0 for a normal, untouched order. */
   amountPaid?: number;
+  /** What the customer still owes on their other unpaid orders (store option "previous due on invoices"); omit or 0 to print nothing extra. */
+  previousDue?: number;
   paymentStatus?: PaymentStatus;
   paymentMethod?: string;
   /** Delivery option (Pathao, home delivery, etc.) — pass only for a regular Create Order order; a Quick Sale order's delivery option is always the fixed in-store "shop" pickup, so callers should omit it there rather than showing a meaningless constant. */
@@ -213,6 +218,8 @@ interface InvoiceModalProps {
   showPDFButton?: boolean;
   /** Called after the invoice was printed, POS-printed or downloaded (e.g. to mark the order printed). */
   onPrinted?: () => void;
+  /** A return / exchange: the original order number. totalDue may then be negative (money given back). */
+  exchangeOf?: string | null;
 }
 
 // ─── Main Component ───────────────────────────────────────────────────────────
@@ -234,6 +241,7 @@ export default function InvoiceModal(props: InvoiceModalProps) {
     additionalCharges = [],
     totalDue,
     amountPaid = 0,
+    previousDue = 0,
     paymentStatus = "PENDING",
     paymentMethod = "N/A",
     deliveryOption = null,
@@ -244,6 +252,7 @@ export default function InvoiceModal(props: InvoiceModalProps) {
     showPOSButton = true,
     showPDFButton = true,
     onPrinted,
+    exchangeOf = null,
   } = props;
 
   const { notification } = App.useApp();
@@ -267,10 +276,13 @@ export default function InvoiceModal(props: InvoiceModalProps) {
   const formattedPaymentStatus = formatStatus(paymentStatus);
   const formattedOrderStatus = formatStatus(orderStatus);
 
-  // Only worth showing when there's a genuine partial situation — an order
-  // with no advance recorded (the common case) stays exactly as it was.
-  const hasAdvancePayment = amountPaid > 0 && amountPaid < totalDue;
-  const remainingBalance = Math.max(0, totalDue - amountPaid);
+  // A return / exchange says which way the money went, so its total prints without a sign.
+  const invoiceTitle = exchangeOf ? "EXCHANGE INVOICE" : "INVOICE";
+  const totalLabel = exchangeOf ? exchangeTotalLabel(totalDue, paymentMethod, paymentStatus) : null;
+  const shownTotal = exchangeOf ? Math.abs(totalDue) : totalDue;
+
+  const payment = invoiceDue(totalDue, amountPaid, paymentStatus);
+  const previous = invoicePreviousDue(totalDue, amountPaid, paymentStatus, previousDue);
 
   // Reset copied
   useEffect(() => {
@@ -327,8 +339,9 @@ export default function InvoiceModal(props: InvoiceModalProps) {
             ${store.email ? `<p>✉️ ${store.email}</p>` : ""}
           </div>
           <div class="invoice-info">
-            <h2>INVOICE</h2>
+            <h2>${invoiceTitle}</h2>
             <p><strong>Invoice #:</strong> ${orderId}</p>
+            ${exchangeOf ? `<p><strong>Exchange of:</strong> ${exchangeOf}</p>` : ""}
             <p><strong>Payment:</strong> ${formattedPaymentStatus}</p>
             <p><strong>Order:</strong> ${formattedOrderStatus}</p>
           </div>
@@ -363,7 +376,7 @@ export default function InvoiceModal(props: InvoiceModalProps) {
               .map(
                 (p) => `
               <tr>
-                <td>${p.name}</td>
+                <td>${bundleNameHtml(p.name)}</td>
                 <td style="text-align:center">${p.qty}</td>
                 <td style="text-align:right">${currencyIcon}${p.price.toFixed(2)}</td>
                 <td style="text-align:right"><strong>${currencyIcon}${(p.qty * p.price).toFixed(2)}</strong></td>
@@ -412,18 +425,30 @@ export default function InvoiceModal(props: InvoiceModalProps) {
           }
           ${additionalChargesHTML}
           <div class="summary-row total">
-            <span>GRAND TOTAL:</span>
-            <span>${currencyIcon}${totalDue.toFixed(2)}</span>
+            <span>${totalLabel ?? "GRAND TOTAL"}:</span>
+            <span>${currencyIcon}${shownTotal.toFixed(2)}</span>
           </div>
           ${
-            hasAdvancePayment
+            payment.show
               ? `<div class="summary-row">
             <span>Paid:</span>
             <span>${currencyIcon}${amountPaid.toFixed(2)}</span>
           </div>
           <div class="summary-row" style="font-weight:bold;color:#dc2626;">
-            <span>Remaining Balance:</span>
-            <span>${currencyIcon}${remainingBalance.toFixed(2)}</span>
+            <span>Due:</span>
+            <span>${currencyIcon}${payment.due.toFixed(2)}</span>
+          </div>`
+              : ""
+          }
+          ${
+            previous.show
+              ? `<div class="summary-row">
+            <span>Previous due:</span>
+            <span>${currencyIcon}${previous.previous.toFixed(2)}</span>
+          </div>
+          <div class="summary-row" style="font-weight:bold;color:#dc2626;">
+            <span>Total outstanding:</span>
+            <span>${currencyIcon}${previous.outstanding.toFixed(2)}</span>
           </div>`
               : ""
           }
@@ -575,6 +600,9 @@ export default function InvoiceModal(props: InvoiceModalProps) {
           memberNumber,
           additionalCharges,
           totalDue,
+          amountPaid,
+          previousDue,
+          exchangeOf,
           paymentStatus,
           paymentMethod,
           orderStatus,
@@ -637,7 +665,7 @@ export default function InvoiceModal(props: InvoiceModalProps) {
         .map(
           (p) => `
           <tr>
-            <td class="item-name">${p.name}</td>
+            <td class="item-name">${bundleNameHtml(p.name.replace("worth ৳", "worth Tk"))}</td>
             <td class="text-center">${p.qty}</td>
             <td class="text-right">
               ${displayCurrency}${(p.qty * p.price).toFixed(2)}<br>
@@ -744,6 +772,7 @@ export default function InvoiceModal(props: InvoiceModalProps) {
 
     <div class="center bold" style="margin-bottom:3px">RECEIPT</div>
     <div class="row"><span>Invoice #:</span><span>${orderId}</span></div>
+    ${exchangeOf ? `<div class="row"><span>Exchange of:</span><span>${exchangeOf}</span></div>` : ""}
     <div class="row"><span>Date:</span><span>${dateStr}</span></div>
     <div class="row"><span>Time:</span><span>${timeStr}</span></div>
 
@@ -778,13 +807,19 @@ export default function InvoiceModal(props: InvoiceModalProps) {
     ${additionalChargesRows}
 
     <div class="total-row">
-      <span>TOTAL:</span>
-      <span>${displayCurrency}${totalDue.toFixed(2)}</span>
+      <span>${totalLabel ?? "TOTAL"}:</span>
+      <span>${displayCurrency}${shownTotal.toFixed(2)}</span>
     </div>
     ${
-      hasAdvancePayment
+      payment.show
         ? `<div class="row"><span>Paid:</span><span>${displayCurrency}${amountPaid.toFixed(2)}</span></div>
-    <div class="row bold"><span>Remaining Balance:</span><span>${displayCurrency}${remainingBalance.toFixed(2)}</span></div>`
+    <div class="row bold"><span>Due:</span><span>${displayCurrency}${payment.due.toFixed(2)}</span></div>`
+        : ""
+    }
+    ${
+      previous.show
+        ? `<div class="row"><span>Previous due:</span><span>${displayCurrency}${previous.previous.toFixed(2)}</span></div>
+    <div class="row bold"><span>Total outstanding:</span><span>${displayCurrency}${previous.outstanding.toFixed(2)}</span></div>`
         : ""
     }
 
@@ -929,7 +964,7 @@ export default function InvoiceModal(props: InvoiceModalProps) {
                     <div className="inline-flex items-center gap-2 bg-white/20 rounded-xl px-3 py-1.5 mb-3">
                       <FileText className="w-4 h-4 text-white" />
                       <span className="text-white font-bold text-sm tracking-wide">
-                        INVOICE
+                        {invoiceTitle}
                       </span>
                     </div>
                     <div className="space-y-1.5">
@@ -939,6 +974,9 @@ export default function InvoiceModal(props: InvoiceModalProps) {
                           {orderId}
                         </span>
                       </div>
+                      {exchangeOf && (
+                        <p className="text-xs text-blue-100">Exchange of #{exchangeOf}</p>
+                      )}
                       <div className="flex sm:justify-end items-center gap-2">
                         <StatusBadge
                           status={paymentStatus}
@@ -1042,7 +1080,12 @@ export default function InvoiceModal(props: InvoiceModalProps) {
                               className="hover:bg-gray-50/50 dark:hover:bg-gray-800/30 transition-colors"
                             >
                               <td className="px-4 py-3 text-foreground text-sm font-medium">
-                                {product.name}
+                                {product.name.split("\n")[0]}
+                                {product.name.split("\n").slice(1).map((line, part) => (
+                                  <div key={part} className="pl-2 text-xs font-normal text-muted-foreground">
+                                    {line.trim()}
+                                  </div>
+                                ))}
                               </td>
                               <td className="px-4 py-3 text-center text-muted-foreground text-sm">
                                 {product.qty}
@@ -1137,15 +1180,15 @@ export default function InvoiceModal(props: InvoiceModalProps) {
 
                       <div className="pt-3 mt-1 border-t border-border flex justify-between items-center">
                         <span className="font-semibold text-foreground text-sm sm:text-base">
-                          Grand Total
+                          {totalLabel ?? "Grand Total"}
                         </span>
                         <span className="font-bold text-blue-600 dark:text-blue-400 text-base sm:text-lg font-mono">
                           {currencyIcon}
-                          {totalDue.toFixed(2)}
+                          {shownTotal.toFixed(2)}
                         </span>
                       </div>
 
-                      {hasAdvancePayment && (
+                      {payment.show && (
                         <>
                           <div className="flex justify-between items-center text-sm text-muted-foreground">
                             <span>Paid</span>
@@ -1155,10 +1198,28 @@ export default function InvoiceModal(props: InvoiceModalProps) {
                             </span>
                           </div>
                           <div className="flex justify-between items-center text-sm font-semibold text-rose-600 dark:text-rose-400">
-                            <span>Remaining Balance</span>
+                            <span>Due</span>
                             <span className="font-mono">
                               {currencyIcon}
-                              {remainingBalance.toFixed(2)}
+                              {payment.due.toFixed(2)}
+                            </span>
+                          </div>
+                        </>
+                      )}
+                      {previous.show && (
+                        <>
+                          <div className="flex justify-between items-center text-sm text-muted-foreground">
+                            <span>Previous due</span>
+                            <span className="font-mono">
+                              {currencyIcon}
+                              {previous.previous.toFixed(2)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between items-center text-sm font-semibold text-rose-600 dark:text-rose-400">
+                            <span>Total outstanding</span>
+                            <span className="font-mono">
+                              {currencyIcon}
+                              {previous.outstanding.toFixed(2)}
                             </span>
                           </div>
                         </>

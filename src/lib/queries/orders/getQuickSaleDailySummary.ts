@@ -1,10 +1,15 @@
 import { supabase } from "@/lib/supabase";
+import { EXCHANGE_CREDIT_METHOD } from "@/lib/utils/exchange";
 import { OrderStatus, PaymentMethod, PaymentStatus } from "@/lib/types/enums";
 import { computeOrderBalances } from "@/lib/queries/customers/customerDueMath";
-import { getCodCashSettledForDate, getCodMarkedPaidCashForDate } from "@/lib/queries/orders/codSettlements";
+import { getCodCashSettledForDate, getCodMarkedPaidCashForDate, getCodOtherSettledForDate } from "@/lib/queries/orders/codSettlements";
+import { loadPaymentSplits } from "@/lib/queries/orders/loadPaymentSplits";
+import { shareByMethod } from "@/lib/utils/paymentSplit";
 
 /** One product line of a sale, with what it cost (TP) so the register can show profit per line. */
 export interface RegisterLine {
+  /** The order line's id. */
+  id: string;
   productName: string;
   variantLabel: string | null;
   quantity: number;
@@ -21,6 +26,8 @@ export interface QuickSaleDailyOrderRow {
   customer_name: string;
   customer_phone: string;
   payment_method: string | null;
+  /** A split-payment sale's parts (raw orders.payment_split); null for every other order. */
+  payment_split: unknown;
   payment_status: PaymentStatus;
   status: OrderStatus;
   total_amount: number;
@@ -37,10 +44,12 @@ export interface QuickSaleDailySummary {
   collectedByMethod: Record<string, number>;
   /** Still owed from today's own due sales, right now (a same-day partial collection is already netted out). */
   dueOutstanding: number;
-  /** Every customer_payments row dated today, any method, whether against a brand-new due sale or an older one — the total due collection activity for the day. */
+  /** Money taken today for earlier sales (old dues), any method. Money paid on today's own sales is not included. */
   dueCollectedToday: number;
   /** COD cash a courier actually handed over today, from settlements recorded against this date — see codSettlements.ts. Independent of when the covered orders were originally sold. */
   codCashSettled: number;
+  /** COD a courier paid out today into mobile banking or the bank (by method): shown with what was collected, but not drawer cash. */
+  codOtherSettled: Record<string, number>;
   /** What the items sold today cost (cost price at sale, else variant/product TP) — only lines that have a TP. Null when it couldn't be loaded, so profit isn't shown as if cost were 0. */
   costOfGoods: number | null;
   /** Σ unit price × quantity before discounts, for the whole day. */
@@ -63,6 +72,7 @@ const EMPTY: QuickSaleDailySummary = {
   dueOutstanding: 0,
   dueCollectedToday: 0,
   codCashSettled: 0,
+  codOtherSettled: {},
   costOfGoods: 0,
   listSales: 0,
   discountTotal: 0,
@@ -106,7 +116,7 @@ export async function getQuickSaleDailySummary(
   let ordersQuery = supabase
     .from("orders")
     .select(
-      "id, order_number, created_at, total_amount, subtotal, discount_amount, additional_charges, payment_method, payment_status, status, shipping_address",
+      "id, order_number, created_at, total_amount, subtotal, discount_amount, additional_charges, payment_method, payment_status, status, shipping_address, cod_settlement_id",
     )
     .eq("store_id", storeId)
     .neq("status", OrderStatus.CANCELLED)
@@ -130,7 +140,7 @@ export async function getQuickSaleDailySummary(
   // wrongly add it to) the day it actually belongs to for cash reconciliation.
   // Still sorted by created_at for a sensible within-day sequence, since
   // order_date alone has no time-of-day to order by.
-  const [ordersRes, paymentsRes, settledCash, markedPaidCash] = await Promise.all([
+  const [ordersRes, paymentsRes, settledCash, markedPaidCash, codOtherSettled] = await Promise.all([
     ordersQuery.order("created_at", { ascending: true }),
     paymentsQuery,
     // A settlement can land on a day with no Quick Sale/order activity of
@@ -141,25 +151,43 @@ export async function getQuickSaleDailySummary(
     // A COD order marked Paid directly (no settlement) has its cash arrive
     // the day it was marked, so it lands in the same COD figure.
     getCodMarkedPaidCashForDate(storeId, dateStr, branchId),
+    getCodOtherSettledForDate(storeId, dateStr, branchId),
   ]);
   const codCashSettled = settledCash + markedPaidCash;
 
   const orders = ordersRes.data ?? [];
   const payments = paymentsRes.data ?? [];
-  if (orders.length === 0 && payments.length === 0 && codCashSettled === 0) return EMPTY;
+  if (
+    orders.length === 0 &&
+    payments.length === 0 &&
+    codCashSettled === 0 &&
+    Object.keys(codOtherSettled).length === 0
+  ) {
+    return EMPTY;
+  }
 
   // COD orders are left out of the per-order "collected" fold-in below (and
   // out of paidOrderIds): their cash reaches the store on the courier's
   // settlement date and is shown as its own COD figure (codCashSettled), not
   // on the order's date under a "cod" method — otherwise a settled order
   // would appear as collected twice, on two different days.
-  const isCod = (o: { payment_method: string | null }) => o.payment_method === PaymentMethod.COD;
+  // An order a settlement has paid keeps counting as COD here even though its method now says how the
+  // courier paid: its money is the settlement's, on the settlement's date.
+  const isCod = (o: { payment_method: string | null; cod_settlement_id?: string | null }) =>
+    o.payment_method === PaymentMethod.COD || !!o.cod_settlement_id;
 
+  // Orders a due credit touched: their money is what their ledger entries say, not their total.
+  const creditedOrderIds = new Set(
+    payments.filter((p) => p.payment_method === EXCHANGE_CREDIT_METHOD && p.order_id).map((p) => p.order_id),
+  );
   const paidOrderIds = new Set(
     orders
-      .filter((o) => o.payment_status === PaymentStatus.PAID && !isCod(o))
+      .filter((o) => o.payment_status === PaymentStatus.PAID && !isCod(o) && !creditedOrderIds.has(o.id))
       .map((o) => o.id),
   );
+
+  // A split sale's money is shared out over the methods it was paid by.
+  const splits = await loadPaymentSplits(storeId, orders);
 
   const collectedByMethod: Record<string, number> = {};
   const addCollected = (method: string | null, amount: number) => {
@@ -185,8 +213,10 @@ export async function getQuickSaleDailySummary(
     grossSales += netRevenue;
     discountTotal += Number(order.discount_amount) || 0;
     additionalTotal += Number(order.additional_charges) || 0;
-    if (order.payment_status === PaymentStatus.PAID && !isCod(order)) {
-      addCollected(order.payment_method, total);
+    if (paidOrderIds.has(order.id)) {
+      for (const share of shareByMethod(order.payment_method, splits.get(order.id), total)) {
+        addCollected(share.method, share.amount);
+      }
     }
   }
 
@@ -210,10 +240,15 @@ export async function getQuickSaleDailySummary(
     }
   }
 
+  // "Due collected" is money for earlier sales only. What a customer pays against today's own sale (a part
+  // payment at the counter, an online advance) belongs to that sale, not to old dues.
+  const todaysOrderIds = new Set(orders.map((o) => o.id));
   let dueCollectedToday = 0;
   for (const payment of payments) {
+    // Not money: a returned item's value moved onto an old due.
+    if (payment.payment_method === EXCHANGE_CREDIT_METHOD) continue;
     const amount = Number(payment.amount) || 0;
-    dueCollectedToday += amount;
+    if (!payment.order_id || !todaysOrderIds.has(payment.order_id)) dueCollectedToday += amount;
     // Already folded in above via total_amount — see the function doc.
     if (payment.order_id && paidOrderIds.has(payment.order_id)) continue;
     addCollected(payment.payment_method, amount);
@@ -241,6 +276,7 @@ export async function getQuickSaleDailySummary(
     customer_name: order.shipping_address?.customer_name || "Walk-in Customer",
     customer_phone: order.shipping_address?.phone || "",
     payment_method: order.payment_method,
+    payment_split: splits.get(order.id) ?? null,
     payment_status: order.payment_status as PaymentStatus,
     status: order.status as OrderStatus,
     total_amount: Number(order.total_amount) || 0,
@@ -255,6 +291,7 @@ export async function getQuickSaleDailySummary(
     dueOutstanding,
     dueCollectedToday,
     codCashSettled,
+    codOtherSettled,
     costOfGoods,
     listSales,
     discountTotal,
@@ -285,6 +322,9 @@ async function getOrderLines(orderIds: string[]): Promise<Map<string, RegisterLi
   if (orderIds.length === 0) return byOrder;
 
   type LineRow = {
+    id: string;
+    /** Set on the items inside a bundle; they point at the bundle's own line. */
+    parent_order_item_id: string | null;
     order_id: string | null;
     product_name: string;
     variant_details: unknown;
@@ -302,23 +342,48 @@ async function getOrderLines(orderIds: string[]): Promise<Map<string, RegisterLi
     const { data, error } = await supabase
       .from("order_items")
       .select(
-        "order_id, product_name, variant_details, quantity, unit_price, cost_price, product_variants(tp_price), products(tp_price)",
+        "id, parent_order_item_id, order_id, product_name, variant_details, quantity, unit_price, cost_price, product_variants(tp_price), products(tp_price)",
       )
       .in("order_id", orderIds.slice(i, i + chunk));
     if (error) {
       console.error("Failed to load order lines:", error.message);
       return null;
     }
-    for (const row of (data ?? []) as unknown as LineRow[]) {
-      if (!row.order_id) continue;
+    const rows = (data ?? []) as unknown as LineRow[];
+    const costOf = (row: LineRow) => {
       const saved = Number(row.cost_price) || 0;
       const cost = saved > 0 ? saved : tp(row.product_variants) || tp(row.products);
+      return cost > 0 ? cost : null;
+    };
+    const partsByHeader = new Map<string, LineRow[]>();
+    for (const row of rows) {
+      if (!row.parent_order_item_id) continue;
+      const parts = partsByHeader.get(row.parent_order_item_id);
+      if (parts) parts.push(row);
+      else partsByHeader.set(row.parent_order_item_id, [row]);
+    }
+    for (const row of rows) {
+      // A bundle's items are shown inside the bundle's line, which carries the price.
+      if (!row.order_id || row.parent_order_item_id) continue;
+      const quantity = Number(row.quantity) || 0;
+      const parts = partsByHeader.get(row.id);
+      let unitCost = costOf(row);
+      let label = variantLabel(row.variant_details);
+      if (parts) {
+        // A bundle costs what its items cost. If any item has no TP the whole line is flagged.
+        const complete = quantity > 0 && parts.every((p) => costOf(p) !== null);
+        unitCost = complete ? parts.reduce((sum, p) => sum + (costOf(p) ?? 0) * (Number(p.quantity) || 0), 0) / quantity : null;
+        label = parts
+          .map((p) => `${p.product_name} ×${Number(p.quantity) || 0}${costOf(p) === null ? " (no TP)" : ""}`)
+          .join(" + ");
+      }
       const line: RegisterLine = {
+        id: row.id,
         productName: row.product_name,
-        variantLabel: variantLabel(row.variant_details),
-        quantity: Number(row.quantity) || 0,
+        variantLabel: label,
+        quantity,
         unitPrice: Number(row.unit_price) || 0,
-        unitCost: cost > 0 ? cost : null,
+        unitCost,
       };
       const list = byOrder.get(row.order_id);
       if (list) list.push(line);

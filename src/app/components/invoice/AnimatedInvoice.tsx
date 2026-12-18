@@ -2,7 +2,9 @@
 // app/components/invoice/AnimatedInvoice.tsx
 "use client";
 
+import { groupBundleLines } from "@/lib/utils/bundleLines";
 import { useState, useEffect } from "react";
+import { giftWorth } from "@/lib/utils/giftLine";
 import { m } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Printer, Download, X, Store } from "lucide-react";
@@ -278,8 +280,8 @@ export default function AnimatedInvoice({
                 <div class="divider">......</div>
                 
                 <div class="items">
-                  ${enhancedOrderData.order_items
-                    .map((item) => {
+                  ${groupBundleLines(enhancedOrderData.order_items)
+                    .map(({ item, parts }) => {
                       const productName =
                         item.product_name.length > 20
                           ? item.product_name.substring(0, 20) + "..."
@@ -293,6 +295,7 @@ export default function AnimatedInvoice({
                           2
                         )}</div>
                       </div>
+                      ${parts.map((part) => `<div class="item-row"><div class="item-name">&nbsp;&nbsp;- ${part.product_name} x${part.quantity}</div></div>`).join("")}
                     `;
                     })
                     .join("")}
@@ -511,7 +514,7 @@ export default function AnimatedInvoice({
 
             {/* Items */}
             <div className="space-y-1 mb-3">
-              {enhancedOrderData.order_items.map((item, index) => (
+              {groupBundleLines(enhancedOrderData.order_items).map(({ item, parts }, index) => (
                 <div
                   key={`${item.id}-${index}`}
                   className="flex justify-between"
@@ -521,11 +524,22 @@ export default function AnimatedInvoice({
                       ? item.product_name.substring(0, 25) + "..."
                       : item.product_name}
                     {item.quantity > 1 && ` x${item.quantity}`}
+                    {(item as { gift_unit_price?: number | null }).gift_unit_price != null && (
+                      <div className="text-xs font-medium text-emerald-600">
+                        Free gift, worth {giftWorth(item as { gift_unit_price?: number | null; quantity: number }, typeof displayCurrencyIconSafe === "string" ? displayCurrencyIconSafe : "৳")}
+                      </div>
+                    )}
                     {item.variant_details?.color && (
                       <div className="text-xs text-muted-foreground">
                         Color: {item.variant_details.color}
                       </div>
                     )}
+                    {/* A bundle's contents, under the bundle and without a price of their own. */}
+                    {parts.map((part) => (
+                      <div key={part.id} className="whitespace-normal pl-2 text-xs text-muted-foreground">
+                        • {part.product_name} x{part.quantity}
+                      </div>
+                    ))}
                   </div>
                   <div className="ml-2 font-medium text-foreground">
                     {displayCurrencyIconSafe}{item.total_price.toFixed(2)}

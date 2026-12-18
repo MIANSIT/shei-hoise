@@ -5,7 +5,11 @@ import { DatePicker, Drawer, Empty, Grid, Pagination, Select, Spin, Table, Tag }
 import type { ColumnsType } from "antd/es/table";
 import type { Dayjs } from "dayjs";
 import { History } from "lucide-react";
-import { getActivityLog, type ActivityLogFilters } from "@/lib/queries/staff/getActivityLog";
+import { getActivityLog, getActivityRefNames, type ActivityLogFilters } from "@/lib/queries/staff/getActivityLog";
+import { actionText } from "@/lib/activity/activityText";
+import { summaryText } from "@/lib/activity/activitySummary";
+import { NO_REF_NAMES, describeDetails, type ActivityRefNames, type DetailLine } from "@/lib/activity/activityDetails";
+import { useUserCurrencyIcon } from "@/lib/hook/currecncyStore/useUserCurrencyIcon";
 import type { ActivityPerson, ActivityRow } from "@/lib/queries/staff/types";
 import { PERMISSION_AREAS } from "@/lib/permissions/catalog";
 import { useTranslation } from "@/lib/hook/useTranslation";
@@ -25,7 +29,7 @@ const ACTION_GROUPS: Record<string, string[]> = {
   auth: ["auth."],
   orders: ["orders.", "pos.", "courier."],
   stock: ["stock.", "products.", "categories.", "transfers.", "branch."],
-  money: ["expenses.", "cod.", "register.", "customers.collect_payment", "vendors."],
+  money: ["expenses.", "cod.", "register.", "customers.collect_payment", "customers.edit_payment", "vendors."],
   staff: ["staff.", "role."],
 };
 
@@ -59,6 +63,8 @@ function fixedActionLabel(action: string, t: Strings): string | null {
 
 /** "orders.delete" -> "Deleted · Orders" for actions logged by the dashboard areas. */
 function actionLabel(action: string, t: Strings, lang: "en" | "bn"): string {
+  const plain = actionText(action, lang);
+  if (plain) return plain;
   const fixed = fixedActionLabel(action, t);
   if (fixed) return fixed;
   const [areaKey, verb] = action.split(".");
@@ -111,6 +117,21 @@ function describeDevice(userAgent: string | null): string {
   return [browser, os].filter(Boolean).join(" · ");
 }
 
+/** Readable lines of details, indented when they nest (before / after, payments). */
+function DetailLines({ lines, depth = 0 }: { lines: DetailLine[]; depth?: number }) {
+  return (
+    <ul className={`m-0 list-none space-y-1.5 p-0 ${depth > 0 ? "mt-1.5 border-l border-border pl-3" : ""}`}>
+      {lines.map((line, i) => (
+        <li key={`${line.label}-${i}`} className="text-sm">
+          <span className="text-muted-foreground">{line.label}</span>
+          {line.value !== undefined && <span className="text-foreground">{`: ${line.value}`}</span>}
+          {line.children && <DetailLines lines={line.children} depth={depth + 1} />}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Every login and important action in the store, newest first. Needs activity.view. */
 export default function ActivityPage() {
   const t = useTranslation();
@@ -129,6 +150,9 @@ export default function ActivityPage() {
   const [actionGroup, setActionGroup] = useState<string | null>(null);
   const [range, setRange] = useState<[Dayjs | null, Dayjs | null] | null>(null);
   const [selected, setSelected] = useState<ActivityRow | null>(null);
+  const [refNames, setRefNames] = useState<Record<string, ActivityRefNames>>({});
+  const { icon: currencyIconRaw } = useUserCurrencyIcon();
+  const currency = typeof currencyIconRaw === "string" ? currencyIconRaw : "৳";
   // Stores with branches: the log follows the header's branch.
   const { enabled: branchesOn, loading: branchesLoading, selectedBranchId, branchName } = useBranches();
   const logBranchId = branchesOn ? selectedBranchId : null;
@@ -166,6 +190,30 @@ export default function ActivityPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Opening an entry looks up the names it mentions (supplier, customer, membership level).
+  useEffect(() => {
+    if (!selected || refNames[selected.id]) return;
+    let cancelled = false;
+    getActivityRefNames(selected.id).then((names) => {
+      if (!cancelled) setRefNames((prev) => ({ ...prev, [selected.id]: names }));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selected, refNames]);
+
+  const detailLines = useMemo(
+    () =>
+      selected
+        ? describeDetails(
+            selected.details,
+            { lang, currency, names: refNames[selected.id] ?? NO_REF_NAMES, branchName },
+            selected.action,
+          )
+        : [],
+    [selected, lang, currency, refNames, branchName],
+  );
 
   const actionGroups = useMemo(
     () => [
@@ -211,7 +259,7 @@ export default function ActivityPage() {
               {branchName(r.branchId)}
             </Tag>
           )}
-          {r.summary}
+          {summaryText(r.summary, lang)}
           {r.action.startsWith("auth.") && r.userAgent && (
             <div className="text-xs text-muted-foreground">
               {describeDevice(r.userAgent)}
@@ -326,7 +374,7 @@ export default function ActivityPage() {
                         {branchName(r.branchId)}
                       </Tag>
                     )}
-                    {r.summary && <div className="text-sm text-muted-foreground break-words">{r.summary}</div>}
+                    {r.summary && <div className="text-sm text-muted-foreground break-words">{summaryText(r.summary, lang)}</div>}
                   </button>
                 </li>
               ))}
@@ -343,38 +391,67 @@ export default function ActivityPage() {
 
       <Drawer open={!!selected} onClose={() => setSelected(null)} title={t.staff.detailsTitle} size={isWide ? "large" : "100%"}>
         {selected && (
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-            <dt className="text-muted-foreground">{t.staff.colWhen}</dt>
-            <dd className="m-0">{formatDateTime(selected.createdAt, lang)}</dd>
-            <dt className="text-muted-foreground">{t.staff.colWho}</dt>
-            <dd className="m-0">
-              {selected.actorName ?? t.staff.unknownUser}
-              {selected.actorRole ? ` (${selected.actorRole})` : ""}
-            </dd>
-            <dt className="text-muted-foreground">{t.staff.colWhat}</dt>
-            <dd className="m-0">{actionLabel(selected.action, t, lang)}</dd>
-            <dt className="text-muted-foreground">{t.staff.colDetails}</dt>
-            <dd className="m-0">{selected.summary}</dd>
-            {selected.userAgent && (
-              <>
-                <dt className="text-muted-foreground">{t.staff.deviceLabel}</dt>
-                <dd className="m-0">{describeDevice(selected.userAgent)}</dd>
-              </>
-            )}
-            {selected.ip && (
-              <>
-                <dt className="text-muted-foreground">{t.staff.ipLabel}</dt>
-                <dd className="m-0 font-mono">{selected.ip}</dd>
-              </>
-            )}
-            {selected.details && (
-              <dd className="col-span-2 m-0 mt-2">
-                <pre className="max-h-[50vh] overflow-auto rounded-lg bg-muted p-3 text-xs whitespace-pre-wrap break-all">
-                  {JSON.stringify(selected.details, null, 2)}
-                </pre>
+          <div className="space-y-5">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+              <dt className="text-muted-foreground">{t.staff.colWhen}</dt>
+              <dd className="m-0">{formatDateTime(selected.createdAt, lang)}</dd>
+              <dt className="text-muted-foreground">{t.staff.colWho}</dt>
+              <dd className="m-0">
+                {selected.actorName ?? t.staff.unknownUser}
+                {selected.actorRole ? ` (${selected.actorRole})` : ""}
               </dd>
+              <dt className="text-muted-foreground">{t.staff.colWhat}</dt>
+              <dd className="m-0 font-medium">{actionLabel(selected.action, t, lang)}</dd>
+              {showBranch && selected.branchId && (
+                <>
+                  <dt className="text-muted-foreground">{t.staff.detailsBranch}</dt>
+                  <dd className="m-0">{branchName(selected.branchId)}</dd>
+                </>
+              )}
+              {selected.summary && (
+                <>
+                  <dt className="text-muted-foreground">{t.staff.colDetails}</dt>
+                  <dd className="m-0">{summaryText(selected.summary, lang)}</dd>
+                </>
+              )}
+            </dl>
+
+            {detailLines.length > 0 && (
+              <section className="rounded-xl border border-border bg-muted/30 p-4">
+                <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                  {t.staff.detailsWhatChanged}
+                </h3>
+                <DetailLines lines={detailLines} />
+              </section>
             )}
-          </dl>
+
+            {(selected.userAgent || selected.ip || selected.details) && (
+              <details className="rounded-xl border border-border p-3 text-sm">
+                <summary className="cursor-pointer select-none font-medium text-muted-foreground">
+                  {t.staff.technicalInfo}
+                </summary>
+                <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+                  {selected.userAgent && (
+                    <>
+                      <dt className="text-muted-foreground">{t.staff.deviceLabel}</dt>
+                      <dd className="m-0">{describeDevice(selected.userAgent)}</dd>
+                    </>
+                  )}
+                  {selected.ip && (
+                    <>
+                      <dt className="text-muted-foreground">{t.staff.ipLabel}</dt>
+                      <dd className="m-0 font-mono">{selected.ip}</dd>
+                    </>
+                  )}
+                </dl>
+                {selected.details && (
+                  <pre className="mt-3 max-h-[40vh] overflow-auto rounded-lg bg-muted p-3 text-xs whitespace-pre-wrap break-all">
+                    {JSON.stringify(selected.details, null, 2)}
+                  </pre>
+                )}
+              </details>
+            )}
+          </div>
         )}
       </Drawer>
     </div>

@@ -49,7 +49,6 @@ function mapMenuItem(
       if (child.title === "Generate Order Link" && storeSlug) {
         return {
           key: `/${storeSlug}/generate-orders-link`,
-          icon: renderIcon(child.icon),
           label: labelFor(child),
           title: labelFor(child),
           onClick: (e) => {
@@ -61,8 +60,8 @@ function mapMenuItem(
       }
 
       return {
+        // Sub-pages are plain text: only the top-level groups carry an icon.
         key: child.href || child.title,
-        icon: renderIcon(child.icon),
         // title: the full name on hover, in case a long label is still cut off.
         label: <span title={labelFor(child)}>{labelFor(child)}</span>,
       };

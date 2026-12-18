@@ -17,12 +17,17 @@ import { useUserCurrencyIcon } from "@/lib/hook/currecncyStore/useUserCurrencyIc
 import { useTranslation } from "@/lib/hook/useTranslation";
 import { useLocalNum } from "@/lib/hook/useLocalNum";
 import { formatDate } from "@/lib/utils/formatDate";
+import type { PayLink } from "@/lib/queries/onlinePayment/types";
 interface OrdersCardProps {
   orders: StoreOrder[];
   onViewInvoice?: (order: StoreOrder) => void;
+  /** Unpaid online orders by order number: they get a Pay button. */
+  payLinks?: Record<string, PayLink>;
+  /** Order numbers whose payment was sent and is waiting for the shop to check. */
+  checking?: string[];
 }
 
-export default function OrdersCard({ orders, onViewInvoice }: OrdersCardProps) {
+export default function OrdersCard({ orders, onViewInvoice, payLinks = {}, checking = [] }: OrdersCardProps) {
   const [copiedOrderId, setCopiedOrderId] = useState<string | null>(null);
   const { currency, icon, loading: currencyLoading } = useUserCurrencyIcon();
   const t = useTranslation();
@@ -217,7 +222,27 @@ export default function OrdersCard({ orders, onViewInvoice }: OrdersCardProps) {
               </div>
 
               {/* Invoice Button */}
-              <div className="pt-2">
+              <div className="pt-2 space-y-2">
+                {checking.includes(order.order_number) && (
+                  <p className="rounded-md bg-amber-50 px-3 py-2 text-center text-xs font-medium text-amber-900">
+                    {t.onlinePay.payChecking}
+                  </p>
+                )}
+                {payLinks[order.order_number] && (
+                  <div>
+                    <Link
+                      href={payLinks[order.order_number].href}
+                      className="flex w-full items-center justify-center py-2 px-4 bg-primary text-primary-foreground text-sm font-bold rounded-md"
+                    >
+                      {t.onlinePay.payAmount.replace("{amount}", n(payLinks[order.order_number].amount))}
+                    </Link>
+                    {order.total_amount - payLinks[order.order_number].amount > 0.5 && (
+                      <p className="mt-1 text-center text-xs text-muted-foreground">
+                        {t.onlinePay.restOnDelivery} ৳{n(order.total_amount - payLinks[order.order_number].amount)}
+                      </p>
+                    )}
+                  </div>
+                )}
                 <button
                   onClick={() => onViewInvoice?.(order)}
                   className="w-full flex items-center justify-center gap-2 py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-md transition-colors cursor-pointer"

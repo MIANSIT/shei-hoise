@@ -1,7 +1,6 @@
 import {
   Home,
   Package,
-  ShoppingCart,
   UserPlus,
   User,
   PlusCircle,
@@ -14,7 +13,6 @@ import {
   Truck,
   // UserCircle,
   // Store,
-  DollarSign,
   CreditCard,
   BarChart2,
   TrendingUp,
@@ -29,16 +27,13 @@ import {
   Zap,
   Wallet,
   Calculator,
-  Receipt,
   Palette,
   Images,
   GalleryHorizontal,
   Megaphone,
   Store,
   Share2,
-  Layers,
   Search,
-  UserCog,
   Users,
   History,
   ArrowLeftRight,
@@ -81,7 +76,9 @@ export interface MenuItem {
 }
 
 // Ordered by how often a shop uses each area: daily selling first, setup
-// last. Labels (translations.admin.menu*) are short, unique across the whole
+// last. Related pages share one group (money owed sits with Orders and
+// Customers, expenses with Accounts, marketing with Online Store) so the
+// sidebar stays short. Labels (translations.admin.menu*) are short, unique across the whole
 // menu, and named the way a shop owner says them.
 export const sideMenu: MenuItem[] = [
   { title: "Dashboard", labelKey: "menuDashboard", href: "/dashboard", icon: Home },
@@ -98,17 +95,20 @@ export const sideMenu: MenuItem[] = [
   {
     title: "Orders",
     labelKey: "menuOrders",
-    icon: ShoppingCart,
+    icon: List,
     children: [
       { title: "Create Order", labelKey: "menuCreateOrder", href: "/dashboard/orders/create-order", icon: PlusCircle },
       { title: "All Orders", labelKey: "menuAllOrders", href: "/dashboard/orders", icon: Clipboard },
       { title: "Generate Order Link", labelKey: "menuGenerateOrderLink", href: "/generate-orders-link", icon: Link2 },
+      // Cash couriers are holding for delivered COD orders — part of following an order through to the money.
+      { title: "COD Settlements", labelKey: "menuCodSettlements", href: "/dashboard/cod-settlements", icon: HandCoins },
+      { title: "Online Payments", labelKey: "menuOnlinePayments", href: "/dashboard/orders/online-payments", icon: Wallet, requiredFeature: "online_payment" },
     ],
   },
   {
     title: "POS",
     labelKey: "menuPos",
-    icon: Receipt,
+    icon: Zap,
     requiredFeature: "pos",
     children: [
       { title: "Quick Sale", labelKey: "menuQuickSale", href: "/dashboard/orders/quick-sale", icon: Zap },
@@ -144,9 +144,7 @@ export const sideMenu: MenuItem[] = [
       // Hidden from the sidebar (and locked on the page) unless the plan has stock_management.
       { title: "Stock Health", labelKey: "menuStockHealth", href: "/dashboard/stock/health", icon: Activity, requiredFeature: "stock_management" },
       { title: "Reorder List", labelKey: "menuReorderList", href: "/dashboard/stock/reorder", icon: ClipboardList, requiredFeature: "stock_management" },
-      { title: "Suppliers", labelKey: "menuSuppliers", href: "/dashboard/stock/suppliers", icon: Truck, requiredFeature: "stock_management" },
       { title: "Receive Stock", labelKey: "menuReceiveStock", href: "/dashboard/stock/receive", icon: PackageCheck, requiredFeature: "stock_management" },
-      { title: "Supplier Bills", labelKey: "menuSupplierBills", href: "/dashboard/stock/bills", icon: HandCoins, requiredFeature: "stock_management" },
       {
         title: "Stock Transfers",
         labelKey: "menuStockTransfers",
@@ -154,6 +152,17 @@ export const sideMenu: MenuItem[] = [
         icon: ArrowLeftRight,
         requiredFeature: "multi_branch",
       },
+    ],
+  },
+  {
+    // Who the shop buys from and what it owes them. Hidden unless the plan has stock_management.
+    title: "Suppliers",
+    labelKey: "menuSuppliers",
+    icon: Truck,
+    requiredFeature: "stock_management",
+    children: [
+      { title: "Supplier List", labelKey: "menuSupplierList", href: "/dashboard/stock/suppliers", icon: Truck, requiredFeature: "stock_management" },
+      { title: "Supplier Bills", labelKey: "menuSupplierBills", href: "/dashboard/stock/bills", icon: HandCoins, requiredFeature: "stock_management" },
     ],
   },
   {
@@ -165,6 +174,8 @@ export const sideMenu: MenuItem[] = [
       { title: "Create Users", labelKey: "menuCreateUsers", href: "/dashboard/customers/create-customer", icon: UserPlus },
       // Hidden from the sidebar (and not found on the page) unless the plan has customer_membership.
       { title: "Memberships", labelKey: "menuMemberships", href: "/dashboard/memberships", icon: Crown, requiredFeature: "customer_membership" },
+      { title: "Customer Dues", labelKey: "menuCustomerDues", href: "/dashboard/customers/dues", icon: Wallet },
+      { title: "Reviews", labelKey: "menuReviews", href: "/dashboard/reviews", icon: Star },
     ],
   },
   {
@@ -182,30 +193,13 @@ export const sideMenu: MenuItem[] = [
     // Where the business's money is and where it stands: the money tracker, the balance sheet and investor money.
     title: "Financial",
     labelKey: "menuFinancial",
-    icon: DollarSign,
+    icon: Wallet,
     children: [
       // Hidden from the sidebar (and locked on the page) unless the plan has money_tracker.
       { title: "Money Overview", labelKey: "menuMoneyOverview", href: "/dashboard/financial/money", icon: PiggyBank, requiredFeature: "money_tracker" },
       { title: "Balance Sheet", labelKey: "menuBalanceSheet", href: "/dashboard/balance-sheet", icon: Scale, requiredFeature: "balance_sheet" },
       { title: "Investor Money", labelKey: "menuInvestorMoney", href: "/dashboard/financial/investor-money", icon: Landmark, requiredAnyFeature: ["opening_cash", "investor_money"], ownerOnly: true },
-    ],
-  },
-  {
-    // Money that is owed to the shop and not in hand yet: customers who have not paid, and couriers holding COD cash.
-    title: "To Collect",
-    labelKey: "menuToCollect",
-    icon: HandCoins,
-    children: [
-      { title: "Customer Dues", labelKey: "menuCustomerDues", href: "/dashboard/customers/dues", icon: Wallet },
-      { title: "COD Settlements", labelKey: "menuCodSettlements", href: "/dashboard/cod-settlements", icon: HandCoins },
-    ],
-  },
-  {
-    // What the shop spends.
-    title: "Expenses",
-    labelKey: "menuExpensesGroup",
-    icon: CreditCard,
-    children: [
+      // What the shop spends sits beside what it holds.
       { title: "Expense", labelKey: "menuExpense", href: "/dashboard/expense", icon: CreditCard },
       { title: "Category", labelKey: "menuCategory", href: "/dashboard/expense/category", icon: BarChart2 },
     ],
@@ -236,36 +230,17 @@ export const sideMenu: MenuItem[] = [
     ],
   },
   {
-    title: "Marketing",
-    labelKey: "menuMarketing",
-    icon: Tag,
-    children: [
-      { title: "Coupons", labelKey: "menuCoupons", href: "/dashboard/marketing/coupons", icon: Tag },
-      { title: "Pixel Analytics", labelKey: "menuPixelAnalytics", href: "/dashboard/pixel-analytics", icon: TrendingUp },
-    ],
-  },
-  {
+    // Everything that changes what shoppers see or how they find the shop: look, banners, offers and ad tracking.
     title: "Storefront",
     labelKey: "menuStorefront",
-    icon: Layers,
+    icon: Store,
     children: [
       { title: "Storefront Design", labelKey: "menuStorefrontDesign", href: "/dashboard/storefront-design", icon: Palette },
       { title: "Hero Slider", labelKey: "menuHeroSlider", href: "/dashboard/hero-slides", icon: GalleryHorizontal },
       { title: "Promo Banners", labelKey: "menuPromoBanners", href: "/dashboard/promo-banners", icon: Images },
       { title: "Announcements", labelKey: "menuAnnouncements", href: "/dashboard/announcements", icon: Megaphone },
-    ],
-  },
-  { title: "Reviews", labelKey: "menuReviews", href: "/dashboard/reviews", icon: Star },
-  {
-    // Hidden unless the store's plan has staff_accounts. Staff & Roles is
-    // owner-only; Activity Log is visible to staff given activity.view.
-    title: "Staff",
-    labelKey: "menuStaff",
-    icon: UserCog,
-    requiredFeature: "staff_accounts",
-    children: [
-      { title: "Staff & Roles", labelKey: "menuStaffAndRoles", href: "/dashboard/staff", icon: Users, ownerOnly: true },
-      { title: "Activity Log", labelKey: "menuActivityLog", href: "/dashboard/activity", icon: History },
+      { title: "Coupons", labelKey: "menuCoupons", href: "/dashboard/marketing/coupons", icon: Tag },
+      { title: "Pixel Analytics", labelKey: "menuPixelAnalytics", href: "/dashboard/pixel-analytics", icon: TrendingUp },
     ],
   },
   {
@@ -285,13 +260,12 @@ export const sideMenu: MenuItem[] = [
       { title: "Store SEO", labelKey: "menuStoreSeo", href: "/dashboard/store-seo", icon: Search },
       { title: "Social Platform", labelKey: "menuSocialPlatform", href: "/dashboard/social-media", icon: Share2 },
       { title: "Shipping", labelKey: "menuShipping", href: "/dashboard/shipping-Management", icon: Truck },
+      { title: "Payment Setup", labelKey: "menuPaymentSetup", href: "/dashboard/online-payment", icon: CreditCard, ownerOnly: true, requiredFeature: "online_payment" },
+      // Both hidden unless the store's plan has staff_accounts. Staff & Roles is
+      // owner-only; Activity Log is visible to staff given activity.view.
+      { title: "Staff & Roles", labelKey: "menuStaffAndRoles", href: "/dashboard/staff", icon: Users, requiredFeature: "staff_accounts", ownerOnly: true },
+      { title: "Activity Log", labelKey: "menuActivityLog", href: "/dashboard/activity", icon: History, requiredFeature: "staff_accounts" },
+      { title: "Subscription", labelKey: "menuSubscription", href: "/dashboard/subscription", icon: BadgeCheck },
     ],
-  },
-  {
-    title: "Subscription",
-    labelKey: "menuSubscription",
-    href: "/dashboard/subscription",
-    icon: BadgeCheck,
-    ownerOnly: true,
   },
 ];

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import dayjs from "dayjs";
-import { Button, Empty, Spin } from "antd";
+import { Button, Empty, Select, Spin } from "antd";
 import { ReceiptText } from "lucide-react";
 import { useCurrentUser } from "@/lib/hook/useCurrentUser";
 import { useTranslation } from "@/lib/hook/useTranslation";
@@ -12,12 +12,15 @@ import { useSheiNotification } from "@/lib/hook/useSheiNotification";
 import { usePermissions } from "@/lib/context/PermissionsContext";
 import { useBranches } from "@/lib/context/BranchContext";
 import { useUserCurrencyIcon } from "@/lib/hook/currecncyStore/useUserCurrencyIcon";
-import { getSupplierBills, type SupplierBillRow } from "@/lib/queries/supplier/supplierBills";
+import { getSupplierBills, setSupplierBillBranch, type SupplierBillRow } from "@/lib/queries/supplier/supplierBills";
 import type { BillSummary } from "@/lib/queries/supplier/supplierBillMath";
 import { addSupplierEntry, addSupplierPayments } from "@/lib/queries/supplier/supplierLedger";
 import { attachBillPhoto, getBillPhotoUrl, uploadBillPhoto } from "@/lib/queries/supplier/supplierBillPhotos";
 import { SupplierEntryModal, type SupplierEntryValues } from "./SupplierMoneyModals";
 import { ReturnToSupplierModal } from "./ReturnToSupplierModal";
+import { getSupplierReturnMemo, getSupplierReturns } from "@/lib/queries/supplier/supplierReturnMemos";
+import { formatReturnNo, type SupplierReturnSummary } from "@/lib/queries/supplier/supplierReturnTypes";
+import { downloadReturnMemo } from "@/lib/utils/downloadReturnMemo";
 
 type Filter = "all" | "open" | "overdue" | "paid";
 
@@ -47,6 +50,38 @@ export default function SupplierBillsPage() {
   const [filter, setFilter] = useState<Filter>("open");
   const [photoBusy, setPhotoBusy] = useState<string | null>(null);
   const [returnOpen, setReturnOpen] = useState(false);
+  const [returns, setReturns] = useState<SupplierReturnSummary[]>([]);
+  const [memoBusy, setMemoBusy] = useState<string | null>(null);
+  const [unassignedCount, setUnassignedCount] = useState(0);
+  const [branchBusy, setBranchBusy] = useState<string | null>(null);
+
+  const downloadMemo = async (returnId: string) => {
+    if (!storeId) return;
+    setMemoBusy(returnId);
+    try {
+      const result = await getSupplierReturnMemo(storeId, returnId);
+      if (!result.success) return showError(result.error);
+      await downloadReturnMemo(result.memo, symbol);
+    } catch (error) {
+      console.error("Return memo PDF failed:", error);
+      showError(t.admin.rmFailed);
+    } finally {
+      setMemoBusy(null);
+    }
+  };
+
+  const assignBranch = async (billId: string, branchId: string) => {
+    if (!storeId) return;
+    setBranchBusy(billId);
+    try {
+      const result = await setSupplierBillBranch(storeId, billId, branchId);
+      if (!result.success) return showError(result.error);
+      success(t.admin.sbBranchSaved);
+      await load();
+    } finally {
+      setBranchBusy(null);
+    }
+  };
 
   const openPhoto = async (path: string) => {
     if (!storeId) return;
@@ -76,7 +111,8 @@ export default function SupplierBillsPage() {
 
   const load = useCallback(async () => {
     if (!storeId) return;
-    const result = await getSupplierBills(storeId, billBranchId);
+    const [result, returnList] = await Promise.all([getSupplierBills(storeId, billBranchId), getSupplierReturns(storeId, billBranchId)]);
+    setReturns(returnList);
     if (!result.success) {
       showError(result.error || t.admin.sbLoadFailed);
       setLoading(false);
@@ -84,6 +120,7 @@ export default function SupplierBillsPage() {
     }
     setRows(result.rows);
     setSummary(result.summary);
+    setUnassignedCount(result.unassignedCount);
     setLoading(false);
   }, [storeId, billBranchId, showError, t.admin.sbLoadFailed]);
 
@@ -116,6 +153,7 @@ export default function SupplierBillsPage() {
         funderTreatment: values.funderTreatment,
         branchId: values.branchId,
         billBranchId: values.billBranchId,
+        forBillId: values.forBillId,
         note: values.note,
       });
       if (!result.success) {
@@ -254,6 +292,12 @@ export default function SupplierBillsPage() {
         ))}
       </div>
 
+      {branchesOn && billBranchId && unassignedCount > 0 && (
+        <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+          {t.admin.sbUnassignedNote.replace("{n}", n(unassignedCount))}
+        </p>
+      )}
+
       <section className="rounded-2xl border border-border bg-card overflow-hidden">
         {visible.length === 0 ? (
           <div className="p-8">
@@ -308,7 +352,21 @@ export default function SupplierBillsPage() {
                       )}
                     </td>
                     {branchesOn && !billBranchId && (
-                      <td className="py-2 px-3 text-foreground">{r.branchId ? (branchNames.get(r.branchId) ?? "—") : t.admin.sbNoBranch}</td>
+                      <td className="py-2 px-3 text-foreground">
+                        {r.branchId ? (
+                          (branchNames.get(r.branchId) ?? "—")
+                        ) : (
+                          <Select
+                            size="small"
+                            placeholder={t.admin.sbAssignBranch}
+                            loading={branchBusy === r.id}
+                            disabled={branchBusy !== null}
+                            style={{ minWidth: 130 }}
+                            options={branches.filter((b) => b.isActive).map((b) => ({ value: b.id, label: b.name }))}
+                            onChange={(value: string) => void assignBranch(r.id, value)}
+                          />
+                        )}
+                      </td>
                     )}
                     <td className="py-2 px-3 whitespace-nowrap text-foreground">{date(r.dueDate)}</td>
                     <td className="py-2 px-3 text-right tabular-nums text-foreground">{money(r.amount)}</td>
@@ -340,7 +398,54 @@ export default function SupplierBillsPage() {
 
       <p className="text-xs text-muted-foreground">{t.admin.sbFifoNote}</p>
 
-      <ReturnToSupplierModal open={returnOpen} onClose={() => setReturnOpen(false)} onSaved={() => void load()} money={money} />
+      {returns.length > 0 && (
+        <section className="rounded-2xl border border-border bg-card overflow-hidden">
+          <div className="p-4 pb-2">
+            <h2 className="text-sm font-bold text-foreground">{t.admin.rmTitle}</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">{t.admin.rmSub}</p>
+          </div>
+          <div className="max-h-96 overflow-auto">
+            <table className="w-full text-sm min-w-140">
+              <thead>
+                <tr className="text-left text-[11px] uppercase tracking-wide text-muted-foreground border-b border-border">
+                  <th className="py-2 px-3 font-semibold">{t.admin.rmColNo}</th>
+                  <th className="py-2 px-3 font-semibold">{t.admin.sbColDate}</th>
+                  <th className="py-2 px-3 font-semibold">{t.admin.sbColSupplier}</th>
+                  <th className="py-2 px-3 font-semibold text-right">{t.admin.rmColUnits}</th>
+                  <th className="py-2 px-3 font-semibold text-right">{t.admin.rtCreditTotal}</th>
+                  <th className="py-2 px-3" />
+                </tr>
+              </thead>
+              <tbody>
+                {returns.map((r) => (
+                  <tr key={r.id} className="border-b border-border last:border-b-0">
+                    <td className="py-2 px-3 whitespace-nowrap font-semibold text-foreground">{formatReturnNo(r.returnNo)}</td>
+                    <td className="py-2 px-3 whitespace-nowrap text-foreground">{date(r.date)}</td>
+                    <td className="py-2 px-3 text-foreground">
+                      {r.supplierName}
+                      {r.creditRemoved && <span className="block text-xs text-rose-600 dark:text-rose-400">{t.admin.rmCreditRemoved}</span>}
+                    </td>
+                    <td className="py-2 px-3 text-right tabular-nums text-foreground">{n(r.units)}</td>
+                    <td className="py-2 px-3 text-right tabular-nums text-foreground">{money(r.total)}</td>
+                    <td className="py-2 px-3 text-right">
+                      <Button size="small" loading={memoBusy === r.id} disabled={memoBusy !== null && memoBusy !== r.id} onClick={() => void downloadMemo(r.id)}>
+                        {t.admin.rmDownload}
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      <ReturnToSupplierModal
+        open={returnOpen}
+        onClose={() => setReturnOpen(false)}
+        onSaved={() => void load()}
+        money={money}
+      />
 
       <SupplierEntryModal
         open={!!payTarget}
@@ -351,6 +456,9 @@ export default function SupplierBillsPage() {
         onSubmit={submitPayment}
         onSubmitMany={submitPayments}
         defaultBillBranchId={payTarget?.branchId ?? null}
+        billOptions={payTarget ? [{ id: payTarget.id, label: payTarget.billNo ?? payTarget.date, date: payTarget.date, left: payTarget.left }] : []}
+        defaultForBillId={payTarget?.id ?? null}
+        money={money}
         onCancel={() => setPayTarget(null)}
       />
     </div>

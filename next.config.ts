@@ -92,6 +92,20 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // Baseline security headers on every response.
+        // - HSTS without includeSubDomains/preload, so no subdomain is forced
+        //   onto HTTPS before it is ready for it.
+        // - SAMEORIGIN rather than DENY: nothing embeds the app in a frame on
+        //   another site, but same-origin previews keep working.
+        source: "/:path*",
+        headers: [
+          { key: "Strict-Transport-Security", value: "max-age=31536000" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+      {
         // Static assets have content hashes — cache them forever
         source: "/_next/static/:path*",
         headers: [

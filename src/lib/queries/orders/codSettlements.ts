@@ -14,7 +14,8 @@ import type { CodSettlement, UnsettledCodOrder } from "@/lib/types/codSettlement
  */
 export async function getUnsettledCodOrders(
   storeId: string,
-  courier?: string | null,
+  /** One courier value, or every value that courier is saved under (built-in couriers by id, custom ones by name). */
+  courier?: string | string[] | null,
   /** Stores with branches: a settlement only covers one branch's orders. */
   branchId?: string | null,
 ): Promise<UnsettledCodOrder[]> {
@@ -30,7 +31,11 @@ export async function getUnsettledCodOrders(
     .is("cod_settlement_id", null)
     .order("order_date", { ascending: true });
 
-  if (courier) query = query.eq("courier", courier);
+  if (Array.isArray(courier)) {
+    if (courier.length > 0) query = query.in("courier", courier);
+  } else if (courier) {
+    query = query.eq("courier", courier);
+  }
   if (branchId) query = query.eq("branch_id", branchId);
 
   const { data, error } = await query;
@@ -280,6 +285,35 @@ export async function getCodMarkedPaidCashForDate(
  * day, since that's the day the money actually arrived, not the day any of
  * the orders it covers were originally sold.
  */
+/**
+ * COD payouts a courier made today into a balance other than the drawer (mobile banking or bank),
+ * by method. The register lists them next to what was collected, but they are not drawer cash.
+ * Empty when there are none, or when the database has no payment method column yet.
+ */
+export async function getCodOtherSettledForDate(
+  storeId: string,
+  dateStr: string,
+  branchId?: string | null,
+): Promise<Record<string, number>> {
+  if (!storeId) return {};
+  let query = supabase
+    .from("store_cod_settlements")
+    .select("total_amount, payment_method")
+    .eq("store_id", storeId)
+    .eq("settlement_date", dateStr)
+    .in("payment_method", ["mobile_banking", "bank_transfer"]);
+  if (branchId) query = query.eq("branch_id", branchId);
+  const { data, error } = await query;
+  if (error) return {};
+
+  const byMethod: Record<string, number> = {};
+  for (const row of data ?? []) {
+    const method = row.payment_method as string;
+    byMethod[method] = (byMethod[method] ?? 0) + (Number(row.total_amount) || 0);
+  }
+  return byMethod;
+}
+
 export async function getCodCashSettledForDate(
   storeId: string,
   dateStr: string,

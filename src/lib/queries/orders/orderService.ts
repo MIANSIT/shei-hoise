@@ -2,7 +2,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { OrderProduct, CustomerInfo } from "../../types/order";
-import { OrderStatus, PaymentStatus } from "@/lib/types/enums";
+import { OrderStatus, PaymentMethod, PaymentStatus } from "@/lib/types/enums";
+import { parsePaymentSplit, type PaymentSplitPart } from "@/lib/utils/paymentSplit";
 import { getPhoneRiskLevel } from "@/lib/utils/riskScoring";
 import { explodeBundleOrderProducts } from "./bundleExplosion";
 import { bundleItemKey } from "./bundleItemKey";
@@ -12,6 +13,9 @@ import { computeMemberDiscount } from "@/lib/queries/membership/memberDiscountCo
 import { evaluateAutoMembership } from "@/lib/queries/membership/memberAutoAssign";
 import { resolveStorefrontMemberId } from "@/lib/queries/membership/memberStorefrontCore";
 import { getEffectivePrice } from "@/lib/utils/getEffectivePrice";
+import { invoicePriceMarkup } from "@/lib/utils/invoicePrice";
+import { asFreeLine, giftValue } from "@/lib/utils/giftLine";
+import { checkoutOptionsFor, onlineMoneyMethod } from "@/lib/queries/onlinePayment/core";
 import { branchColumns, moveOrderStock, pickOrderBranch } from "./orderStock";
 import {
   authorizeForStore,
@@ -22,6 +26,9 @@ import {
   logActivity,
   permissionDeniedMessage,
 } from "@/lib/permissions/server";
+
+/** Today's date in Bangladesh as YYYY-MM-DD. */
+const dhakaToday = (): string => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" });
 
 export interface CreateOrderData {
   storeId: string;
@@ -45,6 +52,8 @@ export interface CreateOrderData {
   channel?: "online" | "pos";
   /** Cash tendered at checkout for a fully-paid POS cash sale — see StoreOrder.cash_received in lib/types/order.ts. */
   cashReceived?: number | null;
+  /** Quick Sale paid by more than one method (paymentMethod 'split'): what came in by each — see paymentSplit.ts. */
+  paymentSplit?: PaymentSplitPart[] | null;
   /** "YYYY-MM-DD" — when the sale actually happened, for backfilling manual orders. Defaults to today (DB default) when omitted, e.g. from the storefront checkout. */
   orderDate?: string;
   /**
@@ -66,6 +75,8 @@ export interface CreateOrderResult {
   orderId?: string;
   error?: string;
   fbPurchaseEventStatus?: "sent" | "held";
+  /** Set when the shopper chose to pay online: the key to their payment page. */
+  payToken?: string;
 }
 
 // Helper function to validate stock availability. Fetches all items'
@@ -133,7 +144,15 @@ async function validateStockAvailability(
       if (row.product_id && !productMap.has(row.product_id)) productMap.set(row.product_id, row);
     }
 
+    // The same product can be on two lines (paid and free), so they are checked together.
+    const needed = new Map<string, number>();
     for (const item of orderProducts) {
+      const key = bundleItemKey(item.product_id, item.variant_id);
+      needed.set(key, (needed.get(key) ?? 0) + item.quantity);
+    }
+
+    for (const item of orderProducts) {
+      const requested = needed.get(bundleItemKey(item.product_id, item.variant_id)) ?? item.quantity;
       const inventory = item.variant_id
         ? variantMap.get(item.variant_id)
         : productMap.get(item.product_id);
@@ -147,11 +166,11 @@ async function validateStockAvailability(
 
       const availableStock = inventory.quantity_available || 0;
 
-      if (availableStock < item.quantity) {
+      if (availableStock < requested) {
         const inventoryType = item.variant_id ? "variant" : "product";
         return {
           success: false,
-          error: `Insufficient stock for "${item.product_name}" ${inventoryType}. Available: ${availableStock}, Requested: ${item.quantity}`,
+          error: `Insufficient stock for "${item.product_name}" ${inventoryType}. Available: ${availableStock}, Requested: ${requested}`,
         };
       }
     }
@@ -187,7 +206,6 @@ export async function createOrder(
       storeId,
       orderNumber,
       customerInfo,
-      orderProducts,
       subtotal,
       taxAmount,
       discount,
@@ -202,6 +220,7 @@ export async function createOrder(
       cashReceived,
       orderDate,
     } = orderData;
+    const orderProducts = orderData.orderProducts.map(asFreeLine);
 
     // Validate required fields
     if (!storeId) {
@@ -242,14 +261,45 @@ export async function createOrder(
       membershipId = member.membership.id;
     }
 
+    // A split payment (Quick Sale only) needs at least two methods. Paid in full, its parts are the
+    // whole total; on a due sale they are what was taken at the counter, so at most the total.
+    let paymentSplit: PaymentSplitPart[] | null = null;
+    if (paymentMethod === PaymentMethod.SPLIT) {
+      if (channel !== "pos") throw new Error("A split payment is only allowed on a Quick Sale.");
+      paymentSplit = parsePaymentSplit(orderData.paymentSplit);
+      if (!paymentSplit || paymentSplit.length < 2) {
+        throw new Error("A split payment needs an amount for at least two payment methods.");
+      }
+      const splitTotal = paymentSplit.reduce((sum, p) => sum + p.amount, 0);
+      const overTotal = splitTotal > totalAmount + 0.01;
+      const shortOfTotal = paymentStatus === PaymentStatus.PAID && splitTotal < totalAmount - 0.01;
+      if (overTotal || shortOfTotal) {
+        throw new Error("The split payment amounts don't add up to the sale total. Check the amounts and try again.");
+      }
+    }
+
     // Only the part the cashier chose to give is held to their discount permission and limit.
     const manualDiscount = Math.max(0, discount - memberDiscount);
-    if (manualDiscount > 0) {
+    // A gift is money given away too, so it needs the same permission and counts towards the same limit.
+    const gifted = giftValue(orderProducts);
+    if (manualDiscount + gifted > 0) {
       if (channel === "pos" && !can(auth.actor, "pos.discount")) {
         throw new Error(permissionDeniedMessage("pos.discount"));
       }
-      const discountDenied = checkDiscountLimit(auth.actor, manualDiscount, subtotal);
+      const discountDenied = checkDiscountLimit(auth.actor, manualDiscount + gifted, subtotal + gifted);
       if (discountDenied) throw new Error(discountDenied);
+    }
+
+    // A changed invoice price (Quick Sale only) can only add to the product's
+    // price, and the extra has to be booked in additional_charges.
+    if (orderProducts.some((p) => p.invoice_unit_price != null)) {
+      if (channel !== "pos") throw new Error("A changed invoice price is only allowed on a Quick Sale.");
+      if (orderProducts.some((p) => p.invoice_unit_price != null && p.invoice_unit_price < p.unit_price)) {
+        throw new Error("A changed price cannot be lower than the product's price. Use a discount instead.");
+      }
+      if (invoicePriceMarkup(orderProducts) > additionalCharges + 0.01) {
+        throw new Error("The changed prices don't match the order's extra charges. Reload the page and try again.");
+      }
     }
 
     // Step 0: Resolve any bundle lines into their component purchases, then
@@ -309,7 +359,12 @@ export async function createOrder(
       courier: orderData.courier || null,
       channel,
       cash_received: cashReceived ?? null,
-      ...(orderDate ? { order_date: orderDate } : {}),
+      // Only written for a split sale, so every other order is untouched
+      // even before the 20261214 migration has been applied.
+      ...(paymentSplit ? { payment_split: paymentSplit } : {}),
+      // Without a chosen day the order is dated today in Bangladesh. The database's own default is the UTC day, which is
+      // yesterday between midnight and 6 AM here.
+      order_date: orderDate || dhakaToday(),
       // Only written for a member order, so every other order is untouched
       // even before the 20261108 migration has been applied.
       ...(membershipId ? { membership_id: membershipId, membership_discount: memberDiscount } : {}),
@@ -358,6 +413,11 @@ export async function createOrder(
       product_name: item.product_name,
       variant_details: item.variant_details || null,
       cost_price: item.cost_price ?? null,
+      // Only sent for a changed-price line, so other orders are untouched
+      // even before the 20261209 migration has been applied.
+      ...(item.invoice_unit_price != null ? { invoice_unit_price: item.invoice_unit_price } : {}),
+      // Same for a gift line and the 20261220 migration.
+      ...(item.gift_unit_price != null ? { gift_unit_price: item.gift_unit_price } : {}),
     }));
 
 
@@ -377,10 +437,10 @@ export async function createOrder(
 
     if (componentsByHeaderKey.size > 0) {
       const componentRowsToInsert = (insertedItems ?? []).flatMap((header) => {
-        const components = componentsByHeaderKey.get(
-          bundleItemKey(header.product_id, header.variant_id)
-        );
+        const key = bundleItemKey(header.product_id, header.variant_id);
+        const components = componentsByHeaderKey.get(key);
         if (!components) return [];
+        componentsByHeaderKey.delete(key);
         return components.map((c) => ({
           order_id: order.id,
           product_id: c.product_id,
@@ -494,7 +554,8 @@ export async function createCustomerOrder(
       deliveryCost,
       status = "pending",
       paymentStatus = "pending",
-      paymentMethod,
+      paymentMethod: chosenMethod,
+      onlinePayment,
       currency = "BDT",
       deliveryOption,
     } = orderData;
@@ -523,6 +584,36 @@ export async function createCustomerOrder(
     if (storeRow && storeRow.is_active === false) {
       throw new Error("This store is currently unavailable.");
     }
+
+    // Paying online is only possible by a method the shop has switched on.
+    if (onlinePayment) {
+      const options = await checkoutOptionsFor(storeId);
+      const method = onlinePayment.method === "bangla_qr" ? options.qr : options.bkash;
+      if (!method) throw new Error("This payment method is not available now. Choose another one.");
+      if (onlinePayment.part === "delivery" && !options.allowDeliveryOnly) {
+        throw new Error("This shop needs the full amount when paying online.");
+      }
+    }
+    if (!onlinePayment && !(await checkoutOptionsFor(storeId)).codEnabled) {
+      // A link the shop itself sent stays cash on delivery; the link is checked here, not trusted.
+      const { data: link } = await supabaseAdmin
+        .from("order_link_tokens")
+        .select("expires_at")
+        .eq("token", orderData.orderLinkToken ?? "")
+        .eq("store_id", storeId)
+        .maybeSingle();
+      if (!link || new Date(link.expires_at) < new Date()) {
+        throw new Error("This shop needs online payment. Choose bKash or Bangla QR.");
+      }
+    }
+    const deliveryAdvance = onlinePayment?.part === "delivery" && deliveryCost > 0;
+    // An advance on the delivery charge leaves the rest as cash on delivery.
+    const paymentMethod = !onlinePayment
+      ? chosenMethod
+      : deliveryAdvance
+        ? "cod"
+        : onlineMoneyMethod(onlinePayment.method === "bangla_qr" ? "bangla_qr" : "bkash", (await checkoutOptionsFor(storeId)).qrSettlesTo);
+    let payToken: string | undefined;
 
     // Per-item pricing is never trusted from the client either — the same
     // rule as the coupon re-check just below, extended to cover the actual
@@ -621,6 +712,7 @@ export async function createCustomerOrder(
         storeId,
         subtotal,
         customerInfo.customer_id || null,
+        (orderProducts as OrderProduct[]).map((p) => ({ productId: p.product_id, amount: p.total_price })),
       );
       if (validation.valid && validation.coupon) {
         finalDiscount = validation.discountAmount;
@@ -676,7 +768,8 @@ export async function createCustomerOrder(
     // firing immediately, so a fake/cancelled order never trains Facebook's
     // ad algorithm to find more fake orders. Only relevant for COD — an
     // already-paid order carries no such risk.
-    let fbPurchaseEventStatus: "sent" | "held" = "sent";
+    // An online order that has not been paid yet may never be, so its event waits for delivery too.
+    let fbPurchaseEventStatus: "sent" | "held" = onlinePayment ? "held" : "sent";
     if (paymentMethod === "cod") {
       const risk = await getPhoneRiskLevel(customerInfo.phone);
       if (risk.level === "high") fbPurchaseEventStatus = "held";
@@ -697,6 +790,7 @@ export async function createCustomerOrder(
       // before the 20261108 migration has been applied.
       ...(membershipId ? { membership_id: membershipId, membership_discount: memberDiscount } : {}),
       additional_charges: additionalCharges,
+      order_date: dhakaToday(),
       shipping_fee: deliveryCost,
       // Discount is never client-trusted (see coupon re-check above), so the
       // total is recomputed from it here rather than trusting the client's
@@ -802,10 +896,10 @@ export async function createCustomerOrder(
 
     if (componentsByHeaderKey.size > 0) {
       const componentRowsToInsert = (insertedItems ?? []).flatMap((header) => {
-        const components = componentsByHeaderKey.get(
-          bundleItemKey(header.product_id, header.variant_id)
-        );
+        const key = bundleItemKey(header.product_id, header.variant_id);
+        const components = componentsByHeaderKey.get(key);
         if (!components) return [];
+        componentsByHeaderKey.delete(key);
         return components.map((c) => ({
           order_id: order.id,
           product_id: c.product_id,
@@ -835,6 +929,25 @@ export async function createCustomerOrder(
           );
         }
       }
+    }
+
+    if (onlinePayment) {
+      const { data: payment, error: paymentError } = await supabaseAdmin
+        .from("order_online_payments")
+        .insert({
+          order_id: order.id,
+          store_id: storeId,
+          method: onlinePayment.method === "bangla_qr" ? "bangla_qr" : "bkash",
+          part: deliveryAdvance ? "delivery" : "full",
+          amount: deliveryAdvance ? deliveryCost : orderInsertData.total_amount,
+        })
+        .select("token")
+        .single();
+      if (paymentError || !payment) {
+        await supabaseAdmin.from("orders").delete().eq("id", order.id);
+        throw new Error("Online payment could not be started. Try again or choose cash on delivery.");
+      }
+      payToken = payment.token;
     }
 
     // ✅ INVENTORY UPDATE
@@ -876,6 +989,7 @@ export async function createCustomerOrder(
       success: true,
       orderId: order.id,
       fbPurchaseEventStatus,
+      payToken,
     };
   } catch (error: any) {
     console.error("❌ Error creating customer order:", error);

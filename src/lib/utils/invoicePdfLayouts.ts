@@ -1,5 +1,7 @@
+import { invoiceDue, invoicePreviousDue } from "@/lib/utils/invoiceDue";
+import { exchangeTotalLabel } from "@/lib/utils/exchange";
 import { jsPDF } from "jspdf";
-import autoTable from "jspdf-autotable";
+import autoTable, { type RowInput } from "jspdf-autotable";
 import { CURRENCY_NAMES } from "@/lib/types/enums";
 import {
   InvoicePdfData,
@@ -12,19 +14,79 @@ import {
 } from "@/lib/utils/invoicePdfHelpers";
 
 import { formatDate } from "@/lib/utils/formatDate";
+import { splitGiftNote } from "@/lib/utils/giftLine";
+/**
+ * One-line item name for the compact slips. A long name is cut before the free-gift note,
+ * so the note always prints.
+ */
+function fitItemName(pdf: jsPDF, name: string, maxChars: number, width: number): string {
+  const parts = splitGiftNote(name);
+  const { note } = parts;
+  let base = clampText(parts.base, maxChars);
+  if (!note) return (pdf.splitTextToSize(base, width)[0] as string | undefined) ?? "";
+  if (pdf.getTextWidth(base + note) <= width) return base + note;
+  while (base.length > 1 && pdf.getTextWidth(`${base}...${note}`) > width) base = base.slice(0, -1);
+  return `${base.trimEnd()}...${note}`;
+}
+
 // Shared across all three densities — an order counts as "having an
 // advance" only when something's been paid but it doesn't cover the full
 // total; a fully-paid or fully-unpaid order shows just the normal total.
-function getAdvanceInfo(data: InvoicePdfData) {
-  const amountPaid = data.amountPaid ?? 0;
-  const hasAdvance = amountPaid > 0 && amountPaid < data.totalDue;
-  return { hasAdvance, amountPaid, remainingBalance: Math.max(0, data.totalDue - amountPaid) };
+/** The total's wording: an exchange says which way the money went and drops the sign. */
+function totalText(data: InvoicePdfData): { label: string; amount: string } {
+  return data.exchangeOf
+    ? { label: exchangeTotalLabel(data.totalDue, data.paymentMethod, data.paymentStatus).toUpperCase(), amount: Math.abs(data.totalDue).toFixed(2) }
+    : { label: "GRAND TOTAL", amount: data.totalDue.toFixed(2) };
 }
 
 // ==================== 1-PER-PAGE: FULL INVOICE ====================
 // Draws a complete invoice onto the current page of `pdf`, starting at the
 // top margin. Caller is responsible for calling pdf.addPage() beforehand
 // for every invoice after the first.
+/**
+ * One table row per item. A bundle's contents (the extra lines of its name) get
+ * their own smaller grey rows, drawn inside the same box, so long names wrap
+ * indented instead of running into the bundle name.
+ */
+function invoiceRows(p: {
+  name: string;
+  qty: number;
+  price: number;
+}): RowInput[] {
+  const [title, ...parts] = p.name.split("\n");
+  const rowSpan = parts.length + 1;
+  const amounts = [p.qty.toString(), p.price.toFixed(2), (p.qty * p.price).toFixed(2)];
+  if (!parts.length) return [[title, ...amounts]];
+
+  const sides = { left: 0.1, right: 0.1, top: 0, bottom: 0 };
+  return [
+    [
+      {
+        content: title,
+        styles: {
+          lineWidth: { ...sides, top: 0.1 },
+          cellPadding: { top: 3, right: 3, bottom: 1, left: 3 },
+        },
+      },
+      ...amounts.map((content) => ({ content, rowSpan })),
+    ],
+    ...parts.map((part, index) => {
+      const last = index === parts.length - 1;
+      return [
+        {
+          content: part.trim(),
+          styles: {
+            fontSize: 8.5,
+            textColor: 110,
+            lineWidth: { ...sides, bottom: last ? 0.1 : 0 },
+            cellPadding: { top: 0.5, right: 3, bottom: last ? 3 : 0.5, left: 6 },
+          },
+        },
+      ];
+    }),
+  ];
+}
+
 export function drawFullInvoice(
   pdf: jsPDF,
   data: InvoicePdfData,
@@ -67,7 +129,7 @@ export function drawFullInvoice(
   pdf.setFontSize(20);
   pdf.setFont("helvetica", "bold");
   pdf.setTextColor(29, 78, 216);
-  const invoiceTitle = "INVOICE";
+  const invoiceTitle = data.exchangeOf ? "EXCHANGE INVOICE" : "INVOICE";
   const invoiceTitleWidth = pdf.getTextWidth(invoiceTitle);
   pdf.text(invoiceTitle, pageWidth - margin - invoiceTitleWidth, margin);
 
@@ -77,6 +139,7 @@ export function drawFullInvoice(
 
   const invoiceDetails = [
     { label: "Invoice #", value: data.orderId },
+    ...(data.exchangeOf ? [{ label: "Exchange of", value: data.exchangeOf }] : []),
     { label: "Currency", value: CURRENCY_NAMES[data.currency] || "Taka" },
     { label: "Payment Status", value: formatStatus(data.paymentStatus ?? "pending") },
     { label: "Order Status", value: formatStatus(data.orderStatus ?? "processing") },
@@ -129,12 +192,7 @@ export function drawFullInvoice(
   autoTable(pdf, {
     startY: y,
     head: [["Item", "Quantity", "Unit Price", "Total"]],
-    body: data.products.map((p) => [
-      p.name,
-      p.qty.toString(),
-      p.price.toFixed(2),
-      (p.qty * p.price).toFixed(2),
-    ]),
+    body: data.products.flatMap(invoiceRows),
     theme: "grid",
     styles: {
       fontSize: 10,
@@ -158,7 +216,7 @@ export function drawFullInvoice(
     },
     didParseCell: (cell) => {
       if (bengaliLoaded && cell.section === "body") {
-        const cellText = String(cell.cell.raw ?? "");
+        const cellText = cell.cell.text.join(" ");
         if (hasBengali(cellText)) {
           cell.cell.styles.font = "NotoSansBengali";
           cell.cell.styles.fontStyle = "normal";
@@ -213,23 +271,39 @@ export function drawFullInvoice(
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(14);
   pdf.setTextColor(29, 78, 216);
-  pdf.text("GRAND TOTAL", summaryX, summaryY);
-  pdf.text(`${data.totalDue.toFixed(2)}`, pageWidth - margin, summaryY, { align: "right" });
+  pdf.text(totalText(data).label, summaryX, summaryY);
+  pdf.text(`${totalText(data).amount}`, pageWidth - margin, summaryY, { align: "right" });
   summaryY += 6;
 
-  const { hasAdvance, amountPaid, remainingBalance } = getAdvanceInfo(data);
-  if (hasAdvance) {
+  const payment = invoiceDue(data.totalDue, data.amountPaid, data.paymentStatus);
+  if (payment.show) {
     pdf.setFont("helvetica", "normal");
     pdf.setFontSize(11);
     pdf.setTextColor(0, 0, 0);
     pdf.text("Paid", summaryX, summaryY);
-    pdf.text(`${amountPaid.toFixed(2)}`, pageWidth - margin, summaryY, { align: "right" });
+    pdf.text(`${payment.paid.toFixed(2)}`, pageWidth - margin, summaryY, { align: "right" });
     summaryY += 5;
 
     pdf.setFont("helvetica", "bold");
     pdf.setTextColor(220, 38, 38);
-    pdf.text("Remaining Balance", summaryX, summaryY);
-    pdf.text(`${remainingBalance.toFixed(2)}`, pageWidth - margin, summaryY, { align: "right" });
+    pdf.text("Due", summaryX, summaryY);
+    pdf.text(`${payment.due.toFixed(2)}`, pageWidth - margin, summaryY, { align: "right" });
+    summaryY += 6;
+  }
+
+  const previous = invoicePreviousDue(data.totalDue, data.amountPaid, data.paymentStatus, data.previousDue);
+  if (previous.show) {
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(11);
+    pdf.setTextColor(0, 0, 0);
+    pdf.text("Previous due", summaryX, summaryY);
+    pdf.text(`${previous.previous.toFixed(2)}`, pageWidth - margin, summaryY, { align: "right" });
+    summaryY += 5;
+
+    pdf.setFont("helvetica", "bold");
+    pdf.setTextColor(220, 38, 38);
+    pdf.text("Total outstanding", summaryX, summaryY);
+    pdf.text(`${previous.outstanding.toFixed(2)}`, pageWidth - margin, summaryY, { align: "right" });
     summaryY += 6;
   }
 
@@ -323,7 +397,7 @@ export function drawCompactInvoice(
 
   pdf.setFontSize(10);
   pdf.setTextColor(0, 0, 0);
-  const invoiceLabel = `Invoice #${data.orderId}`;
+  const invoiceLabel = `${data.exchangeOf ? "Exchange" : "Invoice"} #${data.orderId}`;
   pdf.text(invoiceLabel, pageWidth - margin - pdf.getTextWidth(invoiceLabel), y);
   y += 5;
 
@@ -366,7 +440,7 @@ export function drawCompactInvoice(
   data.products.slice(0, maxItemLines).forEach((p) => {
     const lineTotal = (p.qty * p.price).toFixed(2);
     applyBengaliFont(pdf, p.name, bengaliLoaded);
-    const nameMax = (pdf.splitTextToSize(clampText(p.name, 100), contentWidth - 55)[0] as string | undefined) ?? "";
+    const nameMax = fitItemName(pdf, p.name, 100, contentWidth - 55);
     pdf.text(nameMax, margin, y);
     pdf.setFont("helvetica", "normal");
     pdf.text(`x${p.qty}`, pageWidth - margin - 25, y, { align: "right" });
@@ -387,7 +461,7 @@ export function drawCompactInvoice(
   y += 4.5;
 
   // Totals
-  const { hasAdvance, amountPaid, remainingBalance } = getAdvanceInfo(data);
+  const payment = invoiceDue(data.totalDue, data.amountPaid, data.paymentStatus);
   pdf.setFontSize(9);
   pdf.text("Subtotal", margin, y);
   pdf.text(data.subtotal.toFixed(2), pageWidth - margin, y, { align: "right" });
@@ -412,19 +486,32 @@ export function drawCompactInvoice(
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(10.5);
   pdf.setTextColor(29, 78, 216);
-  pdf.text("GRAND TOTAL", margin, y);
-  pdf.text(data.totalDue.toFixed(2), pageWidth - margin, y, { align: "right" });
+  pdf.text(totalText(data).label, margin, y);
+  pdf.text(totalText(data).amount, pageWidth - margin, y, { align: "right" });
   pdf.setTextColor(0, 0, 0);
   pdf.setFont("helvetica", "normal");
   y += 4.5;
 
-  if (hasAdvance) {
+  if (payment.show) {
     pdf.setFontSize(8.5);
-    pdf.text(`Paid: ${amountPaid.toFixed(2)}`, margin, y);
+    pdf.text(`Paid: ${payment.paid.toFixed(2)}`, margin, y);
     pdf.setFont("helvetica", "bold");
     pdf.setTextColor(220, 38, 38);
-    const remainingText = `Remaining: ${remainingBalance.toFixed(2)}`;
+    const remainingText = `Due: ${payment.due.toFixed(2)}`;
     pdf.text(remainingText, pageWidth - margin - pdf.getTextWidth(remainingText), y);
+    pdf.setTextColor(0, 0, 0);
+    pdf.setFont("helvetica", "normal");
+  }
+
+  const previous = invoicePreviousDue(data.totalDue, data.amountPaid, data.paymentStatus, data.previousDue);
+  if (previous.show) {
+    y += 4.5;
+    pdf.setFontSize(8.5);
+    pdf.text(`Previous due: ${previous.previous.toFixed(2)}`, margin, y);
+    pdf.setFont("helvetica", "bold");
+    pdf.setTextColor(220, 38, 38);
+    const outstandingText = `Total outstanding: ${previous.outstanding.toFixed(2)}`;
+    pdf.text(outstandingText, pageWidth - margin - pdf.getTextWidth(outstandingText), y);
     pdf.setTextColor(0, 0, 0);
     pdf.setFont("helvetica", "normal");
   }
@@ -505,7 +592,7 @@ export function drawMiniSlip(
   pdf.setTextColor(0, 0, 0);
   data.products.slice(0, maxItemLines).forEach((p) => {
     applyBengaliFont(pdf, p.name, bengaliLoaded);
-    const nameMax = (pdf.splitTextToSize(clampText(p.name, 80), contentWidth - 20)[0] as string | undefined) ?? "";
+    const nameMax = fitItemName(pdf, p.name, 80, contentWidth - 20);
     pdf.text(nameMax, cellX + pad, y);
     pdf.setFont("helvetica", "normal");
     const qtyText = `x${p.qty}`;
@@ -522,11 +609,11 @@ export function drawMiniSlip(
   }
   y += 1.5;
 
-  const { hasAdvance, remainingBalance } = getAdvanceInfo(data);
+  const payment = invoiceDue(data.totalDue, data.amountPaid, data.paymentStatus);
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(10.5);
   pdf.setTextColor(29, 78, 216);
-  pdf.text(`Total: ${data.totalDue.toFixed(2)}`, cellX + pad, y);
+  pdf.text(`${data.exchangeOf ? totalText(data).label : "Total"}: ${totalText(data).amount}`, cellX + pad, y);
   pdf.setTextColor(0, 0, 0);
   pdf.setFont("helvetica", "normal");
 
@@ -535,11 +622,21 @@ export function drawMiniSlip(
   pdf.text(formatStatus(data.paymentStatus ?? "pending"), cellX + cellW - pad - pdf.getTextWidth(formatStatus(data.paymentStatus ?? "pending")), y);
   pdf.setTextColor(0, 0, 0);
 
-  if (hasAdvance) {
+  if (payment.show) {
     y += 4;
     pdf.setFontSize(7.5);
     pdf.setTextColor(220, 38, 38);
-    pdf.text(`Due: ${remainingBalance.toFixed(2)}`, cellX + pad, y);
+    pdf.text(`Due: ${payment.due.toFixed(2)}`, cellX + pad, y);
+    pdf.setTextColor(0, 0, 0);
+  }
+
+  // One small line, only when it fits inside the slip.
+  const previous = invoicePreviousDue(data.totalDue, data.amountPaid, data.paymentStatus, data.previousDue);
+  if (previous.show && y + 4 < cellY + cellH - pad) {
+    y += 4;
+    pdf.setFontSize(7);
+    pdf.setTextColor(220, 38, 38);
+    pdf.text(`Prev due ${previous.previous.toFixed(2)} | Total owed ${previous.outstanding.toFixed(2)}`, cellX + pad, y);
     pdf.setTextColor(0, 0, 0);
   }
 }

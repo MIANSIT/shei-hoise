@@ -1,11 +1,12 @@
 "use client";
 
 import React, { forwardRef, useImperativeHandle, useEffect, useState } from "react";
-import { useForm, FieldErrors } from "react-hook-form";
+import { useForm, Controller, FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { bundleSchema, BundleType } from "@/lib/schema/bundleSchema";
 import { useAddBundleDraftStore } from "@/lib/store/addBundleDraftStore";
 import FormField from "@/app/components/admin/dashboard/products/addProducts/FormField";
+import { CategoryMultiSelect } from "@/app/components/admin/dashboard/products/addProducts/CategoryMultiSelect";
 import ProductImages from "@/app/components/admin/dashboard/products/addProducts/ProductImages";
 import BundleComponentsInline from "./BundleComponentsInline";
 import { Button } from "@/components/ui/button";
@@ -13,8 +14,10 @@ import { getCategoriesQuery } from "@/lib/queries/categories/getCategories";
 import { useDiscountCalculation } from "@/lib/hook/useDiscountCalculation";
 import { useUserCurrencyIcon } from "@/lib/hook/currecncyStore/useUserCurrencyIcon";
 import { ProductStatus } from "@/lib/types/enums";
+import { isoToDatetimeLocal, datetimeLocalToIso } from "@/lib/utils/datetimeLocal";
 import { Package, Tag, ImageIcon, Info } from "lucide-react";
 import { Tooltip } from "antd";
+import { RichTextController } from "@/app/components/admin/dashboard/store-settings/storeCard/RichEditor";
 
 interface AddBundleFormProps {
   bundle?: BundleType & { id?: string };
@@ -71,7 +74,7 @@ const AddBundleForm = forwardRef<AddBundleFormRef, AddBundleFormProps>(
     const initialValues = React.useMemo<BundleType>(
       () => ({
         store_id: storeId,
-        category_id: null,
+        category_ids: [],
         name: "",
         slug: "",
         description: "",
@@ -82,6 +85,7 @@ const AddBundleForm = forwardRef<AddBundleFormRef, AddBundleFormProps>(
         sku: "",
         featured: false,
         free_delivery: false,
+        available_until: null,
         status: ProductStatus.ACTIVE,
         images: [],
         bundle_items: [],
@@ -109,6 +113,7 @@ const AddBundleForm = forwardRef<AddBundleFormRef, AddBundleFormProps>(
 
     const images = watch("images") ?? [];
     const basePrice = watch("base_price");
+    const availableUntil = watch("available_until");
     const discountAmount = watch("discount_amount");
     const discountedPrice = useDiscountCalculation({
       basePrice: basePrice ?? 0,
@@ -218,14 +223,12 @@ const AddBundleForm = forwardRef<AddBundleFormRef, AddBundleFormProps>(
                 <FormField name="slug" control={control} readOnly placeholder="auto-generated-from-name" />
               </div>
               <div>
-                <FieldLabel label="Category" required />
-                <FormField
-                  name="category_id"
-                  as="select"
+                <FieldLabel label="Categories" required />
+                <CategoryMultiSelect
+                  name="category_ids"
                   control={control}
-                  required
-                  placeholder={activeCategories.length ? "Choose a category" : "Add a category first"}
-                  options={activeCategories.map((c) => ({ value: c.id, label: c.name }))}
+                  categories={activeCategories}
+                  placeholder={activeCategories.length ? "Choose categories — the first is the main one" : "Add a category first"}
                 />
               </div>
               <div>
@@ -238,14 +241,17 @@ const AddBundleForm = forwardRef<AddBundleFormRef, AddBundleFormProps>(
               </div>
               <div className="md:col-span-2">
                 <FieldLabel label="Description" required />
-                <FormField
+                {/* Same editor as Add Product, so a bundle page reads like any other product page. */}
+                <Controller
                   name="description"
-                  as="textarea"
                   control={control}
-                  required
-                  placeholder="What's in this bundle and why it's a good deal…"
-                  className="min-h-30 w-full"
+                  render={({ field }) => (
+                    <RichTextController value={field.value} onChange={field.onChange} />
+                  )}
                 />
+                {errors.description && (
+                  <p className="mt-1 text-xs font-medium text-rose-500">{errors.description.message as string}</p>
+                )}
               </div>
             </div>
           </Section>
@@ -335,6 +341,27 @@ const AddBundleForm = forwardRef<AddBundleFormRef, AddBundleFormProps>(
                     </option>
                   ))}
                 </select>
+              </div>
+              <div className="w-px h-5 bg-border hidden sm:block" />
+              <div id="field-available_until" className="flex items-center gap-3 scroll-mt-24">
+                <label htmlFor="available_until" className="text-sm font-medium">
+                  <span className="inline-flex items-center gap-1.5">
+                    Ends on
+                    <Tooltip title="Optional. When this time passes, the bundle switches to Inactive by itself and disappears from the store." placement="top">
+                      <Info className="h-3.5 w-3.5 cursor-help text-muted-foreground hover:text-foreground transition-colors" />
+                    </Tooltip>
+                  </span>
+                </label>
+                <input
+                  id="available_until"
+                  type="datetime-local"
+                  className="rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:bg-muted"
+                  value={isoToDatetimeLocal(availableUntil)}
+                  onChange={(e) =>
+                    setValue("available_until", datetimeLocalToIso(e.target.value), { shouldDirty: true, shouldValidate: true })
+                  }
+                />
+                {errors.available_until && <p className="text-xs font-medium text-rose-500">{errors.available_until.message}</p>}
               </div>
             </div>
 

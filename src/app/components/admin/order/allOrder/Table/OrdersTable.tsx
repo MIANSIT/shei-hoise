@@ -27,9 +27,10 @@ import OrderProductTable from "./OrderProductTable";
 import DetailedOrderView from "../TableData/DetailedOrderView";
 import OrdersFilterTabs from "../StatusFilter/OrdersFilterTabs";
 import DataTable from "@/app/components/admin/common/DataTable";
-import { getValidCurrency } from "@/lib/utils/currency";
+import { getCurrencySymbol, getValidCurrency } from "@/lib/utils/currency";
 import {
   EditOutlined,
+  SwapOutlined,
   DeleteOutlined,
   FileTextOutlined,
   CopyOutlined,
@@ -45,6 +46,9 @@ import BulkInvoiceAction from "./BulkInvoiceAction";
 import { Check, MapPin, Trash2 } from "lucide-react";
 // import AnimatedInvoice from "@/app/components/invoice/AnimatedInvoice";
 import InvoiceModal from "@/app/components/invoice/invoice";
+import { ExchangeDrawer } from "@/app/components/admin/order/exchange/ExchangeDrawer";
+import { isOffDueMethod, printableLines, returnedName } from "@/lib/utils/exchange";
+import { groupBundleLines, withBundleContents } from "@/lib/utils/bundleLines";
 import { useInvoiceData } from "@/lib/hook/useInvoiceData";
 import dataService from "@/lib/queries/dataService";
 import { useUserCurrencyIcon } from "@/lib/hook/currecncyStore/useUserCurrencyIcon";
@@ -59,7 +63,11 @@ import CustomerOrderHistoryTags from "@/app/components/admin/order/common/Custom
 import type { CustomerHistoryEntry } from "@/lib/types/orders/customerHistory";
 import ReceiptPreviewModal from "@/app/components/admin/order/quick-sale/ReceiptPreviewModal";
 import { buildReceiptPdfSetForOrder } from "@/lib/utils/receiptFromOrder";
+import { invoiceTotals, invoiceUnitPrice } from "@/lib/utils/invoicePrice";
+import { giftName } from "@/lib/utils/giftLine";
 import { getCustomerMemberNumber } from "@/lib/queries/membership/memberDiscount";
+import { getInvoicePreviousDues } from "@/lib/queries/customers/invoicePreviousDue";
+import { isCourierCodOrder } from "@/lib/utils/courierCod";
 import { sanitizeFilename } from "@/lib/utils/printWindow";
 import { resolveOrderInvoiceDate } from "@/lib/utils/orderInvoiceDate";
 import { usePermissions } from "@/lib/context/PermissionsContext";
@@ -70,6 +78,11 @@ import { markInvoicesPrinted } from "@/lib/queries/orders/markInvoicesPrinted";
 import { ReviewLinkButton } from "./ReviewLinkButton";
 
 import { formatDate, formatDateTime, formatDateTimeShort } from "@/lib/utils/formatDate";
+import { paymentMethodSummary } from "@/lib/utils/paymentSplit";
+import { getOrderOnlineStates, getPaymentScreenshotUrl, type OrderOnlineState } from "@/lib/queries/onlinePayment/owner";
+import { getAuthenticatedStoreSlug } from "@/lib/queries/onlinePayment/storeSlug";
+import { OrderPaymentLinkCard } from "../OrderPaymentLinkCard";
+import { downloadXlsx } from "@/lib/utils/downloadXlsx";
 interface Props {
   orders: StoreOrder[];
   paidAmountByOrderId?: Record<string, number>;
@@ -193,6 +206,27 @@ const OrdersTable: React.FC<Props> = ({
   const n = useLocalNum();
   // The order open in the side drawer (looked up live, so it refreshes after an edit).
   const [drawerOrderId, setDrawerOrderId] = useState<string | null>(null);
+  const [onlineStates, setOnlineStates] = useState<Record<string, OrderOnlineState>>({});
+  const [proofImage, setProofImage] = useState<{ url: string; trxId: string | null } | null>(null);
+
+  // Orders placed with bKash / Bangla QR carry a tag; the lookup is one small query for this page of orders.
+  const orderIdsKey = orders.map((o) => o.id).join(",");
+  const refreshOnlineStates = useCallback(() => {
+    if (!orderIdsKey) return Promise.resolve();
+    return getOrderOnlineStates(orderIdsKey.split(","))
+      .then(setOnlineStates)
+      .catch(() => {});
+  }, [orderIdsKey]);
+
+  useEffect(() => {
+    refreshOnlineStates();
+  }, [refreshOnlineStates]);
+
+  // Needed to build a payment link the shop can copy again from an order that already has one.
+  const [shopSlug, setShopSlug] = useState("");
+  useEffect(() => {
+    getAuthenticatedStoreSlug().then(setShopSlug).catch(() => {});
+  }, []);
   const screens = Grid.useBreakpoint();
   const [selectedRowKeys, setSelectedRowKeys] = useState<string[]>([]);
   const [showInvoice, setShowInvoice] = useState(false);
@@ -218,8 +252,18 @@ const OrdersTable: React.FC<Props> = ({
 
   // The customer's membership number, printed on the invoice when they are a member.
   const [invoiceMemberNumber, setInvoiceMemberNumber] = useState<string | null>(null);
+  // The customer's other unpaid orders, printed under the totals when the store has that option on.
+  const [invoicePreviousDue, setInvoicePreviousDue] = useState(0);
+  const invoiceOrderId = selectedOrderForInvoice?.id;
   const invoiceStoreId = selectedOrderForInvoice?.store_id;
   const invoiceCustomerId = selectedOrderForInvoice?.customer_id;
+  // A Quick Sale line sold at a changed price prints that price; its extra moves
+  // out of the extra-charge line so the invoice total is unchanged.
+  const invoicePrinted = invoiceTotals(
+    selectedOrderForInvoice?.order_items ?? [],
+    selectedOrderForInvoice?.subtotal ?? 0,
+    selectedOrderForInvoice?.additional_charges ?? 0,
+  );
   useEffect(() => {
     setInvoiceMemberNumber(null);
     if (!invoiceStoreId || !invoiceCustomerId) return;
@@ -231,6 +275,17 @@ const OrdersTable: React.FC<Props> = ({
       cancelled = true;
     };
   }, [invoiceStoreId, invoiceCustomerId]);
+  useEffect(() => {
+    setInvoicePreviousDue(0);
+    if (!invoiceOrderId) return;
+    let cancelled = false;
+    getInvoicePreviousDues([invoiceOrderId]).then((dues) => {
+      if (!cancelled) setInvoicePreviousDue(dues[invoiceOrderId] ?? 0);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [invoiceOrderId]);
   // Stores with branches: invoices and receipts print the order's branch.
   const { enabled: branchesOn, branches, branchFileSuffix } = useBranches();
   const orderBranch = useCallback(
@@ -268,8 +323,16 @@ const OrdersTable: React.FC<Props> = ({
     );
   };
 
+  const [exchangeNumber, setExchangeNumber] = useState<string | null>(null);
+  const handleExchange = (order: StoreOrder) => setExchangeNumber(order.order_number);
+
   const handleDelete = (order: StoreOrder) => {
-    if (order.status !== OrderStatus.CANCELLED && order.status !== OrderStatus.RETURNED) {
+    // A return / exchange is undone by deleting it, so it needs no cancel step first.
+    if (
+      !order.exchange_of_order_id &&
+      order.status !== OrderStatus.CANCELLED &&
+      order.status !== OrderStatus.RETURNED
+    ) {
       notification.warning({
         title: t.admin.orderCannotDeleteTitle,
         description: `Order #${order.order_number} is "${order.status}". Please cancel or mark the order returned first to restore stock before deleting.`,
@@ -334,8 +397,11 @@ const OrdersTable: React.FC<Props> = ({
     if (!receiptOrder || !storeData || storeData.id !== receiptOrder.store_id) return;
     let cancelled = false;
     setReceiptBuilding(true);
-    getCustomerMemberNumber(receiptOrder.store_id, receiptOrder.customer_id)
-      .then((memberNumber) =>
+    Promise.all([
+      getCustomerMemberNumber(receiptOrder.store_id, receiptOrder.customer_id),
+      getInvoicePreviousDues([receiptOrder.id]),
+    ])
+      .then(([memberNumber, previousDues]) =>
         buildReceiptPdfSetForOrder(
           receiptOrder,
           storeData,
@@ -343,6 +409,7 @@ const OrdersTable: React.FC<Props> = ({
           currencyIcon,
           orderBranch(receiptOrder.branch_id),
           memberNumber,
+          previousDues[receiptOrder.id] ?? null,
         ),
       )
       .then(({ combined, customerCopy, shopCopy }) => {
@@ -446,14 +513,11 @@ const OrdersTable: React.FC<Props> = ({
       if (format === "xlsx") {
         // .xlsx has no text-encoding ambiguity — unlike CSV, it can't be
         // misread as the wrong charset by Excel regardless of Windows locale.
-        const XLSX = await import("xlsx");
-        const ws = XLSX.utils.aoa_to_sheet([
-          ORDER_EXPORT_HEADER,
-          ...buildOrderExportRows(targetOrders),
-        ]);
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, "Orders");
-        XLSX.writeFile(wb, `orders${branchFileSuffix}_${datePart}.xlsx`);
+        await downloadXlsx({
+          sheetName: "Orders",
+          rows: [ORDER_EXPORT_HEADER, ...buildOrderExportRows(targetOrders)],
+          filename: `orders${branchFileSuffix}_${datePart}.xlsx`,
+        });
       } else {
         const escape = (v: any) => {
           if (v == null) return "";
@@ -531,8 +595,20 @@ const OrdersTable: React.FC<Props> = ({
   );
 
   const renderActionButtons = (order: StoreOrder) => {
+    const canTakeReturn =
+      order.status === OrderStatus.DELIVERED &&
+      (order.payment_status === PaymentStatus.PAID ||
+        // A due order: it needs a customer, and online COD money is still with the courier.
+        (order.payment_status === PaymentStatus.PENDING &&
+          !!order.customer_id &&
+          !isCourierCodOrder(order))) &&
+      can("pos.add") &&
+      (can("orders.edit") || can("orders.change_status"));
     const menuItems = [
-      ...(can("orders.edit")
+      ...(canTakeReturn
+        ? [{ key: "exchange", icon: <SwapOutlined />, label: t.admin.exAction, onClick: () => handleExchange(order) }]
+        : []),
+      ...(can("orders.edit") && !order.exchange_of_order_id
         ? [{ key: "edit", icon: <EditOutlined />, label: t.admin.orderEditAction, onClick: () => handleEdit(order) }]
         : []),
       ...(can("orders.delete")
@@ -602,7 +678,7 @@ const OrdersTable: React.FC<Props> = ({
 
   /** "Cat Food 1.3kg x2 +1 more" — what's in the order at a glance. */
   const itemsSummary = (order: StoreOrder) => {
-    const items = order.order_items ?? [];
+    const items = groupBundleLines(order.order_items ?? []).map((group) => group.item);
     if (items.length === 0) return "—";
     const first = `${items[0].product_name} x${items[0].quantity}`;
     return items.length > 1 ? `${first} ${t.admin.ordersMoreItems.replace("{n}", String(items.length - 1))}` : first;
@@ -709,6 +785,7 @@ const OrdersTable: React.FC<Props> = ({
               </Tag>
             </Tooltip>
           )}
+          {onlineTag(order.id)}
           {(paidAmountByOrderId[order.id] ?? 0) > 0 &&
             order.payment_status !== PaymentStatus.PAID && (
               <Tooltip title="Part of this order has already been paid — the rest is still outstanding">
@@ -832,6 +909,117 @@ const OrdersTable: React.FC<Props> = ({
     },
   ];
 
+  /** Where an online (bKash / Bangla QR) order stands, so the list says why it is Unpaid, Partial or Paid. */
+  const onlineTag = (orderId: string) => {
+    const state = onlineStates[orderId];
+    if (!state || state.status === "switched_cod" || state.status === "cancelled") return null;
+    const label =
+      state.status === "received"
+        ? state.part === "delivery"
+          ? t.onlinePay.tagPaidDelivery
+          : state.part === "advance"
+            ? t.onlinePay.tagPaidAdvance
+            : t.onlinePay.tagPaidFull
+        : state.status === "submitted"
+          ? t.onlinePay.tagCheck
+          : state.status === "not_found"
+            ? t.onlinePay.tagNotFound
+            : t.onlinePay.tagWaiting;
+    const color = state.status === "received" ? "green" : state.status === "not_found" ? "red" : "orange";
+    const tag = (
+      <Tag color={color} style={{ marginInlineEnd: 0 }}>
+        {label}
+      </Tag>
+    );
+    return state.trxId ? <Tooltip title={`TrxID ${state.trxId}`}>{tag}</Tooltip> : tag;
+  };
+
+  /** The online payment on the order itself: what was asked, the TrxID the shopper sent, and the screenshot. */
+  const renderOnlineCard = (orderId: string) => {
+    const state = onlineStates[orderId];
+    if (!state) return null;
+    const statusText: Record<OrderOnlineState["status"], string> = {
+      waiting: t.onlinePay.stWaiting,
+      submitted: t.onlinePay.stSubmitted,
+      not_found: t.onlinePay.stNotFound,
+      received: t.onlinePay.stReceived,
+      switched_cod: t.onlinePay.stSwitched,
+      cancelled: t.onlinePay.stCancelled,
+    };
+    const statusColor =
+      state.status === "received" ? "green" : state.status === "not_found" || state.status === "cancelled" ? "red" : state.status === "switched_cod" ? "default" : "orange";
+    const openProof = async () => {
+      const res = await getPaymentScreenshotUrl(orderId);
+      if (res.ok && res.data) setProofImage({ url: res.data, trxId: state.trxId });
+      else notification.error({ message: res.ok ? "No screenshot." : res.error });
+    };
+    return (
+      <div className="rounded-2xl border border-border bg-card px-4 py-3 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <p className="font-semibold">
+            {t.onlinePay.orderCardTitle} · {state.method === "bkash" ? "bKash" : "Bangla QR"}
+          </p>
+          <Tag color={statusColor} style={{ marginInlineEnd: 0 }}>
+            {statusText[state.status]}
+          </Tag>
+        </div>
+        <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+          <DetailField label={t.onlinePay.orderCardAmount}>
+            ৳{n(state.amount)} · {state.part === "delivery" ? t.onlinePay.partDelivery : state.part === "advance" ? t.onlinePay.partAdvance : t.onlinePay.partFull}
+          </DetailField>
+          <DetailField label={t.onlinePay.orderCardTrx}>
+            {state.trxId ? (
+              <button
+                type="button"
+                className="font-mono font-semibold"
+                title="Copy"
+                onClick={() => navigator.clipboard?.writeText(state.trxId ?? "").catch(() => {})}
+              >
+                {state.trxId}
+              </button>
+            ) : (
+              <span className="text-muted-foreground">{t.onlinePay.orderCardNoTrx}</span>
+            )}
+          </DetailField>
+          {state.submittedAt && (
+            <DetailField label={t.onlinePay.orderCardSent}>{formatDateTime(state.submittedAt)}</DetailField>
+          )}
+        </div>
+        {state.screenshotAmount != null &&
+          (Math.abs(state.screenshotAmount - state.amount) < 0.5 ? (
+            <p className="text-xs font-medium text-emerald-700">✓ {t.onlinePay.amountMatchOk}</p>
+          ) : (
+            <p role="alert" className="rounded-md bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-900">
+              ⚠ {t.onlinePay.amountWarnOwner.replace("{found}", n(state.screenshotAmount)).replace("{need}", n(state.amount))}
+            </p>
+          ))}
+        <div className="flex flex-wrap gap-2">
+          {state.hasScreenshot && (
+            <Button size="small" onClick={openProof}>
+              {t.onlinePay.screenshot}
+            </Button>
+          )}
+          {shopSlug && ["waiting", "not_found"].includes(state.status) && (
+            <Button
+              size="small"
+              onClick={() => {
+                navigator.clipboard
+                  ?.writeText(`${window.location.origin}/${shopSlug}/pay/${state.token}`)
+                  .then(() => notification.success({ message: t.onlinePay.linkCopied }))
+                  .catch(() => {});
+              }}
+            >
+              {t.onlinePay.copyLink}
+            </Button>
+          )}
+          <Button size="small" type="link" href="/dashboard/orders/online-payments">
+            {t.onlinePay.orderCardOpen}
+          </Button>
+        </div>
+      </div>
+    );
+  };
+
   /** One compact line of delivery / payment facts — status & payment are already on the row. */
   const renderDeliveryStrip = (order: StoreOrder) => {
     const phone = order.shipping_address?.phone;
@@ -847,7 +1035,11 @@ const OrdersTable: React.FC<Props> = ({
           </DetailField>
           <DetailField label={t.admin.orderPaymentMethodOption}>
             <span className="capitalize">
-              {order.payment_method === "cod" ? t.admin.orderCod : order.payment_method || t.admin.orderNotSet}
+              {order.payment_method === "cod"
+                ? t.admin.orderCod
+                : order.payment_method === "split"
+                  ? `${t.admin.orderPaySplit}: ${paymentMethodSummary(order.payment_method, order.payment_split)}`
+                  : order.payment_method || t.admin.orderNotSet}
             </span>
           </DetailField>
           <DetailField label={t.admin.orderDeliveryCourierOption}>
@@ -1027,7 +1219,7 @@ const OrdersTable: React.FC<Props> = ({
     <div className={selectedRowKeys.length > 0 ? "pb-40 sm:pb-24" : undefined}>
       {/* Bulk actions — float at the bottom while orders are ticked. */}
       {selectedRowKeys.length > 0 && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-4xl rounded-2xl border border-indigo-200 dark:border-indigo-500/30 bg-card/95 backdrop-blur shadow-2xl p-3">
+        <div className="fixed bottom-4 max-md:bottom-20 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-4xl rounded-2xl border border-indigo-200 dark:border-indigo-500/30 bg-card/95 backdrop-blur shadow-2xl p-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="text-sm font-semibold text-indigo-700 dark:text-indigo-300 text-center sm:text-left whitespace-nowrap">
               {n(selectedRowKeys.length)} {t.admin.orderSelected}
@@ -1350,6 +1542,22 @@ const OrdersTable: React.FC<Props> = ({
                 )}
 
                 {renderDeliveryStrip(order)}
+                {renderOnlineCard(order.id)}
+                <OrderPaymentLinkCard
+                  key={order.id}
+                  orderId={order.id}
+                  orderNumber={order.order_number}
+                  customerName={order.shipping_address?.customer_name ?? ""}
+                  customerPhone={order.shipping_address?.phone ?? ""}
+                  orderStatus={order.status}
+                  paymentStatus={order.payment_status}
+                  shippingFee={Number(order.shipping_fee) || 0}
+                  stillDue={Math.max(0, Number(order.total_amount) - (paidAmountByOrderId[order.id] ?? 0))}
+                  existing={onlineStates[order.id]}
+                  onChanged={() => {
+                    refreshOnlineStates();
+                  }}
+                />
                 <DetailedOrderView order={order} paidAmount={paidAmountByOrderId[order.id] ?? 0} />
               </div>
             )}
@@ -1357,7 +1565,30 @@ const OrdersTable: React.FC<Props> = ({
         );
       })()}
 
+      <Modal
+        open={proofImage !== null}
+        onCancel={() => setProofImage(null)}
+        footer={null}
+        centered
+        width={460}
+        title={t.onlinePay.proofTitle}
+        destroyOnHidden
+      >
+        {proofImage && (
+          <div className="space-y-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={proofImage.url} alt={t.onlinePay.proofTitle} className="mx-auto max-h-[65vh] w-auto rounded-xl object-contain" />
+            {proofImage.trxId && <p className="text-center font-mono text-base font-semibold">TrxID {proofImage.trxId}</p>}
+          </div>
+        )}
+      </Modal>
+
       {/* Invoice Modal */}
+      <ExchangeDrawer
+        orderNumber={exchangeNumber}
+        onClose={() => setExchangeNumber(null)}
+        onSaved={() => onRefresh?.()}
+      />
       {showInvoice && selectedOrderForInvoice && storeData && (
         <InvoiceModal
           open={showInvoice}
@@ -1378,13 +1609,17 @@ const OrdersTable: React.FC<Props> = ({
             contact: getCustomerPhone(selectedOrderForInvoice),
             address: getFullAddress(selectedOrderForInvoice),
           }}
-          products={selectedOrderForInvoice.order_items.map((item) => ({
-            name: item.product_name,
+          exchangeOf={selectedOrderForInvoice.exchange_of_order_number}
+          products={withBundleContents(printableLines(selectedOrderForInvoice.order_items)).map((item) => ({
+            name: returnedName(
+              giftName(item.product_name, item, getCurrencySymbol(selectedOrderForInvoice.currency)),
+              item,
+            ),
             qty: item.quantity,
-            price: item.unit_price,
+            price: invoiceUnitPrice(item),
           }))}
           currency={getValidCurrency(selectedOrderForInvoice.currency)}
-          subtotal={selectedOrderForInvoice.subtotal}
+          subtotal={invoicePrinted.subtotal}
           deliveryCharge={selectedOrderForInvoice.shipping_fee}
           taxAmount={selectedOrderForInvoice.tax_amount}
           // discount_amount is the whole discount; the membership's part gets its own line.
@@ -1396,20 +1631,24 @@ const OrdersTable: React.FC<Props> = ({
           memberNumber={invoiceMemberNumber}
           // ✅ FIX 1: Convert number to AdditionalCharge array
           additionalCharges={
-            selectedOrderForInvoice.additional_charges &&
-            selectedOrderForInvoice.additional_charges > 0
+            invoicePrinted.additionalCharges > 0
               ? [
                   {
                     label: "Additional Charges",
-                    amount: selectedOrderForInvoice.additional_charges,
+                    amount: invoicePrinted.additionalCharges,
                   },
                 ]
               : []
           }
           totalDue={selectedOrderForInvoice.total_amount}
           amountPaid={paidAmountByOrderId[selectedOrderForInvoice.id]}
+          previousDue={invoicePreviousDue}
           paymentStatus={selectedOrderForInvoice.payment_status}
-          paymentMethod={selectedOrderForInvoice.payment_method ?? undefined}
+          paymentMethod={
+            selectedOrderForInvoice.payment_method === "split" || isOffDueMethod(selectedOrderForInvoice.payment_method)
+              ? paymentMethodSummary(selectedOrderForInvoice.payment_method, selectedOrderForInvoice.payment_split)
+              : (selectedOrderForInvoice.payment_method ?? undefined)
+          }
           // Quick Sale's delivery option is always the fixed in-store "shop"
           // pickup — showing it on the invoice would just be noise, so it's
           // only passed for a regular (non-POS) order.

@@ -62,7 +62,10 @@ export interface ProductWithVariants {
   featured: boolean;
   /** Waives the delivery fee for any order containing this product. */
   free_delivery: boolean;
+  /** The main category — first of category_ids. */
   category_id: string | null;
+  /** Every category the product sits in, main one first. */
+  category_ids: string[];
   category?: Category | null;
   product_images: ProductImage[];
   product_variants: ProductVariant[];
@@ -89,6 +92,10 @@ export async function getProductsWithVariants({
   pageSize,
   status,
   featured,
+  categoryId,
+  uncategorised,
+  brandId,
+  noBrand,
   excludeBundles,
   withCounts = true,
   productIds,
@@ -101,6 +108,14 @@ export async function getProductsWithVariants({
   pageSize?: number;
   status?: ProductStatus;
   featured?: boolean;
+  /** Only products in this category (a product can sit in several). */
+  categoryId?: string;
+  /** Only products that are in no category. Ignored when categoryId is set. */
+  uncategorised?: boolean;
+  /** Only products of this brand (plan feature "brands"). */
+  brandId?: string;
+  /** Only products with no brand. Ignored when brandId is set. */
+  noBrand?: boolean;
   /** True for the plain product list/picker — bundles get their own list page. */
   excludeBundles?: boolean;
   /** Set false to skip the extra per-status/featured count query (e.g. order product pickers that only need `data`). */
@@ -152,6 +167,7 @@ export async function getProductsWithVariants({
       sale_starts_at,
       sale_ends_at,
       category_id,
+      category_ids,
       product_type,
       categories (id, name),
       product_images (
@@ -213,6 +229,10 @@ export async function getProductsWithVariants({
       statusEq: status,
       excludeBundles,
       featured,
+      categoryId,
+      uncategorised,
+      brandId,
+      noBrand,
     });
     if (relevanceOrder.length === 0) {
       return {
@@ -255,6 +275,10 @@ export async function getProductsWithVariants({
 
     if (status) query.eq("status", status);
     if (featured !== undefined) query.eq("featured", featured);
+    if (categoryId) query.contains("category_ids", [categoryId]);
+    else if (uncategorised) query.is("category_id", null);
+    if (brandId) query.eq("brand_id", brandId);
+    else if (noBrand) query.is("brand_id", null);
     if (excludeBundles) query.neq("product_type", "bundle");
 
     if (page !== undefined && pageSize !== undefined) {
@@ -281,6 +305,7 @@ export async function getProductsWithVariants({
     sale_starts_at: p.sale_starts_at ?? null,
     sale_ends_at: p.sale_ends_at ?? null,
     category_id: p.category_id,
+    category_ids: p.category_ids ?? (p.category_id ? [p.category_id] : []),
     category: p.categories
       ? { id: p.categories.id, name: p.categories.name }
       : null,
@@ -381,10 +406,13 @@ export async function getProductsWithVariants({
   let featuredCount = 0;
 
   if (withCounts) {
-    const { data: countData, error: countError } = await supabase
-      .from("products")
-      .select("status, featured")
-      .eq("store_id", storeId);
+    // The tab numbers follow the chosen category and brand.
+    const countQuery = supabase.from("products").select("status, featured").eq("store_id", storeId);
+    if (categoryId) countQuery.contains("category_ids", [categoryId]);
+    else if (uncategorised) countQuery.is("category_id", null);
+    if (brandId) countQuery.eq("brand_id", brandId);
+    else if (noBrand) countQuery.is("brand_id", null);
+    const { data: countData, error: countError } = await countQuery;
 
     if (countError) throw countError;
 

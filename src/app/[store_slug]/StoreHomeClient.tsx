@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useRef } from "react";
 import Link from "next/link";
+import { HoverPrefetchLink } from "@/app/components/common/HoverPrefetchLink";
 import Image from "next/image";
 import { m } from "framer-motion";
 import { ProductImage } from "@/app/components/products/ProductImage";
@@ -9,6 +10,7 @@ import { ShoppingBag, ArrowRight, Loader2, Sparkles, Tag, Truck, RefreshCw, Shie
 import { HeroSlider } from "@/app/components/storefront/HeroSlider";
 import { CouponStrip } from "@/app/components/storefront/CouponStrip";
 import { CustomerReviewsTeaser } from "@/app/components/storefront/CustomerReviewsTeaser";
+import { WhatsAppCta } from "@/app/components/storefront/WhatsAppCta";
 import { PromoBannerSplit } from "@/app/components/storefront/PromoBannerSplit";
 import { StarRating } from "@/app/components/products/reviews/StarRating";
 import { Product } from "@/lib/types/product";
@@ -21,6 +23,7 @@ import { useTranslation } from "@/lib/hook/useTranslation";
 import { useLocalNum } from "@/lib/hook/useLocalNum";
 import type { StoreHomeData } from "@/lib/queries/storefront/getStoreHomeData";
 import type { Category } from "@/lib/types/category";
+import { useScrollEdgeHints } from "@/lib/hook/useScrollEdgeHints";
 
 interface StoreHomeClientProps {
   storeSlug: string;
@@ -29,7 +32,7 @@ interface StoreHomeClientProps {
 
 export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHomeClientProps) {
   const { success, error: showError } = useSheiNotification();
-  const { addToCart } = useCartStore();
+  const addToCart = useCartStore((s) => s.addToCart);
   const t = useTranslation();
   const n = useLocalNum();
 
@@ -42,7 +45,9 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
     categories,
     brands,
     bundles,
+    bundleTotal,
     flashSaleProducts,
+    bestSellerProducts,
     ratingSummary: storeRatingSummary,
     heroSlides,
     coupons: storefrontCoupons,
@@ -92,6 +97,9 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
     .split(/\n\s*\n/)
     .map((p) => p.trim())
     .filter(Boolean);
+  const [aboutExpanded, setAboutExpanded] = useState(false);
+  // Short descriptions fit in the three-line preview, so they get no toggle.
+  const aboutIsLong = aboutParagraphs.length > 1 || (aboutParagraphs[0]?.length ?? 0) > 300;
   const hasBanner = !!storeData.banner_url;
 
   const showFreeDelivery =
@@ -137,6 +145,7 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
               alt={`${storeName} banner`}
               fill
               priority
+              fetchPriority="high"
               className="object-cover object-center"
               sizes="100vw"
             />
@@ -149,8 +158,8 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
           <div className="absolute bottom-0 inset-x-0">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-3 sm:pb-6 flex items-end justify-between gap-4">
               <m.div
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
+                initial={{ y: 14 }}
+                animate={{ y: 0 }}
                 transition={{ duration: 0.45, ease: "easeOut" }}
                 className="flex items-center gap-2 sm:gap-3.5 min-w-0 flex-1"
               >
@@ -180,19 +189,19 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
               </m.div>
 
               <m.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
+                initial={{ y: 10 }}
+                animate={{ y: 0 }}
                 transition={{ duration: 0.45, delay: 0.1 }}
                 className="shrink-0"
               >
-                <Link
+                <HoverPrefetchLink
                   href={`/${store_slug}/shop`}
                   className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-1.5 sm:py-2.5 rounded-full font-bold text-xs sm:text-sm bg-white text-stone-900 shadow-lg hover:bg-stone-50 dark:bg-gray-900/90 dark:text-white dark:backdrop-blur-sm dark:hover:bg-gray-800 active:scale-95 transition-all duration-200"
                 >
                   <ShoppingBag className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   <span className="hidden sm:inline">{t.home.shopAll}</span>
                   <span className="sm:hidden">{t.home.shop}</span>
-                </Link>
+                </HoverPrefetchLink>
               </m.div>
             </div>
           </div>
@@ -213,8 +222,8 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
 
           <div className="relative max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-20 lg:py-24 flex flex-col items-center text-center">
             <m.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
+              initial={{ y: 10 }}
+              animate={{ y: 0 }}
               transition={{ duration: 0.4 }}
             >
               {storeData.logo_url ? (
@@ -228,9 +237,12 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
               )}
             </m.div>
 
+            {/* Name and description are this hero's LCP candidates: slide only,
+                no fade — opacity 0 in the server HTML hides them from LCP until
+                hydration finishes. */}
             <m.h1
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
+              initial={{ y: 12 }}
+              animate={{ y: 0 }}
               transition={{ duration: 0.42, delay: 0.06 }}
               className="mt-5 sm:mt-7 text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-[1.05] text-stone-900 dark:text-white uppercase"
             >
@@ -248,8 +260,8 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
 
             {(storeData.description || storeData.short_description) && (
               <m.p
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
+                initial={{ y: 12 }}
+                animate={{ y: 0 }}
                 transition={{ duration: 0.42, delay: 0.12 }}
                 className="mt-3 sm:mt-4 text-sm sm:text-base text-stone-500 dark:text-gray-400 leading-relaxed max-w-xl"
               >
@@ -258,33 +270,24 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
             )}
 
             <m.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
+              initial={{ y: 12 }}
+              animate={{ y: 0 }}
               transition={{ duration: 0.42, delay: 0.18 }}
               className="mt-7 sm:mt-9"
             >
-              <Link
+              <HoverPrefetchLink
                 href={`/${store_slug}/shop`}
                 className="inline-flex items-center gap-2 px-6 sm:px-8 py-3 sm:py-3.5 rounded-full font-bold text-sm sm:text-base bg-primary text-primary-foreground shadow-lg hover:bg-primary-hover active:scale-95 transition-all duration-200"
               >
                 <ShoppingBag className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
                 {t.home.shopAll}
-              </Link>
+              </HoverPrefetchLink>
             </m.div>
           </div>
         </div>
       )}
       </>
       )}
-
-      <TrustStrip
-        showFreeDelivery={showFreeDelivery}
-        showEasyReturns={showEasyReturns}
-        showNoReturn={showNoReturn}
-        freeShippingThreshold={storeSettings?.free_shipping_threshold}
-        returnPolicyDays={storeSettings?.return_policy_days}
-        currency={curr}
-      />
 
       {/* ══════════════════════════════════════════
           SHOP BY CATEGORY — circular avatars, one row always (never wraps
@@ -313,33 +316,12 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
       )}
 
       {/* ══════════════════════════════════════════
-          SHOP BY BRAND — logo cards, only for stores whose plan has brands
-          and who have added at least one active brand.
-      ══════════════════════════════════════════ */}
-      {brands.length > 0 && (
-        <section className="pb-6 sm:pb-8">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <SectionHeader
-              eyebrow={t.home.browseCollection}
-              title={t.home.shopByBrand}
-              href={`/${store_slug}/shop`}
-              ctaLabel={t.home.viewAll}
-            />
-
-            <BrandStrip brands={brands} storeSlug={store_slug} />
-          </div>
-        </section>
-      )}
-
-      <PromoBannerSplit banners={promoBanners} storeName={storeName} />
-
-      {/* ══════════════════════════════════════════
           FLASH SALE — time-boxed discounts (discounted_price +
           sale_starts_at/sale_ends_at set on a product in Add Product).
           Leads before bundles/featured: urgency sells first.
       ══════════════════════════════════════════ */}
       {flashSaleProducts.length > 0 && (
-        <section className="pt-6 sm:pt-8 pb-8 sm:pb-12">
+        <section className="py-8 sm:py-12 bg-primary/5">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <FlashSaleHeader products={flashSaleProducts} />
 
@@ -369,8 +351,8 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
       )}
 
       {/* ══════════════════════════════════════════
-          BUNDLES & COMBOS — leads right after the trust strip:
-          the strongest deal first. Independent of the Featured
+          BUNDLES & COMBOS — follows categories/brands so every
+          section in the first screenful is server-rendered and visible. Independent of the Featured
           flag below, distinguished by an accent badge rather
           than a background color swap.
       ══════════════════════════════════════════ */}
@@ -380,16 +362,26 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
             <SectionHeader
               eyebrow={t.home.bundleEyebrow}
               title={t.home.bundleDeals}
-              href={`/${store_slug}/shop`}
+              href={`/${store_slug}/shop?type=bundles`}
               ctaLabel={t.home.seeAll}
               badge={
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-800/40 text-[10px] sm:text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
                   <Tag className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
-                  {bundles.length}
+                  {bundleTotal}
                 </span>
               }
             />
 
+            {bundles.length === 1 ? (
+              <WideDealCard
+                product={bundles[0]}
+                store_slug={store_slug}
+                onAddToCart={handleAddToCart}
+                loadingProductId={loadingProductId}
+                isProductInStock={isProductInStock}
+                currencyIcon={curr}
+              />
+            ) : (
             <AdaptiveProductGrid
               count={bundles.length}
               maxCols={4}
@@ -411,6 +403,48 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
                 />
               ))}
             </AdaptiveProductGrid>
+            )}
+          </div>
+        </section>
+      )}
+
+      <PromoBannerSplit banners={promoBanners} storeName={storeName} />
+
+      {/* ══════════════════════════════════════════
+          BEST SELLERS — top sellers of the last 90 days. Absent for a store
+          without enough sales, rather than shown half-empty.
+      ══════════════════════════════════════════ */}
+      {bestSellerProducts.length > 0 && (
+        <section className="py-8 sm:py-12 [content-visibility:auto] [contain-intrinsic-size:auto_none_auto_700px]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <SectionHeader
+              eyebrow={t.home.bestSellersEyebrow}
+              title={t.home.bestSellers}
+              href={`/${store_slug}/shop`}
+              ctaLabel={t.home.seeAll}
+            />
+
+            <AdaptiveProductGrid
+              count={bestSellerProducts.length}
+              maxCols={4}
+              fluidClassName="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4"
+            >
+              {bestSellerProducts.map((product, i) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  store_slug={store_slug}
+                  onAddToCart={handleAddToCart}
+                  loadingProductId={loadingProductId}
+                  isProductInStock={isProductInStock}
+                  className=""
+                  imageClassName="aspect-square"
+                  isHero={false}
+                  index={i}
+                  currencyIcon={curr}
+                />
+              ))}
+            </AdaptiveProductGrid>
           </div>
         </section>
       )}
@@ -418,7 +452,16 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
       {/* ══════════════════════════════════════════
           FEATURED PRODUCTS — bento grid on all screens
       ══════════════════════════════════════════ */}
-      <section className={`${bundles.length > 0 ? "border-t border-stone-100 dark:border-gray-800/60 pt-8 sm:pt-10" : "pt-6 sm:pt-8"} pb-10 sm:pb-12`}>
+      {/* Below the fold once bundles or a flash sale precede it: skip its layout
+          and paint until it nears the viewport. Kept rendering normally when
+          it could be in the first screen. */}
+      <section
+        className={`pt-6 sm:pt-8 pb-10 sm:pb-12 ${
+          bundles.length > 0 || flashSaleProducts.length > 0
+            ? "[content-visibility:auto] [contain-intrinsic-size:auto_none_auto_1100px]"
+            : ""
+        }`}
+      >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
           <SectionHeader
@@ -474,45 +517,101 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
           {/* Bottom CTA */}
           {featuredProducts.length > 0 && (
             <m.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.4 }}
-              className="mt-8 sm:mt-14 flex flex-col items-center gap-3"
+                            className="mt-8 sm:mt-14 flex flex-col items-center gap-3"
             >
               <p className="hidden sm:block text-xs text-stone-400 dark:text-gray-600 tracking-wide">
                 {[t.home.showingPrefix, n(featuredProducts.length) + t.home.showingSuffix].filter(s => s.trim()).join(" ")}
               </p>
-              <Link
+              <HoverPrefetchLink
                 href={`/${store_slug}/shop`}
                 className="inline-flex items-center gap-2.5 px-8 py-3.5 rounded-full border-2 border-border text-muted-foreground font-bold text-sm hover:border-primary-hover hover:bg-primary-hover hover:text-primary-foreground active:scale-95 transition-all duration-200 group"
               >
                 {t.home.browseAll}
                 <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform duration-200" />
-              </Link>
+              </HoverPrefetchLink>
             </m.div>
           )}
         </div>
       </section>
 
-      {storeData.id && <CustomerReviewsTeaser storeId={storeData.id} storeSlug={store_slug} />}
+      {/* ══════════════════════════════════════════
+          SHOP BY BRAND — logo cards, only for stores whose plan has brands
+          and who have added at least one active brand.
+      ══════════════════════════════════════════ */}
+      {brands.length > 0 && (
+        <section className="py-8 sm:py-10">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <SectionHeader
+              eyebrow={t.home.browseCollection}
+              title={t.home.shopByBrand}
+              href={`/${store_slug}/shop`}
+              ctaLabel={t.home.viewAll}
+            />
+
+            <BrandStrip brands={brands} storeSlug={store_slug} />
+          </div>
+        </section>
+      )}
+
+      {storeData.id && <CustomerReviewsTeaser
+          storeId={storeData.id}
+          storeSlug={store_slug}
+          averageRating={storeRatingSummary.average}
+          totalRatings={storeRatingSummary.total}
+        />}
+
+      <WhatsAppCta phone={data.whatsappPhone} storeName={storeName} />
 
       {/* Plain, server-rendered text from the store's own description — gives
           search engines real copy to read on a page that is otherwise only
           product grids and images. Skipped when the store has no description. */}
       {aboutParagraphs.length > 0 && (
-        <section className="border-t border-stone-100 dark:border-gray-800/60 py-10 sm:py-12">
-          <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
-            <h2 className="text-lg sm:text-2xl font-black text-stone-900 dark:text-white tracking-tight">
-              {t.home.aboutStore} {storeName}
-            </h2>
-            {aboutParagraphs.map((paragraph, i) => (
-              <p key={i} className="mt-3 text-sm sm:text-base text-stone-500 dark:text-gray-400 leading-relaxed">
-                {paragraph}
-              </p>
-            ))}
+        <section className="pb-10 sm:pb-12 [content-visibility:auto] [contain-intrinsic-size:auto_none_auto_260px]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="rounded-2xl border border-stone-200/70 dark:border-gray-800 bg-white dark:bg-gray-900/60 p-5 sm:p-8">
+              <h2 className="text-lg sm:text-2xl font-black text-stone-900 dark:text-white tracking-tight leading-tight">
+                {t.home.aboutStore} {storeName}
+              </h2>
+              <div className="mt-3 max-w-4xl">
+                {/* Collapsed text is only hidden with CSS, so search engines still read all of it. */}
+                <div id="about-store-text" className="space-y-3">
+                  {aboutParagraphs.map((paragraph, i) => (
+                    <p
+                      key={i}
+                      className={`text-sm sm:text-[15px] text-stone-500 dark:text-gray-400 leading-relaxed ${
+                        aboutExpanded || !aboutIsLong ? "" : i === 0 ? "line-clamp-3" : "hidden"
+                      }`}
+                    >
+                      {paragraph}
+                    </p>
+                  ))}
+                </div>
+                {aboutIsLong && (
+                  <button
+                    type="button"
+                    onClick={() => setAboutExpanded((open) => !open)}
+                    aria-expanded={aboutExpanded}
+                    aria-controls="about-store-text"
+                    className="mt-3 text-sm font-bold text-stone-900 dark:text-white underline underline-offset-4"
+                  >
+                    {aboutExpanded ? t.home.aboutReadLess : t.home.aboutReadMore}
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
         </section>
       )}
+
+      {/* Value props sit at the end of the page, after the shopping content. */}
+      <TrustStrip
+        showFreeDelivery={showFreeDelivery}
+        showEasyReturns={showEasyReturns}
+        showNoReturn={showNoReturn}
+        freeShippingThreshold={storeSettings?.free_shipping_threshold}
+        returnPolicyDays={storeSettings?.return_policy_days}
+        currency={curr}
+      />
     </div>
   );
 }
@@ -563,16 +662,16 @@ function FlashSaleHeader({ products }: { products: Product[] }) {
 
   return (
     <m.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
+      initial={{ y: 10 }}
+      animate={{ y: 0 }}
       transition={{ duration: 0.4 }}
-      className="flex items-center justify-between gap-3 mb-5 sm:mb-9 rounded-2xl bg-linear-to-r from-rose-600 to-orange-500 px-4 sm:px-6 py-3.5 sm:py-4.5 text-white shadow-lg"
+      className="flex items-center justify-between gap-3 mb-5 sm:mb-9 rounded-2xl bg-linear-to-r from-primary to-primary-hover px-4 sm:px-6 py-3.5 sm:py-4.5 text-primary-foreground shadow-md"
     >
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-        <Zap className="h-5 w-5 sm:h-6 sm:w-6 fill-white shrink-0" />
+        <Zap className="h-5 w-5 sm:h-6 sm:w-6 fill-current shrink-0" />
         <div className="min-w-0">
           <h2 className="text-base sm:text-xl font-black tracking-tight leading-none">Flash Sale</h2>
-          <p className="hidden sm:block text-xs text-white/80 mt-1">
+          <p className="hidden sm:block text-xs text-primary-foreground/80 mt-1">
             Limited-time prices — grab them before they&apos;re gone
           </p>
         </div>
@@ -583,6 +682,8 @@ function FlashSaleHeader({ products }: { products: Product[] }) {
 }
 
 function FlashSaleCountdown({ endsAt }: { endsAt: string }) {
+  const t = useTranslation();
+  const n = useLocalNum();
   // null until mounted so the server HTML and first client render match.
   const [now, setNow] = useState<number | null>(null);
 
@@ -596,18 +697,27 @@ function FlashSaleCountdown({ endsAt }: { endsAt: string }) {
   const diff = Math.max(0, new Date(endsAt).getTime() - now);
   if (diff <= 0) return null;
 
-  const pad = (v: number) => String(v).padStart(2, "0");
-  const hours = Math.floor(diff / (1000 * 60 * 60));
+  const pad = (v: number) => n(String(v).padStart(2, "0"));
+  const DAY_MS = 1000 * 60 * 60 * 24;
+  const days = Math.floor(diff / DAY_MS);
+  const hours = Math.floor((diff % DAY_MS) / (1000 * 60 * 60));
   const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
   const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+  const chip = "px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-md bg-primary-foreground/20";
 
   return (
     <div className="flex items-center gap-1 font-mono text-xs sm:text-sm font-bold shrink-0" aria-label="Time left in this flash sale">
-      <span className="px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-md bg-white/20">{pad(hours)}</span>
+      {days > 0 && (
+        <>
+          <span className={chip}>{n(days)}{t.home.daysShort}</span>
+          <span>:</span>
+        </>
+      )}
+      <span className={chip}>{pad(hours)}</span>
       <span>:</span>
-      <span className="px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-md bg-white/20">{pad(minutes)}</span>
+      <span className={chip}>{pad(minutes)}</span>
       <span>:</span>
-      <span className="px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-md bg-white/20">{pad(seconds)}</span>
+      <span className={chip}>{pad(seconds)}</span>
     </div>
   );
 }
@@ -629,8 +739,8 @@ interface SectionHeaderProps {
 function SectionHeader({ eyebrow, title, href, ctaLabel, badge }: SectionHeaderProps) {
   return (
     <m.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
+      initial={{ y: 10 }}
+      animate={{ y: 0 }}
       transition={{ duration: 0.4 }}
       className="flex items-center justify-between mb-5 sm:mb-9"
     >
@@ -645,14 +755,134 @@ function SectionHeader({ eyebrow, title, href, ctaLabel, badge }: SectionHeaderP
           {badge}
         </div>
       </div>
-      <Link
+      <HoverPrefetchLink
         href={href}
         className="group inline-flex items-center gap-1 sm:gap-1.5 text-xs sm:text-sm font-semibold text-stone-400 hover:text-stone-900 dark:hover:text-white transition-colors duration-200"
       >
         {ctaLabel}
         <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 group-hover:translate-x-0.5 transition-transform duration-200" />
-      </Link>
+      </HoverPrefetchLink>
     </m.div>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────
+   WIDE DEAL CARD — a lone bundle gets a full-width horizontal card
+   (image left, details right) instead of one small card in a row
+   that is otherwise empty.
+───────────────────────────────────────────────────────── */
+interface WideDealCardProps {
+  product: Product;
+  store_slug: string;
+  onAddToCart: (p: Product) => void;
+  loadingProductId: string | null;
+  isProductInStock: (p: Product) => boolean;
+  currencyIcon: React.ReactNode;
+}
+
+function WideDealCard({
+  product,
+  store_slug,
+  onAddToCart,
+  loadingProductId,
+  isProductInStock,
+  currencyIcon,
+}: WideDealCardProps) {
+  const t = useTranslation();
+  const n = useLocalNum();
+  const inStock = isProductInStock(product);
+  const imageUrl = product.images?.[0] ?? product.primary_image?.image_url ?? null;
+  const href = `/${store_slug}/product/${product.slug}`;
+
+  const needsConfiguration =
+    (product.variants?.length ?? 0) > 0 ||
+    (product.product_type === "bundle" && product.bundle_has_options === true);
+  const firstVariant = product.variants?.[0];
+  const originalPrice = firstVariant?.base_price ?? product.base_price;
+  const price =
+    firstVariant?.discounted_price && firstVariant.discounted_price > 0
+      ? firstVariant.discounted_price
+      : (firstVariant?.base_price ?? product.discounted_price ?? product.base_price);
+  const hasDiscount = originalPrice > price;
+  const bundleSavings =
+    product.product_type === "bundle" && (product.component_value ?? 0) > price
+      ? product.component_value! - price
+      : 0;
+  // No recipe saving, but the bundle's own crossed-out price is higher: still say how much is saved.
+  const listSavings =
+    product.product_type === "bundle" && bundleSavings === 0 && hasDiscount ? originalPrice - price : 0;
+
+  const buttonClass =
+    "mt-3 inline-flex w-fit items-center gap-2 px-6 py-3 rounded-full bg-primary text-primary-foreground text-sm font-bold shadow-sm hover:bg-primary-hover active:scale-95 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed";
+
+  return (
+    <m.article
+      initial={{ y: 14 }}
+      animate={{ y: 0 }}
+      transition={{ duration: 0.38 }}
+      className="group flex flex-col sm:flex-row rounded-2xl overflow-hidden bg-card border border-border shadow-sm hover:shadow-lg transition-shadow duration-300"
+    >
+      <HoverPrefetchLink
+        href={href}
+        className="relative block shrink-0 aspect-4/3 sm:aspect-auto sm:w-2/5 sm:min-h-64 bg-muted overflow-hidden"
+      >
+        <ProductImage
+          src={imageUrl}
+          alt={product.name}
+          className="object-cover group-hover:scale-[1.04] transition-transform duration-500 ease-out"
+          sizes="(max-width: 640px) 100vw, 480px"
+        />
+      </HoverPrefetchLink>
+
+      <div className="flex flex-1 flex-col justify-center p-5 sm:p-8">
+        <span className="inline-flex w-fit items-center gap-1 px-2.5 py-1 rounded-full bg-primary/10 text-primary text-[11px] font-bold">
+          <Tag className="h-3 w-3" />
+          {t.home.bundleTag}
+        </span>
+        <HoverPrefetchLink href={href}>
+          <h3 className="mt-3 text-xl sm:text-2xl font-black tracking-tight text-foreground leading-snug line-clamp-3">
+            {product.name}
+          </h3>
+        </HoverPrefetchLink>
+        <div className="mt-2 flex items-baseline gap-2">
+          <span className="text-2xl sm:text-3xl font-black text-foreground">
+            {currencyIcon}{n(Number(price).toLocaleString())}
+          </span>
+          {hasDiscount && (
+            <span className="text-sm text-muted-foreground line-through">
+              {currencyIcon}{n(Number(originalPrice).toLocaleString())}
+            </span>
+          )}
+        </div>
+        {(bundleSavings > 0 || listSavings > 0) && (
+          <p className="mt-1 text-sm font-bold text-emerald-600 dark:text-emerald-400">
+            {t.home.save} {currencyIcon}{n(Number(bundleSavings || listSavings).toLocaleString())}
+            {bundleSavings > 0 ? ` ${t.home.vsSeparately}` : ""}
+          </p>
+        )}
+
+        {needsConfiguration ? (
+          <HoverPrefetchLink href={href} className={buttonClass}>
+            <Eye className="h-4 w-4" />
+            {t.home.viewDeal}
+          </HoverPrefetchLink>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onAddToCart(product)}
+            disabled={!inStock || loadingProductId === product.id}
+            className={buttonClass}
+          >
+            {loadingProductId === product.id ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <ShoppingBag className="h-4 w-4" />
+            )}
+            {inStock ? t.home.quickAdd : t.home.outOfStock}
+          </button>
+        )}
+      </div>
+    </m.article>
   );
 }
 
@@ -696,7 +926,7 @@ function AdaptiveProductGrid({
 }
 
 /* ─────────────────────────────────────────────────────────
-   TRUST STRIP — compact value-prop row right under the hero.
+   TRUST STRIP — compact value-prop row at the bottom of the page.
    Always renders a full, balanced set of four badges — delivery,
    returns/payment, quality, and security — instead of shrinking
    to whatever a store happened to configure. Store-specific
@@ -781,18 +1011,18 @@ function TrustStrip({
   });
 
   return (
-    <div className="bg-white dark:bg-gray-900/40 border-b border-stone-100 dark:border-gray-800/60">
+    <div className="bg-white dark:bg-gray-900/40 border-t border-stone-100 dark:border-gray-800/60 [content-visibility:auto] [contain-intrinsic-size:auto_none_auto_120px]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-y-5 gap-x-3">
           {items.map((item, i) => (
             <m.div
               key={i}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
+              initial={{ y: 6 }}
+              animate={{ y: 0 }}
               transition={{ delay: i * 0.06, duration: 0.3 }}
               className="min-w-0 flex flex-col items-center text-center gap-1.5 sm:gap-2"
             >
-              <span className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-stone-50 dark:bg-gray-800 text-stone-500 dark:text-gray-400 shrink-0">
+              <span className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-primary/10 text-primary shrink-0">
                 {item.icon}
               </span>
               <div className="min-w-0">
@@ -835,11 +1065,18 @@ function CategoryScrollRow({ categories, store_slug }: { categories: Category[];
     setAtEnd(el.scrollLeft + el.clientWidth >= el.scrollWidth - 1);
   };
 
+  // ResizeObserver instead of measuring in the effect + a window resize
+  // listener: it fires once after the browser's own layout (no forced
+  // synchronous layout during hydration) and again whenever the row's size
+  // actually changes.
   useEffect(() => {
-    measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
+    const el = scrollRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
   }, [categories.length]);
+  useScrollEdgeHints(scrollRef, categories.length);
 
   const scroll = (direction: 1 | -1) => {
     scrollRef.current?.scrollBy({ left: direction * 260, behavior: "smooth" });
@@ -848,29 +1085,33 @@ function CategoryScrollRow({ categories, store_slug }: { categories: Category[];
   return (
     <div className="relative">
       {overflowing && !atStart && (
-        <button
-          type="button"
-          onClick={() => scroll(-1)}
-          aria-label="Scroll categories left"
-          className="hidden sm:flex absolute -left-4 top-10 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-background border border-border shadow-md items-center justify-center text-foreground hover:bg-accent transition-colors"
-        >
-          <ChevronLeft className="h-4 w-4" />
-        </button>
+        <div className="pointer-events-none absolute -left-4 top-1 bottom-3 z-10 hidden items-center sm:flex">
+          <button
+            type="button"
+            onClick={() => scroll(-1)}
+            aria-label="Scroll categories left"
+            className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full bg-background border border-border shadow-md text-foreground hover:bg-accent transition-colors"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+        </div>
       )}
       {overflowing && !atEnd && (
-        <button
-          type="button"
-          onClick={() => scroll(1)}
-          aria-label="Scroll categories right"
-          className="hidden sm:flex absolute -right-4 top-10 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-background border border-border shadow-md items-center justify-center text-foreground hover:bg-accent transition-colors"
-        >
-          <ChevronRight className="h-4 w-4" />
-        </button>
+        <div className="pointer-events-none absolute -right-4 top-1 bottom-3 z-10 hidden items-center sm:flex">
+          <button
+            type="button"
+            onClick={() => scroll(1)}
+            aria-label="Scroll categories right"
+            className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full bg-background border border-border shadow-md text-foreground hover:bg-accent transition-colors"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
       )}
       <div
         ref={scrollRef}
         onScroll={measure}
-        className="flex gap-4 sm:gap-5 overflow-x-auto scroll-smooth pb-2 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+        className="scroll-fade-x flex gap-3 sm:gap-4 overflow-x-auto scroll-smooth p-1 pb-3 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
       >
         {categories.map((cat, i) => (
           <CategoryAvatar key={cat.id} category={cat} store_slug={store_slug} index={i} />
@@ -881,7 +1122,7 @@ function CategoryScrollRow({ categories, store_slug }: { categories: Category[];
 }
 
 /* ─────────────────────────────────────────────────────────
-   CATEGORY AVATAR — circular image chip, same design on every
+   CATEGORY AVATAR — card with the picture and the name below it, same design on every
    screen size (see CategoryScrollRow above for the row itself).
    Falls back to a generic tag icon when the category has no
    image set yet.
@@ -895,36 +1136,44 @@ interface CategoryAvatarProps {
 function CategoryAvatar({ category, store_slug, index }: CategoryAvatarProps) {
   return (
     <m.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
+      initial={{ y: 12 }}
+      animate={{ y: 0 }}
       transition={{ delay: Math.min(index * 0.05, 0.4), duration: 0.32, ease: "easeOut" }}
-      className="shrink-0 w-18 sm:w-24"
+      className="shrink-0 w-28 sm:w-36"
     >
-      <Link
+      <HoverPrefetchLink
         href={`/${store_slug}/category/${encodeURIComponent(category.slug)}`}
-        className="group flex flex-col items-center text-center gap-2"
+        className="group block rounded-2xl border border-border bg-card p-2 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-primary hover:shadow-md"
       >
-        <div className="w-16 h-16 sm:w-20 sm:h-20 mx-auto rounded-full overflow-hidden border-2 border-border p-1 group-hover:border-primary transition-colors duration-300">
+        <div className="relative h-24 w-full overflow-hidden rounded-xl bg-muted sm:h-32">
           {category.image_url ? (
-            <div className="relative w-full h-full rounded-full overflow-hidden bg-muted">
-              <Image
-                src={category.image_url}
-                alt={category.name}
-                fill
-                className="object-cover transition-transform duration-300 group-hover:scale-105"
-                sizes="80px"
-              />
-            </div>
+            <Image
+              src={category.image_url}
+              alt={category.name}
+              fill
+              // The cards visible on a phone start loading with the page (React
+              // preloads every non-lazy <img> from <head>) but at low priority, so
+              // they never hold up the hero image (LCP). The rest lazy-load.
+              {...(index < 3 ? { loading: "eager", fetchPriority: "low" } : { loading: "lazy" })}
+              className="object-cover transition-transform duration-300 group-hover:scale-105"
+              sizes="(min-width: 640px) 144px, 112px"
+            />
           ) : (
-            <div className="w-full h-full rounded-full bg-muted flex items-center justify-center">
-              <Tag className="h-5 w-5 text-muted-foreground" />
+            <div className="flex h-full w-full items-center justify-center">
+              <Tag className="h-6 w-6 text-muted-foreground" />
             </div>
           )}
+          <span
+            aria-hidden
+            className="absolute bottom-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-white/90 text-foreground shadow-sm transition-colors duration-300 group-hover:bg-primary group-hover:text-primary-foreground"
+          >
+            <ArrowRight className="h-3.5 w-3.5" />
+          </span>
         </div>
-        <p className="text-[12.5px] sm:text-[13px] font-bold text-foreground leading-snug line-clamp-1 tracking-tight">
+        <p className="mt-2 min-h-[2.5em] px-1 text-center text-[13px] font-bold leading-snug tracking-tight text-foreground line-clamp-2 sm:text-sm">
           {category.name}
         </p>
-      </Link>
+      </HoverPrefetchLink>
     </m.div>
   );
 }
@@ -981,15 +1230,18 @@ function ProductCard({
     product.product_type === "bundle" && (product.component_value ?? 0) > price
       ? product.component_value! - price
       : 0;
+  // No recipe saving, but the bundle's own crossed-out price is higher: still say how much is saved.
+  const listSavings =
+    product.product_type === "bundle" && bundleSavings === 0 && hasDiscount ? originalPrice - price : 0;
 
   return (
     <m.article
-      initial={{ opacity: 0, y: 18 }}
-      animate={{ opacity: 1, y: 0 }}
+      initial={{ y: 18 }}
+      animate={{ y: 0 }}
       transition={{ delay: index * 0.07, duration: 0.38 }}
       className={`group relative flex flex-col rounded-2xl overflow-hidden bg-white dark:bg-gray-900 border border-stone-100 dark:border-gray-800 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 ${className}`}
     >
-      <Link
+      <HoverPrefetchLink
         href={`/${store_slug}/product/${product.slug}`}
         className={`relative block overflow-hidden bg-stone-50 dark:bg-gray-800 shrink-0 ${imageClassName}`}
       >
@@ -1006,7 +1258,7 @@ function ProductCard({
 
         <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
           {hasDiscount && (
-            <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-rose-500 text-white shadow-sm tracking-wide">
+            <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-primary text-primary-foreground shadow-sm tracking-wide">
               -{n(discountPct)}%
             </span>
           )}
@@ -1032,9 +1284,10 @@ function ProductCard({
                 </span>
               )}
             </div>
-            {bundleSavings > 0 && (
+            {(bundleSavings > 0 || listSavings > 0) && (
               <p className="mt-1 text-[11px] font-bold text-emerald-300 drop-shadow-sm">
-                Save {currencyIcon}{n(Number(bundleSavings).toLocaleString())} vs. buying separately
+                Save {currencyIcon}{n(Number(bundleSavings || listSavings).toLocaleString())}
+                {bundleSavings > 0 ? " vs. buying separately" : ""}
               </p>
             )}
           </div>
@@ -1063,16 +1316,16 @@ function ProductCard({
             </button>
           )}
         </div>
-      </Link>
+      </HoverPrefetchLink>
 
       {!isHero && (
         <div className="flex items-start justify-between gap-2 px-3.5 py-3">
           <div className="flex-1 min-w-0">
-            <Link href={`/${store_slug}/product/${product.slug}`}>
+            <HoverPrefetchLink href={`/${store_slug}/product/${product.slug}`}>
               <p className="text-[13px] font-semibold text-stone-800 dark:text-gray-100 line-clamp-2 leading-snug hover:text-stone-600 dark:hover:text-gray-300 transition-colors duration-150">
                 {product.name}
               </p>
-            </Link>
+            </HoverPrefetchLink>
             <div className="flex items-baseline gap-1.5 mt-1.5">
               <span className="text-sm font-black text-stone-900 dark:text-white">
                 {currencyIcon}{n(Number(price).toLocaleString())}
@@ -1083,22 +1336,23 @@ function ProductCard({
                 </span>
               )}
             </div>
-            {bundleSavings > 0 && (
+            {(bundleSavings > 0 || listSavings > 0) && (
               <p className="mt-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
-                Save {currencyIcon}{n(Number(bundleSavings).toLocaleString())} separately
+                Save {currencyIcon}{n(Number(bundleSavings || listSavings).toLocaleString())}
+                {bundleSavings > 0 ? " separately" : ""}
               </p>
             )}
           </div>
 
           {/* Mobile add button */}
           {needsConfiguration ? (
-            <Link
+            <HoverPrefetchLink
               href={`/${store_slug}/product/${product.slug}`}
               aria-label={`${t.card.viewOptions} — ${product.name}`}
               className="sm:hidden shrink-0 flex items-center justify-center w-8 h-8 rounded-full bg-primary text-primary-foreground active:scale-90 transition-all duration-150 shadow-sm"
             >
               <Eye className="h-3.5 w-3.5" />
-            </Link>
+            </HoverPrefetchLink>
           ) : (
             <button
               onClick={() => onAddToCart(product)}
@@ -1118,13 +1372,13 @@ function ProductCard({
       {/* Hero mobile add button */}
       {isHero && (
         needsConfiguration ? (
-          <Link
+          <HoverPrefetchLink
             href={`/${store_slug}/product/${product.slug}`}
             aria-label={`${t.card.viewOptions} — ${product.name}`}
             className="sm:hidden absolute bottom-4 right-4 z-20 flex items-center justify-center w-10 h-10 rounded-full bg-white text-stone-900 shadow-lg active:scale-90 transition-all duration-150"
           >
             <Eye className="h-4 w-4" />
-          </Link>
+          </HoverPrefetchLink>
         ) : (
           <button
             onClick={() => onAddToCart(product)}

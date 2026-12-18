@@ -25,10 +25,10 @@ import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import DataTable from "@/app/components/admin/common/DataTable";
 import type { ColumnsType } from "antd/es/table";
 import { ProductWithVariants } from "@/lib/queries/products/getProductsWithVariants";
-import { Edit, Trash2, Star, Truck, Zap, QrCode, Barcode, Copy, MoreHorizontal, Percent } from "lucide-react";
+import { Edit, Trash2, Star, Truck, Zap, QrCode, Barcode, Copy, MoreHorizontal, Percent, Tags, Tag, ChevronDown, ToggleRight } from "lucide-react";
 import { getEffectivePrice, isSaleActive } from "@/lib/utils/getEffectivePrice";
-import { Modal, Checkbox, Button, Dropdown, Popover } from "antd";
-import { LockOutlined } from "@ant-design/icons";
+import { Modal, Checkbox, Button, Dropdown, Popover, Space } from "antd";
+import { DownOutlined, LockOutlined } from "@ant-design/icons";
 import type { MenuProps } from "antd";
 import ProductQrModal from "./ProductQrModal";
 import FeatureUpsell from "@/app/components/admin/common/FeatureUpsell";
@@ -51,6 +51,11 @@ import { isBarcode128Encodable } from "@/lib/utils/productBarcode";
 import { sanitizeFilename } from "@/lib/utils/printWindow";
 import QrLabelPreviewModal from "./QrLabelPreviewModal";
 import { BulkMrpModal } from "./BulkMrpModal";
+import { BulkCategoryModal } from "./BulkCategoryModal";
+import { BulkBrandModal } from "./BulkBrandModal";
+import { BulkStatusModal } from "./BulkStatusModal";
+import { setProductStatus } from "@/lib/queries/products/setProductStatus";
+import type { ProductBrandOption } from "@/lib/queries/products/bulkSetBrand";
 import { usePermissions } from "@/lib/context/PermissionsContext";
 
 type QrLayout = "pages" | "strip" | "sheet";
@@ -99,6 +104,10 @@ interface ProductTableProps {
   qrAllowed?: boolean;
   /** Whether this store's plan includes barcode labels — gates the per-row/bulk barcode actions and the modal's Barcode tab. */
   barcodeAllowed?: boolean;
+  /** The store's brands when its plan has them; undefined hides the bulk "Set brand" action. */
+  brands?: ProductBrandOption[];
+  /** Reports how many products are ticked, so the page can hide its floating Add button behind the bulk bar. */
+  onSelectionCountChange?: (count: number) => void;
   /** Drag-to-reorder only makes sense while the list is in store order. */
   allowDrag?: boolean;
   /** A just-saved product to highlight. */
@@ -172,7 +181,12 @@ const getProductImage = (record: ProductWithVariants): string | null => {
 
 // ── Status Badge ─────────────────────────────────────────────────────────────
 
-const StatusBadge: React.FC<{ status: ProductStatus }> = ({ status }) => {
+const StatusBadge: React.FC<{
+  status: ProductStatus;
+  /** When given, the label becomes a menu that switches the product's status. */
+  onChange?: (status: ProductStatus) => void;
+  busy?: boolean;
+}> = ({ status, onChange, busy = false }) => {
   const t = useTranslation();
   const config: Record<
     ProductStatus,
@@ -200,13 +214,40 @@ const StatusBadge: React.FC<{ status: ProductStatus }> = ({ status }) => {
   const { label, dot, badge } =
     config[status] ?? config[ProductStatus.INACTIVE];
 
-  return (
+  const pill = (
     <span
       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold ${badge}`}
     >
       <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dot}`} />
       {label}
+      {onChange && <ChevronDown className="h-3 w-3 opacity-60" />}
     </span>
+  );
+
+  if (!onChange) return pill;
+
+  return (
+    <Dropdown
+      trigger={["click"]}
+      menu={{
+        items: [ProductStatus.ACTIVE, ProductStatus.INACTIVE, ProductStatus.DRAFT].map((s) => ({
+          key: s,
+          label: config[s].label,
+          disabled: s === status,
+          icon: <span className={`inline-block h-2 w-2 rounded-full ${config[s].dot}`} />,
+        })),
+        onClick: ({ key }) => onChange(key as ProductStatus),
+      }}
+    >
+      <button
+        type="button"
+        disabled={busy}
+        aria-label={`Status: ${label}. Change status`}
+        className="cursor-pointer rounded-full disabled:cursor-wait disabled:opacity-60"
+      >
+        {pill}
+      </button>
+    </Dropdown>
   );
 };
 
@@ -256,6 +297,8 @@ const ProductTable: React.FC<ProductTableProps> = ({
   onPricesUpdated,
   qrAllowed = false,
   barcodeAllowed = false,
+  brands,
+  onSelectionCountChange,
   allowDrag = false,
   highlightId = null,
 }) => {
@@ -280,12 +323,24 @@ const ProductTable: React.FC<ProductTableProps> = ({
     Record<string, boolean>
   >({});
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [statusOverrides, setStatusOverrides] = useState<Record<string, ProductStatus>>({});
+  const [statusSavingId, setStatusSavingId] = useState<string | null>(null);
+  const [statusModalOpen, setStatusModalOpen] = useState(false);
+  // A fresh list from the server is the truth again: drop the optimistic status overrides.
+  useEffect(() => {
+    setStatusOverrides({});
+  }, [products]);
   const [togglingFreeDeliveryId, setTogglingFreeDeliveryId] = useState<
     string | null
   >(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  useEffect(() => {
+    onSelectionCountChange?.(selectedIds.length);
+  }, [selectedIds.length, onSelectionCountChange]);
   const [bulkGenerating, setBulkGenerating] = useState(false);
   const [mrpModalOpen, setMrpModalOpen] = useState(false);
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
+  const [brandModalOpen, setBrandModalOpen] = useState(false);
   const [bulkLabelsBlob, setBulkLabelsBlob] = useState<Blob | null>(null);
   const [bulkLabelsFileName, setBulkLabelsFileName] = useState("");
   const [bulkLabelsTitle, setBulkLabelsTitle] = useState("QR Labels");
@@ -355,6 +410,26 @@ const ProductTable: React.FC<ProductTableProps> = ({
       sheiNotif.error(t.admin.featuredUpdateFailed);
     } finally {
       setTogglingId(null);
+    }
+  };
+
+  const getStatus = (record: ProductWithVariants) =>
+    statusOverrides[record.id] ?? (record.status as ProductStatus);
+
+  const handleChangeStatus = async (record: ProductWithVariants, next: ProductStatus) => {
+    const previous = getStatus(record);
+    if (next === previous) return;
+    setStatusOverrides((prev) => ({ ...prev, [record.id]: next }));
+    setStatusSavingId(record.id);
+    try {
+      await setProductStatus(record.id, next);
+      // Refetch so the status tabs' counts (and an active status filter) follow the change.
+      onPricesUpdated?.();
+    } catch (err) {
+      setStatusOverrides((prev) => ({ ...prev, [record.id]: previous }));
+      sheiNotif.error(err instanceof Error ? err.message : "Could not change the status.");
+    } finally {
+      setStatusSavingId(null);
     }
   };
 
@@ -510,6 +585,13 @@ const ProductTable: React.FC<ProductTableProps> = ({
   };
 
   // ── Row helpers ─────────────────────────────────────────────────────────────
+
+  // Main category, plus how many more the product sits in.
+  const categoryLabel = (record: ProductWithVariants) => {
+    const main = record.category?.name || t.admin.uncategorized;
+    const extra = (record.category_ids?.length ?? 0) - 1;
+    return extra > 0 ? `${main} ${t.admin.moreCategories.replace("{count}", n(extra))}` : main;
+  };
 
   const renderBadges = (record: ProductWithVariants) => {
     const featured = getFeatured(record);
@@ -708,7 +790,7 @@ const ProductTable: React.FC<ProductTableProps> = ({
               {record.name}
             </span>
             <span className="text-xs text-muted-foreground">
-              {record.category?.name || t.admin.uncategorized}
+              {categoryLabel(record)}
               {variantCount > 0 &&
                 ` · ${t.admin.productVariantCount.replace("{count}", n(variantCount))}`}
             </span>
@@ -736,7 +818,13 @@ const ProductTable: React.FC<ProductTableProps> = ({
       key: "status",
       align: "center",
       responsive: ["md"],
-      render: (_, record) => <StatusBadge status={record.status as ProductStatus} />,
+      render: (_, record) => (
+        <StatusBadge
+          status={getStatus(record)}
+          onChange={canEdit ? (next) => handleChangeStatus(record, next) : undefined}
+          busy={statusSavingId === record.id}
+        />
+      ),
     },
     {
       title: "",
@@ -769,26 +857,32 @@ const ProductTable: React.FC<ProductTableProps> = ({
 
       {/* ── Bulk QR selection bar ── */}
       {storeSlug && selectedIds.length > 0 && (
-        <div className="flex items-center justify-between flex-wrap gap-2 px-5 py-2.5 border-b border-border/60 bg-emerald-50/60 dark:bg-emerald-500/10">
+        <div className="hidden min-w-0 flex-wrap items-center justify-between gap-2 px-5 py-2.5 border-b border-border/60 bg-emerald-50/60 dark:bg-emerald-500/10 md:flex">
           <span className="text-xs font-semibold text-foreground">
             {n(selectedIds.length)} selected
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {qrAllowed ? (
-              <Dropdown.Button
-                size="small"
-                type="primary"
-                onClick={() => handleGenerateLabels("pages")}
-                loading={bulkGenerating}
-                disabled={bulkGenerating}
-                menu={{
-                  items: qrLayoutMenuItems,
-                  onClick: ({ key }) => handleGenerateLabels(key as QrLayout),
-                }}
-              >
-                <QrCode className="w-3.5 h-3.5 mr-1.5 inline-block align-text-bottom" />
-                QR Labels
-              </Dropdown.Button>
+              <Space.Compact size="small">
+                <Button
+                  size="small"
+                  type="primary"
+                  onClick={() => handleGenerateLabels("pages")}
+                  loading={bulkGenerating}
+                  disabled={bulkGenerating}
+                >
+                  <QrCode className="w-3.5 h-3.5 mr-1.5 inline-block align-text-bottom" />
+                  QR Labels
+                </Button>
+                <Dropdown
+                  menu={{
+                    items: qrLayoutMenuItems,
+                    onClick: ({ key }) => handleGenerateLabels(key as QrLayout),
+                  }}
+                >
+                  <Button size="small" type="primary" icon={<DownOutlined />} disabled={bulkGenerating} aria-label="More label layouts" />
+                </Dropdown>
+              </Space.Compact>
             ) : (
               <Popover
                 content={
@@ -837,9 +931,107 @@ const ProductTable: React.FC<ProductTableProps> = ({
                 Change MRP
               </Button>
             )}
+            {canEdit && (
+              <Button size="small" onClick={() => setCategoryModalOpen(true)} disabled={bulkGenerating}>
+                <Tags className="w-3.5 h-3.5 mr-1.5 inline-block align-text-bottom" />
+                Add category
+              </Button>
+            )}
+            {canEdit && brands && (
+              <Button size="small" onClick={() => setBrandModalOpen(true)} disabled={bulkGenerating}>
+                <Tag className="w-3.5 h-3.5 mr-1.5 inline-block align-text-bottom" />
+                Set brand
+              </Button>
+            )}
+            {canEdit && (
+              <Button size="small" onClick={() => setStatusModalOpen(true)} disabled={bulkGenerating}>
+                <ToggleRight className="w-3.5 h-3.5 mr-1.5 inline-block align-text-bottom" />
+                Set status
+              </Button>
+            )}
             <Button size="small" onClick={() => setSelectedIds([])} disabled={bulkGenerating}>
               Clear
             </Button>
+          </div>
+        </div>
+      )}
+
+      {/* ── Bulk actions — phone: dark bottom bar (replaces the bottom navigation while products are ticked) ── */}
+      {storeSlug && selectedIds.length > 0 && (
+        <div className="md:hidden fixed inset-x-0 bottom-0 z-40 rounded-t-3xl bg-stone-900 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] text-white shadow-[0_-8px_24px_rgba(0,0,0,0.3)]">
+          <div className="mb-3 flex items-center justify-between text-sm font-bold">
+            <span>
+              {n(selectedIds.length)} {selectedIds.length === 1 ? "product" : "products"}
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedIds([])}
+              disabled={bulkGenerating}
+              className="text-[13px] font-semibold text-indigo-300"
+            >
+              Clear
+            </button>
+          </div>
+          <div className="grid auto-cols-fr grid-flow-col gap-2">
+            {canEdit && brands && (
+              <button
+                type="button"
+                onClick={() => setBrandModalOpen(true)}
+                disabled={bulkGenerating}
+                className="flex flex-col items-center gap-1 rounded-2xl bg-indigo-500 px-1 py-2.5 text-[11.5px] font-semibold"
+              >
+                <Tag className="h-5 w-5" />
+                Set brand
+              </button>
+            )}
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => setCategoryModalOpen(true)}
+                disabled={bulkGenerating}
+                className="flex flex-col items-center gap-1 rounded-2xl bg-white/10 px-1 py-2.5 text-[11.5px] font-semibold"
+              >
+                <Tags className="h-5 w-5" />
+                Category
+              </button>
+            )}
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => setMrpModalOpen(true)}
+                disabled={bulkGenerating}
+                className="flex flex-col items-center gap-1 rounded-2xl bg-white/10 px-1 py-2.5 text-[11.5px] font-semibold"
+              >
+                <Percent className="h-5 w-5" />
+                MRP
+              </button>
+            )}
+            <Dropdown
+              trigger={["click"]}
+              placement="topRight"
+              menu={{
+                items: [
+                  ...(canEdit
+                    ? [{ key: "status", label: "Set status", icon: <ToggleRight className="h-4 w-4" />, disabled: bulkGenerating }]
+                    : []),
+                  { key: "qr", label: qrAllowed ? "QR Labels" : "QR Labels (Pro)", icon: <QrCode className="h-4 w-4" />, disabled: !qrAllowed || bulkGenerating },
+                  { key: "barcode", label: barcodeAllowed ? "Barcode Labels" : "Barcode Labels (Pro)", icon: <Barcode className="h-4 w-4" />, disabled: !barcodeAllowed || bulkGenerating },
+                ],
+                onClick: ({ key }) => {
+                  if (key === "status") setStatusModalOpen(true);
+                  else if (key === "qr") void handleGenerateLabels("pages");
+                  else if (key === "barcode") void handleGenerateBarcodeLabels();
+                },
+              }}
+            >
+              <button
+                type="button"
+                className="flex flex-col items-center gap-1 rounded-2xl bg-white/10 px-1 py-2.5 text-[11.5px] font-semibold"
+              >
+                <MoreHorizontal className="h-5 w-5" />
+                More
+              </button>
+            </Dropdown>
           </div>
         </div>
       )}
@@ -883,7 +1075,7 @@ const ProductTable: React.FC<ProductTableProps> = ({
                 />
               }
               title={record.name}
-              subtitle={record.category?.name || t.admin.uncategorized}
+              subtitle={categoryLabel(record)}
               content={
                 <div className="flex flex-col gap-2.5 mt-1">
                   {/* Variants */}
@@ -908,7 +1100,11 @@ const ProductTable: React.FC<ProductTableProps> = ({
                       {renderPrice(record)}
                       {renderStock(record)}
                     </div>
-                    <StatusBadge status={record.status as ProductStatus} />
+                    <StatusBadge
+                      status={getStatus(record)}
+                      onChange={canEdit ? (next) => handleChangeStatus(record, next) : undefined}
+                      busy={statusSavingId === record.id}
+                    />
                     <div className="ml-auto">{renderActions(record)}</div>
                   </div>
                 </div>
@@ -916,6 +1112,7 @@ const ProductTable: React.FC<ProductTableProps> = ({
             />
           );
         })}
+        {selectedIds.length > 0 && <div className="h-28" aria-hidden />}
       </div>
 
       {/* ── Desktop table ── */}
@@ -997,6 +1194,37 @@ const ProductTable: React.FC<ProductTableProps> = ({
         productIds={selectedIds}
         currencySymbol={typeof cur === "string" ? cur : "৳"}
         onClose={() => setMrpModalOpen(false)}
+        onDone={() => {
+          setSelectedIds([]);
+          onPricesUpdated?.();
+        }}
+      />
+
+      <BulkCategoryModal
+        open={categoryModalOpen}
+        productIds={selectedIds}
+        onClose={() => setCategoryModalOpen(false)}
+        onDone={() => {
+          setSelectedIds([]);
+          onPricesUpdated?.();
+        }}
+      />
+
+      <BulkBrandModal
+        open={brandModalOpen}
+        productIds={selectedIds}
+        brands={brands ?? []}
+        onClose={() => setBrandModalOpen(false)}
+        onDone={() => {
+          setSelectedIds([]);
+          onPricesUpdated?.();
+        }}
+      />
+
+      <BulkStatusModal
+        open={statusModalOpen}
+        productIds={selectedIds}
+        onClose={() => setStatusModalOpen(false)}
         onDone={() => {
           setSelectedIds([]);
           onPricesUpdated?.();

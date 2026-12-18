@@ -10,9 +10,11 @@ import {
   logOrderChange,
   type OrderChange,
 } from "@/lib/permissions/server";
-import { adjustOrderLineStock, moveOrderStock } from "./orderStock";
+import { adjustOrderLineStock, moveOrderStock, stockOpsForStatusChange } from "./orderStock";
+import { exchangeLockMessage, getExchangeLocks } from "./exchangeLock";
 import { computeMemberDiscount } from "@/lib/queries/membership/memberDiscountCore";
 import { evaluateAutoMembership } from "@/lib/queries/membership/memberAutoAssign";
+import { asFreeLine, giftValue, isGiftLine } from "@/lib/utils/giftLine";
 
 export interface UpdateOrderByNumberData {
   orderId: string;
@@ -77,7 +79,6 @@ export async function updateOrderByNumber(
       orderId,
       storeId,
       customerInfo,
-      orderProducts,
       subtotal,
       taxAmount,
       discount,
@@ -93,6 +94,7 @@ export async function updateOrderByNumber(
       shippingAddress,
       orderDate,
     } = updateData;
+    const orderProducts: any[] = updateData.orderProducts.map(asFreeLine);
 
     // storeId comes from the client — the caller must belong to it and be
     // allowed to edit orders.
@@ -114,6 +116,9 @@ export async function updateOrderByNumber(
         error: `Order not found: ${fetchError.message}`,
       };
     }
+
+    const lock = (await getExchangeLocks([orderId])).get(orderId);
+    if (lock) return { success: false, error: exchangeLockMessage(lock) };
 
     // A member discount is re-worked out from the customer's membership and the
     // order's items as saved here: what the screen sent can be at most what it is worth.
@@ -150,6 +155,12 @@ export async function updateOrderByNumber(
       }
     }
 
+    // Gifts count like a discount, but only when this edit gives away more than the order already did —
+    // so staff can still edit an order the owner put a gift on.
+    const { data: savedLines } = await supabaseAdmin.from("order_items").select("*").eq("order_id", orderId);
+    const gifted = giftValue(orderProducts);
+    const newGifts = gifted > giftValue(savedLines ?? []) + 0.01 ? gifted : 0;
+
     const change: OrderChange = {
       fromStatus: existingOrder.status,
       branchId: existingOrder.branch_id ?? null,
@@ -158,8 +169,8 @@ export async function updateOrderByNumber(
       toPaymentStatus: paymentStatus,
       otherFieldsChanged: true,
       // Only the part the person chose to give is held to their discount limit.
-      discount: Math.max(0, (Number(discount) || 0) - memberDiscount),
-      subtotal: Number(subtotal) || 0,
+      discount: Math.max(0, (Number(discount) || 0) - memberDiscount) + newGifts,
+      subtotal: (Number(subtotal) || 0) + newGifts,
     };
     const denied = checkOrderChange(auth.actor, change);
     if (denied) return { success: false, error: denied };
@@ -259,6 +270,9 @@ export async function updateOrderByNumber(
       total_amount: totalAmount,
       payment_status: effectivePaymentStatus,
       payment_method: paymentMethod,
+      // A Quick Sale order edited to Cash on Delivery is now a courier order: the COD
+      // settlements list skips channel "pos" (its cash is in the drawer), so move it online.
+      ...(paymentMethod === "cod" && existingOrder.channel === "pos" ? { channel: "online" } : {}),
       delivery_option: deliveryOption,
       courier: courier || null,
       customer_id: customerInfo.customer_id || null,
@@ -400,6 +414,30 @@ export async function updateOrderByNumber(
   }
 }
 
+const productKey = (item: any) => `${item.product_id}-${item.variant_id || "no-variant"}`;
+
+/**
+ * Matches the order's saved lines to the edited ones. One product can have two lines (paid and free), so an
+ * exact match (same kind, same price) is taken first, then the same kind, then the same product.
+ */
+function pairLines(existingItems: any[], newItems: any[]) {
+  const unmatched = [...existingItems];
+  const matches = new Map<any, any>();
+  const rules: ((old: any, next: any) => boolean)[] = [
+    (old, next) => isGiftLine(old) === isGiftLine(next) && Number(old.unit_price) === Number(next.unit_price),
+    (old, next) => isGiftLine(old) === isGiftLine(next),
+    () => true,
+  ];
+  for (const rule of rules) {
+    for (const next of newItems) {
+      if (matches.has(next)) continue;
+      const index = unmatched.findIndex((old) => productKey(old) === productKey(next) && rule(old, next));
+      if (index !== -1) matches.set(next, unmatched.splice(index, 1)[0]);
+    }
+  }
+  return { matches, removed: unmatched };
+}
+
 // Update order items intelligently (update existing, add new, remove deleted)
 async function updateOrderItems(
   orderId: string,
@@ -407,21 +445,11 @@ async function updateOrderItems(
   newItems: any[]
 ): Promise<void> {
   try {
-    const existingItemsMap = new Map();
-    existingItems.forEach((item) => {
-      const key = `${item.product_id}-${item.variant_id || "no-variant"}`;
-      existingItemsMap.set(key, item);
-    });
-
-    const newItemsMap = new Map();
-    newItems.forEach((item) => {
-      const key = `${item.product_id}-${item.variant_id || "no-variant"}`;
-      newItemsMap.set(key, item);
-    });
+    const { matches, removed } = pairLines(existingItems, newItems);
 
     // Update existing items or insert new ones
-    for (const [key, newItem] of newItemsMap) {
-      const existingItem = existingItemsMap.get(key);
+    for (const newItem of newItems) {
+      const existingItem = matches.get(newItem);
 
       if (existingItem) {
         // Update existing item
@@ -433,6 +461,11 @@ async function updateOrderItems(
             total_price: newItem.total_price,
             product_name: newItem.product_name,
             variant_details: newItem.variant_details || null,
+            // Only sent for a line that is or was a gift, so other edits work before migration 20261220.
+            ...(isGiftLine(newItem) || isGiftLine(existingItem)
+              ? { gift_unit_price: newItem.gift_unit_price ?? null }
+              : {}),
+            ...(isGiftLine(newItem) && existingItem.invoice_unit_price != null ? { invoice_unit_price: null } : {}),
           })
           .eq("id", existingItem.id);
 
@@ -442,14 +475,15 @@ async function updateOrderItems(
             updateError
           );
         }
-
-        // Remove from existing map to track what's left
-        existingItemsMap.delete(key);
       } else {
         // Insert new item. The edit form already carries cost_price from the
         // product/variant's tp_price at the moment it was added to the
         // order — fall back to a fresh lookup only if that's missing.
-        let costPrice = newItem.cost_price ?? null;
+        // A line split off one already on the order (some units made free) keeps that line's cost.
+        let costPrice =
+          newItem.cost_price ??
+          existingItems.find((old) => productKey(old) === productKey(newItem))?.cost_price ??
+          null;
         if (costPrice == null) {
           costPrice = newItem.variant_id
             ? (
@@ -480,6 +514,7 @@ async function updateOrderItems(
             unit_price: newItem.unit_price,
             total_price: newItem.total_price,
             cost_price: costPrice,
+            ...(newItem.gift_unit_price != null ? { gift_unit_price: newItem.gift_unit_price } : {}),
             created_at: new Date().toISOString(),
           });
 
@@ -490,7 +525,7 @@ async function updateOrderItems(
     }
 
     // Remove items that are no longer in the order
-    for (const [key, existingItem] of existingItemsMap) {
+    for (const existingItem of removed) {
       const { error: deleteError } = await supabaseAdmin
         .from("order_items")
         .delete()
@@ -546,42 +581,18 @@ async function handleInventoryUpdates(
     const inventoryMode = getInventoryAdjustMode(existingOrder.status);
 
     if (inventoryMode !== "skip") {
-      // Create maps for comparison
-      const existingItemsMap = new Map();
-      existingItems.forEach((item) => {
-        const key = `${item.product_id}-${item.variant_id || "no-variant"}`;
-        existingItemsMap.set(key, item);
-      });
+      // Stock moves by how many units of each product the order now holds, across its paid and free lines.
+      const totals = new Map<string, { item: any; diff: number }>();
+      const count = (item: any, units: number) => {
+        const entry = totals.get(productKey(item)) ?? { item, diff: 0 };
+        entry.diff += units;
+        totals.set(productKey(item), entry);
+      };
+      existingItems.forEach((item) => count(item, -Number(item.quantity)));
+      newItems.forEach((item) => count(item, Number(item.quantity)));
 
-      const newItemsMap = new Map();
-      newItems.forEach((item) => {
-        const key = `${item.product_id}-${item.variant_id || "no-variant"}`;
-        newItemsMap.set(key, item);
-      });
-
-      // Handle items that were REMOVED from the order
-      for (const [key, existingItem] of existingItemsMap) {
-        if (!newItemsMap.has(key)) {
-          // Item was removed - return the reserved quantity to available
-          await adjustInventory(existingOrder.id, existingItem, -existingItem.quantity, inventoryMode);
-        }
-      }
-
-      // Handle items that are in the NEW order (both existing and new items)
-      for (const [key, newItem] of newItemsMap) {
-        const existingItem = existingItemsMap.get(key);
-
-        if (existingItem) {
-          // Item exists in both - check for quantity changes
-          const quantityDiff = newItem.quantity - existingItem.quantity;
-
-          if (quantityDiff !== 0) {
-            await adjustInventory(existingOrder.id, existingItem, quantityDiff, inventoryMode);
-          }
-        } else {
-          // This is a NEW item added to the order
-          await adjustInventory(existingOrder.id, newItem, newItem.quantity, inventoryMode);
-        }
+      for (const { item, diff } of totals.values()) {
+        if (diff !== 0) await adjustInventory(existingOrder.id, item, diff, inventoryMode);
       }
     }
 
@@ -624,80 +635,13 @@ async function handleStatusChangeInventory(
 ): Promise<void> {
   try {
 
-    // Any non-cancelled status (pending, confirmed, or shipped) moving to
-    // cancelled returns stock. returnReservedStockToAvailable clamps
-    // quantity_reserved at 0, so it's safe to call regardless of which
-    // status this came from.
-    if (
-      oldStatus !== OrderStatus.CANCELLED &&
-      newStatus === OrderStatus.CANCELLED
-    ) {
-      await returnReservedStockToAvailable(orderId, orderItems);
+    // One rule for every status change (see stockOpsForStatusChange): each move happens once, in order.
+    for (const op of stockOpsForStatusChange(oldStatus, newStatus)) {
+      await moveOrderStock(orderId, orderItems, op);
     }
-
-    // Moving to returned: once delivered, deductReservedStock (below) has
-    // already zeroed quantity_reserved without ever touching
-    // quantity_available, so there's nothing left in "reserved" to move —
-    // restock straight to "available" instead. From any earlier status,
-    // stock is still sitting in quantity_reserved, same case cancelled
-    // already handles.
-    if (oldStatus !== OrderStatus.RETURNED && newStatus === OrderStatus.RETURNED) {
-      if (oldStatus === OrderStatus.DELIVERED) {
-        await restockDeliveredReturn(orderId, orderItems);
-      } else {
-        await returnReservedStockToAvailable(orderId, orderItems);
-      }
-    }
-
-    // From cancelled/returned to pending/confirmed - reserve stock again
-    if (
-      (oldStatus === OrderStatus.CANCELLED || oldStatus === OrderStatus.RETURNED) &&
-      (newStatus === OrderStatus.PENDING || newStatus === OrderStatus.CONFIRMED)
-    ) {
-      await reserveStock(orderId, orderItems);
-    }
-
-    // From any status to delivered - deduct reserved stock (finalize)
-    if (newStatus === OrderStatus.DELIVERED) {
-      await deductReservedStock(orderId, orderItems);
-    }
-
-    // From delivered back to confirmed/pending - reverse the deduction
-    if (
-      oldStatus === OrderStatus.DELIVERED &&
-      (newStatus === OrderStatus.PENDING || newStatus === OrderStatus.CONFIRMED)
-    ) {
-      await reserveStock(orderId, orderItems);
-    }
-
 
   } catch (error) {
     console.error("❌ Error in handleStatusChangeInventory:", error);
   }
 }
 
-// Reserve stock when order is confirmed
-async function reserveStock(orderId: string, orderItems: any[]): Promise<void> {
-  await moveOrderStock(orderId, orderItems, "reserve");
-}
-
-// Return reserved stock to available when order is cancelled
-async function returnReservedStockToAvailable(
-  orderId: string,
-  orderItems: any[]
-): Promise<void> {
-  await moveOrderStock(orderId, orderItems, "release");
-}
-
-// Add stock straight back to available when a DELIVERED order is returned —
-// deductReservedStock (below) already zeroed quantity_reserved for these
-// items with no corresponding add to quantity_available, so there's nothing
-// to "return from reserved" the way returnReservedStockToAvailable does.
-async function restockDeliveredReturn(orderId: string, orderItems: any[]): Promise<void> {
-  await moveOrderStock(orderId, orderItems, "restock");
-}
-
-// Deduct reserved stock when order is delivered
-async function deductReservedStock(orderId: string, orderItems: any[]): Promise<void> {
-  await moveOrderStock(orderId, orderItems, "finalize");
-}

@@ -1,34 +1,27 @@
 // Single source of truth for "how much does this vendor currently owe."
 //
-// A vendor owes money for goods from the moment they're dispatched
-// (confirmed), not only once a settlement marks them sold — so unsettled
-// stock the vendor is physically holding counts as owed, valued at the
-// price it was last dispatched at (vendor_stock.last_vendor_tp). Settled
-// sold items add their reconciled receivable on top, and every payment
-// ever recorded (upfront, settlement-linked, or a standalone quick
-// payment) reduces it.
+// The vendor owes for everything on their confirmed invoices, at the price each
+// invoice was sent at (goods, less the invoice discount, plus delivery). From
+// that comes off the goods they handed back, valued at the price recorded on
+// the return, and every payment ever recorded (a refund is a negative payment).
 //
-// totalDeliveryCostInvoiced (sum of confirmed vendor_orders.delivery_cost)
-// is added for the same reason: delivery is a flat per-order charge that's
-// owed exactly once and never reduced by a settlement (settlements only
-// ever reconcile product quantity/value, never delivery cost). Without it,
-// a vendor who prepays delivery in full has that payment reduce totalPaid
-// with nothing on the owed side to balance it — current_due comes out
-// permanently deflated (even negative) by every delivery charge they've
-// ever paid, since that money is gone from the ledger for good but never
-// appears as having been owed in the first place. Adding it back in means
-// an unpaid delivery charge correctly stays part of what's owed, and a
-// paid one exactly cancels out against the payment that covered it.
+//   due = invoiced − returned − paid
+//
+// This is exactly what the vendor statement adds up, and what the Accounts tab
+// and the per-branch due already used, so every screen shows the same balance.
+//
+// It deliberately does NOT value the vendor's remaining stock at its last
+// dispatch price. Stock is one pooled number per product, so a product sent at
+// 175 and later at 180 would have all its older units re-priced at 180 and the
+// due would drift away from the invoices (the old "Adjustment" on the statement).
 export function calculateVendorCurrentDue(params: {
-  unsettledStockValue: number;
-  totalReceivable: number;
-  totalDeliveryCostInvoiced: number;
+  /** Sum of confirmed invoice totals: goods − discount + delivery charge. */
+  invoicedTotal: number;
+  /** Goods handed back (unsold or after sale), at the price recorded on each return. */
+  returnedValue: number;
   totalPaid: number;
 }): number {
-  return (
-    params.unsettledStockValue +
-    params.totalReceivable +
-    params.totalDeliveryCostInvoiced -
-    params.totalPaid
-  );
+  return round2(params.invoicedTotal - params.returnedValue - params.totalPaid);
 }
+
+const round2 = (n: number): number => Math.round(n * 100) / 100;

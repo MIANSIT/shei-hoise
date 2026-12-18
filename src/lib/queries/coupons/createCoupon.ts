@@ -46,9 +46,16 @@ export async function createCoupon(
     throw new Error(`A coupon with code "${payload.code}" already exists.`);
   }
 
+  // The category lists are sent only when categories were picked, so a database without the columns still saves coupons.
+  const { category_ids: categoryIds, excluded_category_ids: excludedCategoryIds, ...basePayload } = payload;
   const { data: insertData, error } = await supabaseAdmin
     .from("coupons")
-    .insert({ ...payload, store_id: storeId })
+    .insert({
+      ...basePayload,
+      ...(categoryIds.length > 0 ? { category_ids: categoryIds } : {}),
+      ...(excludedCategoryIds.length > 0 ? { excluded_category_ids: excludedCategoryIds } : {}),
+      store_id: storeId,
+    })
     .select("*")
     .single();
 

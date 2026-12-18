@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
+import { HoverPrefetchLink } from "@/app/components/common/HoverPrefetchLink";
 import { ShoppingCart, Check, Eye, Tag } from "lucide-react";
 import { ProductImage } from "@/app/components/products/ProductImage";
 import { Product } from "@/lib/types/product";
+import type { CartItem } from "@/lib/types/cart";
 import useCartStore from "@/lib/store/cartStore";
 import { useUserCurrencyIcon } from "@/lib/hook/currecncyStore/useUserCurrencyIcon";
 import { useTranslation } from "@/lib/hook/useTranslation";
@@ -37,7 +38,6 @@ export default function ProductCard({
   const [adding, setAdding] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
 
-  const { cart } = useCartStore();
   const { icon: currencyIcon, loading: currencyLoading } = useUserCurrencyIcon();
   const t = useTranslation();
   const n = useLocalNum();
@@ -64,9 +64,19 @@ export default function ProductCard({
       });
 
   const displayPrice = effective.price;
+  // What a bundle's contents would cost bought one by one, minus the bundle's price.
+  const bundleSavings =
+    product.product_type === "bundle" && (product.component_value ?? 0) > displayPrice
+      ? product.component_value! - displayPrice
+      : 0;
 
   // Original (pre-discount) price: use variant's base_price when variants exist
   const originalPrice = variant?.base_price ?? product.base_price;
+  // No recipe saving, but the bundle's own crossed-out price is higher: still say how much is saved.
+  const listSavings =
+    product.product_type === "bundle" && bundleSavings === 0 && originalPrice > displayPrice
+      ? originalPrice - displayPrice
+      : 0;
 
   const displayImage =
     variant?.primary_image?.image_url ||
@@ -80,12 +90,17 @@ export default function ProductCard({
       ? Math.round(((originalPrice - displayPrice) / originalPrice) * 100)
       : 0;
 
-  // Biggest saving among auto-apply coupons at this card's price (min-order
-  // is ignored here — the product page spells that out).
-  const couponBadge = autoCoupons
-    .map((c) => ({ coupon: c, saving: computeCouponDiscount(c, displayPrice) }))
+  // Best auto-apply coupon at this card's price, chosen like the product page does:
+  // one usable on this item alone comes before one that needs a bigger order.
+  const couponOffer = autoCoupons
+    .map((c) => ({
+      coupon: c,
+      saving: computeCouponDiscount(c, displayPrice, product.category_ids ?? (product.category?.id ? [product.category.id] : [])),
+      minOrder: c.min_order_amount !== null && displayPrice < c.min_order_amount ? c.min_order_amount : null,
+    }))
     .filter((x) => x.saving > 0)
-    .sort((a, b) => b.saving - a.saving)[0]?.coupon;
+    .sort((a, b) => Number(a.minOrder !== null) - Number(b.minOrder !== null) || b.saving - a.saving)[0];
+  const couponBadge = couponOffer?.coupon;
 
   const isInStock = (): boolean => {
     if (product.variants && product.variants.length > 0) {
@@ -117,7 +132,7 @@ export default function ProductCard({
     return 0;
   };
 
-  const getTotalCartQuantity = (): number => {
+  const getTotalCartQuantity = (cart: CartItem[]): number => {
     if (hasVariants) {
       return cart
         .filter(
@@ -138,7 +153,9 @@ export default function ProductCard({
   };
 
   const totalAvailableStock = getTotalAvailableStock();
-  const totalCartQuantity = getTotalCartQuantity();
+  // Select this card's quantity, not the whole cart: with `useCartStore()`
+  // every card in the grid re-rendered on every add-to-cart.
+  const totalCartQuantity = useCartStore((s) => getTotalCartQuantity(s.cart));
   const isMaxInCart = !needsConfiguration && totalCartQuantity >= totalAvailableStock;
 
   const handleAddToCart = async () => {
@@ -183,7 +200,7 @@ export default function ProductCard({
       `}
     >
       {/* ── Image ── */}
-      <Link
+      <HoverPrefetchLink
         href={`/${store_slug}/product/${product.slug}`}
         className="block relative overflow-hidden bg-gray-50 dark:bg-gray-800 shrink-0"
         style={{ aspectRatio: "1/1" }}
@@ -237,17 +254,17 @@ export default function ProductCard({
         )}
 
         <div className="absolute inset-0 bg-black/0 group-hover:bg-black/5 dark:group-hover:bg-black/20 transition-colors duration-300" />
-      </Link>
+      </HoverPrefetchLink>
 
       {/* ── Info Block ── */}
       <div className="flex flex-col p-3 sm:p-4 gap-2 flex-1">
         {/* Row 1 — Name */}
-        <Link
+        <HoverPrefetchLink
           href={`/${store_slug}/product/${product.slug}`}
-          className="block h-10 sm:h-11 overflow-hidden"
+          className="block h-15 sm:h-16.5 overflow-hidden"
         >
           <h3
-            className={`font-semibold text-xs sm:text-sm leading-5 sm:leading-5.5 line-clamp-2 transition-colors duration-200 ${
+            className={`font-semibold text-xs sm:text-sm leading-5 sm:leading-5.5 line-clamp-3 transition-colors duration-200 ${
               productInStock
                 ? "text-gray-900 dark:text-gray-100 group-hover:text-black dark:group-hover:text-white"
                 : "text-gray-400 dark:text-gray-600"
@@ -255,18 +272,22 @@ export default function ProductCard({
           >
             {formatName(product.name)}
           </h3>
-        </Link>
+        </HoverPrefetchLink>
 
-        {/* Row 1.5 — Rating */}
+        {/* Row 1.5 — Rating. Nothing until there is a review; the row keeps cards level. */}
         <div className="flex items-center gap-1 h-4">
-          <StarRating value={rating?.average ?? 0} size="sm" />
-          <span className="text-[10px] text-gray-400 dark:text-gray-500 font-medium">
-            ({rating?.total ?? 0})
-          </span>
+          {!!rating?.total && (
+            <>
+              <StarRating value={rating.average} size="sm" />
+              <span className="text-[10px] text-gray-400 dark:text-gray-500 font-medium">
+                ({n(rating.total)})
+              </span>
+            </>
+          )}
         </div>
 
         {/* Row 2 — Price block */}
-        <div className="h-13 sm:h-14 flex flex-col justify-center gap-1">
+        <div className="h-18 sm:h-20 flex flex-col justify-center gap-1">
           <div className="flex items-baseline gap-1.5">
             <span
               className={`text-base sm:text-xl font-bold tracking-tight leading-none ${
@@ -285,8 +306,34 @@ export default function ProductCard({
               </span>
             )}
           </div>
-          <div className="h-4.5 flex items-center">
-            {hasVariants ? (
+          <div className="h-12 sm:h-11 flex items-center min-w-0">
+            {couponOffer && productInStock ? (
+              // The price with the code; the minimum order sits on a second line from tablet width up (a phone card is too narrow for it).
+              <span className="flex min-w-0 max-w-full flex-col rounded-lg bg-primary/10 px-2 py-1 leading-tight">
+                {/* Wraps on a narrow phone card (price, then the code) so the code is never cut off. */}
+                <span className="flex flex-wrap items-baseline gap-x-1.5 font-extrabold text-primary">
+                  <span className="text-sm sm:text-[15px]">
+                    {displayCurrencyIconSafe}
+                    {n(Math.round(displayPrice - couponOffer.saving).toFixed(2))}
+                  </span>
+                  <span className="text-xs sm:text-[13px] break-all">
+                    {t.card.couponWith.replace("{code}", couponOffer.coupon.code)}
+                  </span>
+                </span>
+                {couponOffer.minOrder !== null && (
+                  <span className="hidden truncate text-[11px] font-medium text-foreground/70 sm:block">
+                    {t.product.couponOnOrdersOver} {displayCurrencyIconSafe}
+                    {n(couponOffer.minOrder)}
+                  </span>
+                )}
+              </span>
+            ) : (bundleSavings > 0 || listSavings > 0) && productInStock ? (
+              <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] sm:text-xs font-bold text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400">
+                {t.home.save} {displayCurrencyIconSafe}
+                {n(Math.round(bundleSavings || listSavings).toLocaleString())}
+                {bundleSavings > 0 ? ` ${t.home.vsSeparately}` : ""}
+              </span>
+            ) : hasVariants ? (
               <span className="inline-flex items-center gap-1 text-[9px] font-semibold tracking-widest uppercase text-gray-400 dark:text-gray-500 whitespace-nowrap">
                 <span className="flex gap-0.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-gray-300 dark:bg-gray-600" />
@@ -304,7 +351,7 @@ export default function ProductCard({
         {/* Row 3 — Buttons */}
         <div className="flex gap-1.5 mt-auto">
           {needsConfiguration ? (
-            <Link
+            <HoverPrefetchLink
               href={`/${store_slug}/product/${product.slug}`}
               className="flex-1"
             >
@@ -312,7 +359,7 @@ export default function ProductCard({
                 <Eye className="w-3.5 h-3.5" />
                 {t.card.viewOptions}
               </button>
-            </Link>
+            </HoverPrefetchLink>
           ) : (
             <>
               {productInStock && !isMaxInCart && (
@@ -352,7 +399,7 @@ export default function ProductCard({
                   </span>
                 </button>
               )}
-              <Link
+              <HoverPrefetchLink
                 href={`/${store_slug}/product/${product.slug}`}
                 className={productInStock && !isMaxInCart ? "" : "flex-1"}
               >
@@ -373,7 +420,7 @@ export default function ProductCard({
                     <span>{t.card.viewDetails}</span>
                   )}
                 </button>
-              </Link>
+              </HoverPrefetchLink>
             </>
           )}
         </div>

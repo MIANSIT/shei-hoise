@@ -174,7 +174,7 @@ export function FinancialStatements({ data, branchId, periodLabel, vendorProfit,
           ...cash.methods.map((m) => ({ key: `cash-${m.method}`, label: methodLabel[m.method] ?? m.method, amount: formatMoney(m.left), sub: true })),
         ]
       : []),
-    ...(investorAccount > 0.005
+    ...(Math.abs(investorAccount) > 0.005
       ? [{ key: "investor-account", label: t.admin.fsInvestorAccount, how: t.admin.fsInvestorAccountHow, amount: formatMoney(investorAccount) }]
       : []),
     {
@@ -227,7 +227,7 @@ export function FinancialStatements({ data, branchId, periodLabel, vendorProfit,
   ];
   const assetSegments: Segment[] = [
     { key: "cash", label: t.admin.fsCash, value: cashTotal, color: "bg-emerald-500" },
-    { key: "investor", label: t.admin.fsInvestorAccount, value: investorAccount, color: "bg-violet-500" },
+    { key: "investor", label: t.admin.fsInvestorAccount, value: Math.max(investorAccount, 0), color: "bg-violet-500" },
     { key: "fixed", label: t.admin.fsFixedAssets, value: fixedAssets, color: "bg-slate-400" },
     { key: "inventory", label: t.admin.fsInventory, value: balance.inventoryAtCost, color: "bg-teal-500" },
     { key: "customers", label: t.admin.fsRecvCustomers, value: balance.customerDue, color: "bg-sky-400" },
@@ -346,7 +346,10 @@ export function FinancialStatements({ data, branchId, periodLabel, vendorProfit,
                   <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
                     {t.admin.fsMissingTp.replace("{n}", n(String(pl.missingCostLines))).split("{amount}")[0]}
                     {formatMoney(pl.missingCostSales)}
-                    {t.admin.fsMissingTp.split("{amount}")[1]}
+                    {t.admin.fsMissingTp.split("{amount}")[1]}{" "}
+                    <Link href="/dashboard/products/no-tp" className="font-semibold underline">
+                      {t.admin.npSeeList}
+                    </Link>
                   </div>
                 )}
 

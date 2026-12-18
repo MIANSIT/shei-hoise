@@ -150,48 +150,87 @@ const BundleComponentsInline: React.FC<BundleComponentsInlineProps> = ({
   }, 0);
   const savings = componentValue - bundlePrice;
 
-  const renderProductSelect = (item: BundleItemType, onChange: (value: string) => void) => (
-    <Select
-      placeholder="Select a product"
-      value={item.component_product_id || undefined}
-      style={{ width: "100%" }}
-      size="large"
-      showSearch
-      optionFilterProp="children"
-      filterOption={(input, option) => {
-        const product = products.find((p) => p.id === option?.value);
-        return product?.name?.toLowerCase().includes(input.toLowerCase()) ?? false;
-      }}
-      onChange={onChange}
-    >
-      {products.map((product) => {
-        const primaryImage = product.product_images?.[0];
-        return (
-          <Option key={product.id} value={product.id}>
-            <Space>
-              {primaryImage && (
-                <Image
-                  src={primaryImage.image_url}
-                  alt={product.name}
-                  width={20}
-                  height={20}
-                  style={{ borderRadius: "4px" }}
-                />
-              )}
-              <span>
-                {product.name}
-                {product.sku && (
-                  <Text type="secondary" style={{ fontSize: 12, marginLeft: 4 }}>
-                    (SKU: {product.sku})
-                  </Text>
-                )}
-              </span>
-            </Space>
-          </Option>
-        );
-      })}
-    </Select>
-  );
+  // A product's picture: its own first image, else the first image of any variant
+  // (many catalogs attach the photos to variants only).
+  const productThumb = (product: ProductWithVariants): string | null =>
+    product.product_images?.[0]?.image_url ??
+    product.product_variants.flatMap((v) => v.product_images ?? [])[0]?.image_url ??
+    null;
+
+  const renderThumb = (product: ProductWithVariants, size: number) => {
+    const url = productThumb(product);
+    return (
+      <span
+        className="flex shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/60 bg-muted text-muted-foreground"
+        style={{ width: size, height: size }}
+      >
+        {url ? (
+          <Image src={url} alt="" width={size} height={size} className="h-full w-full object-cover" />
+        ) : (
+          <Boxes className="h-4 w-4" />
+        )}
+      </span>
+    );
+  };
+
+  const renderProductSelect = (item: BundleItemType, onChange: (value: string) => void) => {
+    const selected = products.find((p) => p.id === item.component_product_id);
+    return (
+      <>
+        <Select
+          placeholder="Select a product"
+          value={item.component_product_id || undefined}
+          style={{ width: "100%" }}
+          size="large"
+          showSearch
+          loading={products.length === 0}
+          options={products.map((product) => ({ value: product.id, label: product.name }))}
+          filterOption={(input, option) => {
+            const product = products.find((p) => p.id === option?.value);
+            const needle = input.trim().toLowerCase();
+            if (!product || !needle) return !!product;
+            return (
+              product.name.toLowerCase().includes(needle) ||
+              (product.sku ?? "").toLowerCase().includes(needle)
+            );
+          }}
+          // The list is as wide as the box, so it lines up and never runs off the screen; long names wrap.
+          optionRender={(option) => {
+            const product = products.find((p) => p.id === option.value);
+            if (!product) return option.label;
+            const variantCount = product.product_variants.filter((v) => v.is_active).length;
+            return (
+              <div className="flex items-center gap-3 py-0.5">
+                {renderThumb(product, 36)}
+                <div className="min-w-0 flex-1 whitespace-normal">
+                  <p className="m-0 break-words text-sm font-medium leading-snug">{product.name}</p>
+                  <p className="m-0 mt-0.5 text-xs text-muted-foreground">
+                    {[
+                      product.sku ? `SKU: ${product.sku}` : null,
+                      variantCount > 0 ? `${variantCount} variant${variantCount === 1 ? "" : "s"}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ") || " "}
+                  </p>
+                </div>
+              </div>
+            );
+          }}
+          onChange={onChange}
+        />
+        {/* The closed box shows one cut-off line, so the full name is repeated here. */}
+        {selected && (
+          <div className="mt-2 flex items-center gap-2.5">
+            {renderThumb(selected, 36)}
+            <p className="m-0 min-w-0 break-words text-xs font-medium leading-snug text-foreground">
+              {selected.name}
+              {selected.sku && <span className="font-normal text-muted-foreground"> · SKU: {selected.sku}</span>}
+            </p>
+          </div>
+        )}
+      </>
+    );
+  };
 
   const renderVariantSelect = (
     item: BundleItemType,

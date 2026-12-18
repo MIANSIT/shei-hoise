@@ -1,8 +1,11 @@
 "use client";
 
+import { getDeliveryCouriers } from "@/lib/queries/deliveryCouriers/getDeliveryCouriers";
+import { NO_COURIER } from "@/lib/queries/orders/courierFilter";
+import type { DeliveryCourier } from "@/lib/types/store/store";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
-import { Alert, Spin, App, Button, Segmented } from "antd";
+import { Alert, Spin, App, Button, Segmented, Select } from "antd";
 import { ShoppingCart, Clock, Truck, Zap, Printer, Wallet, Plus } from "lucide-react";
 import { useCurrentUser } from "@/lib/hook/useCurrentUser";
 import dataService from "@/lib/queries/dataService";
@@ -99,6 +102,15 @@ const MainOrders: React.FC = () => {
   // Order-date range (YYYY-MM-DD) — filters the list and the CSV/Excel export.
   const [dateFrom, setDateFrom] = useUrlSync<string>("from", "", parseDateParam, 0);
   const [dateTo, setDateTo] = useUrlSync<string>("to", "", parseDateParam, 0);
+  // Delivery courier, e.g. only the parcels going by Steadfast. The list is the store's own, from the database.
+  const [courierFilter, setCourierFilter] = useUrlSync<string>("courier", "", (v) => v ?? "", 0);
+  const [couriers, setCouriers] = useState<DeliveryCourier[]>([]);
+  useEffect(() => {
+    if (!user?.store_id) return;
+    getDeliveryCouriers(user.store_id)
+      .then(setCouriers)
+      .catch((err) => console.error("Failed to load delivery couriers:", err));
+  }, [user?.store_id]);
   // From the Customers / Customer Dues pages: one customer's orders (or only
   // the ones they still owe for), found by phone number. Kept in the URL so a
   // reload, the Back button and a shared link keep the filter; no internal id
@@ -113,8 +125,9 @@ const MainOrders: React.FC = () => {
       ...(branchIdsKey ? { branchIds: branchIdsKey.split(",") } : {}),
       ...(branchesOn && needsBranchOnly ? { needsBranch: true } : {}),
       ...(notPrintedOnly ? { printed: "no" as const } : {}),
+      ...(courierFilter ? { courier: courierFilter } : {}),
     }),
-    [branchIdsKey, branchesOn, needsBranchOnly, notPrintedOnly, dateFrom, dateTo, customerPhone, dueOnly]
+    [branchIdsKey, branchesOn, needsBranchOnly, notPrintedOnly, courierFilter, dateFrom, dateTo, customerPhone, dueOnly]
   );
 
   const [orders, setOrders] = useState<StoreOrder[]>([]);
@@ -579,6 +592,25 @@ const MainOrders: React.FC = () => {
               { value: "all", label: `${t.admin.ordersAllChannels} ${n(totalByChannel.online + totalByChannel.pos)}` },
               { value: "online", label: `${t.admin.ordersOnline} ${n(totalByChannel.online)}` },
               { value: "pos", label: `${t.admin.menuQuickSale} ${n(totalByChannel.pos)}` },
+            ]}
+          />
+          <Select<string>
+            size="small"
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            className="w-44"
+            aria-label={t.admin.ordersDeliveryCourier}
+            placeholder={t.admin.ordersDeliveryCourier}
+            value={courierFilter || undefined}
+            onChange={(value) => {
+              setCourierFilter(value ?? "");
+              setPage(1);
+            }}
+            options={[
+              // Same values as the Delivery Courier dropdown: a manual courier is saved by name.
+              ...couriers.map((c) => ({ value: c.type === "manual" ? c.name : c.type, label: c.name })),
+              { value: NO_COURIER, label: t.admin.ordersNoCourier },
             ]}
           />
           {branchesOn && (

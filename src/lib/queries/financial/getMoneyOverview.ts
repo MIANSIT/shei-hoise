@@ -1,5 +1,8 @@
 import { supabase } from "@/lib/supabase";
+import { EXCHANGE_CREDIT_METHOD } from "@/lib/utils/exchange";
 import { fetchAllPaged } from "@/lib/queries/utils/fetchAllPaged";
+import { loadPaymentSplits } from "@/lib/queries/orders/loadPaymentSplits";
+import { shareByMethod } from "@/lib/utils/paymentSplit";
 import { getCustomersWithDue } from "@/lib/queries/customers/getCustomersWithDue";
 import { getUnsettledCodOrders } from "@/lib/queries/orders/codSettlements";
 import { getPendingBalanceParts } from "@/lib/queries/dashboard/getPendingBalance";
@@ -117,7 +120,7 @@ export interface MoneyOverview {
     codWithCourier: number;
     /** What vendors owe the store: store-wide, or for the picked branch's own vendor sales, returns and payments. */
     vendorDue: number;
-    /** customerDue + codWithCourier, the same as the dashboard's Pending Amount. What vendors owe is kept apart. */
+    /** customerDue + codWithCourier + vendorDue: everything still to come in. */
     total: number;
   };
 }
@@ -282,6 +285,8 @@ export async function getMoneyOverview(
 
     // How each courier settlement was paid (cash, bKash or bank). A settlement saved before this was asked counts as cash.
     const codMethod = await loadCodSettlementMethods(storeId, orders.map((o) => o.cod_settlement_id));
+    // A split sale (some cash, some bKash…) counts on each method it was paid by.
+    const splits = await loadPaymentSplits(storeId, orders);
 
     const rows = new Map<MoneyMethodKey, MoneyMethodRow>();
     const rowFor = (method: MoneyMethodKey): MoneyMethodRow => {
@@ -312,11 +317,16 @@ export async function getMoneyOverview(
       if (!day || day < fromDate || day > toDate) continue;
       const amount =
         Number(order.subtotal ?? 0) - Number(order.discount_amount ?? 0) + Number(order.additional_charges ?? 0);
-      if (amount <= 0) continue;
+      // Below zero: an exchange where money was given back.
+      if (amount === 0) continue;
       // A COD order paid by a courier settlement lands on the balance the courier paid into.
-      let orderMethod = normalizeMethod(order.payment_method);
-      if (orderMethod === "cod" && order.cod_settlement_id) orderMethod = normalizeMethod(codMethod.get(order.cod_settlement_id) ?? "cash");
-      rowFor(orderMethod).fromOrders += amount;
+      if (order.cod_settlement_id) {
+        rowFor(normalizeMethod(codMethod.get(order.cod_settlement_id) ?? "cash")).fromOrders += amount;
+      } else {
+        for (const share of shareByMethod(order.payment_method, splits.get(order.id), amount)) {
+          rowFor(normalizeMethod(share.method)).fromOrders += share.amount;
+        }
+      }
       addToBranch(order.branch_id, "received", amount);
       // Placed before the period but paid in it (e.g. last month's COD): it is money now, not this period's sales.
       if (order.order_date && order.order_date < fromDate) sources.ordersEarlier += amount;
@@ -393,7 +403,7 @@ export async function getMoneyOverview(
       })
       .filter(
         (row) =>
-          row.total > 0.005 ||
+          Math.abs(row.total) > 0.005 ||
           // A refund paid back to a vendor is a negative vendor payment, so this can be below zero.
           Math.abs(row.fromVendors) > 0.005 ||
           row.withdrawn > 0.005 ||
@@ -448,14 +458,14 @@ export async function getMoneyOverview(
           spent: t.spent,
           left: t.received - t.withdrawn - t.refunded - t.spent,
         }))
-        .filter((b) => b.received > 0.005 || b.withdrawn > 0.005 || b.refunded > 0.005 || b.spent > 0.005)
+        .filter((b) => Math.abs(b.received) > 0.005 || b.withdrawn > 0.005 || b.refunded > 0.005 || b.spent > 0.005)
         .sort((a, b) => b.received - a.received),
       byMethod,
       pending: {
         customerDue,
         codWithCourier,
         vendorDue,
-        total: customerDue + codWithCourier,
+        total: customerDue + codWithCourier + vendorDue,
       },
     };
   } catch (error) {
@@ -537,6 +547,8 @@ function loadPayments(
       .gte("payment_date", fromDate)
       .lte("payment_date", toDate);
     if (branchId) query = query.eq("branch_id", branchId);
+    // A returned item's value moved onto an old due is not money.
+    if (table === "customer_payments") query = query.neq("payment_method", EXCHANGE_CREDIT_METHOD);
     return query.order("id").range(from, to) as unknown as PromiseLike<{
       data: PaymentRow[] | null;
       error: { message: string } | null;

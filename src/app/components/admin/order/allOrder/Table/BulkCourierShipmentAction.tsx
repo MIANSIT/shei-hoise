@@ -15,6 +15,8 @@ import { useFeatureGate } from "@/lib/hook/useFeatureGate";
 import { useTranslation } from "@/lib/hook/useTranslation";
 import { useLocalNum } from "@/lib/hook/useLocalNum";
 import { buildShipmentItemDescription } from "@/lib/utils/shipmentItemDescription";
+import { physicalLines } from "@/lib/utils/bundleLines";
+import { getOrderOnlineStates } from "@/lib/queries/onlinePayment/owner";
 
 interface Props {
   selectedOrders: StoreOrder[];
@@ -191,15 +193,27 @@ const BulkCourierShipmentAction: React.FC<Props> = ({
       const recipientAddress =
         (order.shipping_address?.address_line_1 || order.shipping_address?.address || "") +
         (order.shipping_address?.city ? `, ${order.shipping_address.city}` : "");
-      const codAmount = order.payment_status === "paid" ? 0 : order.total_amount;
+      // Placed with online payment: not booked until it is confirmed, and any advance comes off what the courier collects.
+      const online = (await getOrderOnlineStates([order.id]))[order.id];
+      if (order.payment_status !== "paid" && online && ["waiting", "submitted", "not_found"].includes(online.status)) {
+        outcomes.push({ orderNumber: order.order_number, success: false, error: t.onlinePay.courierUnpaid });
+        setProgress(Math.round(((i + 1) / eligible.length) * 100));
+        continue;
+      }
+      // Money sent online comes off first, so a charge added after full payment is still collected.
+      const codAmount = online?.received
+        ? Math.max(0, order.total_amount - online.received)
+        : order.payment_status === "paid"
+          ? 0
+          : order.total_amount;
 
       // Sum of every line's quantity, not the number of distinct lines.
-      const itemQuantity = order.order_items?.reduce((sum, it) => sum + it.quantity, 0) || 1;
+      const itemQuantity = physicalLines(order.order_items ?? []).reduce((sum, it) => sum + it.quantity, 0) || 1;
       // Sum of (per-unit weight × quantity), clamped to Pathao's 0.5–10kg
       // range, falling back to 0.5 when nothing in the order has a
       // recorded weight yet — same default as the single-shipment panel.
       const calculatedWeight =
-        order.order_items?.reduce((sum, it) => sum + (it.weight ?? 0) * it.quantity, 0) || 0;
+        physicalLines(order.order_items ?? []).reduce((sum, it) => sum + (it.weight ?? 0) * it.quantity, 0) || 0;
       const itemWeight = calculatedWeight > 0 ? Math.min(10, Math.max(0.5, calculatedWeight)) : 0.5;
 
       try {

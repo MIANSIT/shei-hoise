@@ -1,7 +1,9 @@
 import { getStoreBySlugFull, type StoreFull } from "@/lib/queries/stores/getStoreBySlugFull";
+import { getStoreWhatsApp } from "@/lib/queries/stores/getStoreWhatsApp";
 import { getStoreSettings } from "@/lib/queries/stores/getStoreSettings";
 import { getFeaturedProducts } from "@/lib/queries/products/getFeaturedProducts";
 import { getActiveFlashSaleProducts } from "@/lib/queries/products/getActiveFlashSaleProducts";
+import { getBestSellerProducts } from "@/lib/queries/products/getBestSellerProducts";
 import { clientGetProducts } from "@/lib/queries/products/clientGetProducts";
 import { getStorefrontBundles } from "@/lib/queries/bundles/getStorefrontBundles";
 import { getActiveHeroSlides } from "@/lib/queries/storefront/heroSlides/getActiveHeroSlides";
@@ -10,6 +12,8 @@ import { getActivePromoBanners } from "@/lib/queries/storefront/promoBanners/get
 import { getCategoriesQuery } from "@/lib/queries/categories/getCategories";
 import { getStoreRatingSummary } from "@/lib/queries/storeReviews/getStoreRatingSummary";
 import { getStorefrontBrands } from "@/lib/queries/brands/getStorefrontBrands";
+import { supabase } from "@/lib/supabase";
+import { ProductStatus } from "@/lib/types/enums";
 import type { Product } from "@/lib/types/product";
 import type { Category } from "@/lib/types/category";
 import type { Coupon } from "@/lib/types/coupon";
@@ -20,11 +24,17 @@ import type { StoreSettings } from "@/lib/types/store/store";
 
 export interface StoreHomeData {
   store: StoreFull;
+  /** Number for the WhatsApp banner; null when the owner turned chat off or has no number. */
+  whatsappPhone: string | null;
   settings: StoreSettings | null;
   categories: Category[];
   brands: StorefrontBrand[];
   bundles: Product[];
+  /** All active bundles; the home section only previews the first few. */
+  bundleTotal: number;
   flashSaleProducts: Product[];
+  /** Top sellers of the last 90 days; empty when the store has too few sales to call any "best". */
+  bestSellerProducts: Product[];
   ratingSummary: { average: number; total: number };
   heroSlides: HeroSlide[];
   coupons: Coupon[];
@@ -44,18 +54,26 @@ export async function getStoreHomeData(storeSlug: string): Promise<StoreHomeData
   const store = await getStoreBySlugFull(storeSlug);
   if (!store) return null;
 
-  const [categories, brands, featured, bundles, settings, flashSaleProducts, ratingSummary, heroSlides, liveCoupons, promoBanners] =
+  const [categories, brands, featured, bundles, bundleCount, settings, flashSaleProducts, ratingSummary, heroSlides, liveCoupons, promoBanners, bestSellerProducts] =
     await Promise.all([
       getCategoriesQuery(store.id),
       getStorefrontBrands(storeSlug),
       getFeaturedProducts(storeSlug, 5),
       getStorefrontBundles(storeSlug, 4),
+      supabase
+        .from("products")
+        .select("id", { count: "exact", head: true })
+        .eq("store_id", store.id)
+        .eq("status", ProductStatus.ACTIVE)
+        .eq("product_type", "bundle"),
       getStoreSettings(store.id),
       getActiveFlashSaleProducts(storeSlug, 8),
       getStoreRatingSummary(store.id),
       getActiveHeroSlides(store.id),
       getStorefrontCoupons(store.id),
       getActivePromoBanners(store.id),
+      // A failed ranking must never take the home page down with it.
+      getBestSellerProducts(store.id, 8).catch((): Product[] => []),
     ]);
 
   // Explicitly newest — this block is the fallback for a store with no
@@ -66,13 +84,18 @@ export async function getStoreHomeData(storeSlug: string): Promise<StoreHomeData
       ? featured
       : (await clientGetProducts(storeSlug, 1, 5, undefined, undefined, "newest")).products;
 
+  const whatsapp = await getStoreWhatsApp(store.id, store.contact_phone);
+
   return {
     store,
+    whatsappPhone: whatsapp.phone,
     settings,
     categories: categories.data ?? [],
     brands,
     bundles,
+    bundleTotal: bundleCount.count ?? bundles.length,
     flashSaleProducts,
+    bestSellerProducts,
     ratingSummary,
     heroSlides,
     // The strip rotates through these — capped so a store with many coupons

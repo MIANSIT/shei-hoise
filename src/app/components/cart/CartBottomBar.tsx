@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useCartItems } from "@/lib/hook/useCartItems";
 import CartItemsList from "./CartItemList";
 import CartCheckoutLayout from "./CartCheckoutLayout";
@@ -22,7 +22,15 @@ export default function CartBottomBar({ isOpen, onClose }: CartBottomBarProps) {
   const router = useRouter();
 
   // Use the custom hook to get cart items with fresh data
-  const { items: cartItems, calculations, loading, error } = useCartItems(store_slug);
+  const { items: cartItems, calculations, loading: cartLoading, error } = useCartItems(store_slug);
+  // The saved cart is read from the phone before the first paint, so "loading" would differ from the server HTML.
+  // Show it only after hydration.
+  const hydrated = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
+  const loading = hydrated && cartLoading;
   
   // Get cart store functions for handling cart operations
   const { removeItem, updateQuantity, clearStoreCart } = useCartStore();
@@ -85,13 +93,13 @@ export default function CartBottomBar({ isOpen, onClose }: CartBottomBarProps) {
   return (
     <>
       <div
-        className={`fixed inset-0 bg-black/50 z-40 transition-opacity duration-300 lg:hidden ${
+        className={`fixed inset-0 bg-black/50 z-70 transition-opacity duration-300 lg:hidden ${
           isOpen ? "opacity-100" : "opacity-0 pointer-events-none"
         }`}
         onClick={onClose}
       />
       <div
-        className={`fixed bottom-0 left-0 right-0 bg-background text-foreground shadow-lg z-50 transition-transform duration-300 ease-in-out lg:hidden rounded-tl-2xl rounded-tr-2xl border-t border-border ${
+        className={`fixed bottom-0 left-0 right-0 bg-background text-foreground shadow-lg z-80 transition-transform duration-300 ease-in-out lg:hidden rounded-tl-2xl rounded-tr-2xl border-t border-border ${
           isOpen ? "translate-y-0" : "translate-y-full"
         }`}
       >
@@ -154,6 +162,8 @@ export default function CartBottomBar({ isOpen, onClose }: CartBottomBarProps) {
               subtotal={calculations.totalPrice}
               onCheckout={handleCheckout}
               buttonText={t.cart.proceedToCheckout}
+              storeSlug={store_slug}
+              lines={cartItems.map((i) => ({ productId: i.productId, amount: i.displayPrice * i.quantity }))}
             />
           )}
         </div>

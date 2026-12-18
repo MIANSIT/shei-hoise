@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { HoverPrefetchLink } from "@/app/components/common/HoverPrefetchLink";
 import { useRouter } from "next/navigation";
 import { Search, X, Loader2 } from "lucide-react";
 import { clientGetProducts } from "@/lib/queries/products/clientGetProducts";
@@ -190,7 +190,7 @@ export function HeaderSearch({ storeSlug, className = "", onExpandedChange }: He
                 {results.map((product) => {
                   const thumb = getThumb(product);
                   return (
-                    <Link
+                    <HoverPrefetchLink
                       key={product.id}
                       href={`/${storeSlug}/product/${product.slug}`}
                       onClick={() => setOpen(false)}
@@ -206,7 +206,7 @@ export function HeaderSearch({ storeSlug, className = "", onExpandedChange }: He
                         <p className="text-sm font-medium text-foreground truncate">{product.name}</p>
                         <p className="text-xs text-muted-foreground">{formatPrice(product)}</p>
                       </div>
-                    </Link>
+                    </HoverPrefetchLink>
                   );
                 })}
               </div>

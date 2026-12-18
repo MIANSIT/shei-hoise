@@ -1,4 +1,8 @@
+import { groupBundleLines } from "@/lib/utils/bundleLines";
+
 interface ShipmentItem {
+  id?: string;
+  parent_order_item_id?: string | null;
   product_name: string;
   quantity: number;
   variant_details?: { variant_name?: string | null } | null;
@@ -15,10 +19,12 @@ const MAX_LENGTH = 250;
  */
 export function buildShipmentItemDescription(items: ShipmentItem[] | null | undefined): string | undefined {
   if (!items?.length) return undefined;
-  const text = items
-    .map((item) => {
+  // A bundle reads as one entry with its contents, not as extra items of its own.
+  const text = groupBundleLines(items)
+    .map(({ item, parts }) => {
       const variant = item.variant_details?.variant_name ? ` (${item.variant_details.variant_name})` : "";
-      return `${item.product_name}${variant} x${item.quantity}`;
+      const contents = parts.length ? ` [${parts.map((p) => `${p.product_name} x${p.quantity}`).join(", ")}]` : "";
+      return `${item.product_name}${variant}${contents} x${item.quantity}`;
     })
     .join(", ");
   return text.length > MAX_LENGTH ? `${text.slice(0, MAX_LENGTH - 1)}…` : text;
