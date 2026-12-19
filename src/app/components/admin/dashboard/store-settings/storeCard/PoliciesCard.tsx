@@ -238,8 +238,8 @@ export function PoliciesCard({
 
   return (
     <>
-      <Card className="border-0 shadow-sm bg-card ring-1 ring-border/60 overflow-hidden">
-        <CardHeader className="px-5 py-4 border-b border-border bg-muted/20">
+      <Card className="gap-0 border-0 py-0 shadow-sm bg-card ring-1 ring-border/60 overflow-hidden">
+        <CardHeader className="px-5 py-4 pb-4! border-b border-border bg-muted/20">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="h-8 w-8 rounded-xl bg-muted/60 flex items-center justify-center">

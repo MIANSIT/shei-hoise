@@ -2,11 +2,13 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ShippingFees, StoreSettings } from "@/lib/types/store/store";
 import { CURRENCY_ICONS, Currency } from "@/lib/types/enums";
 import { Package, Clock, ArrowUpRight, Truck, EyeOff } from "lucide-react";
 import { useTranslation } from "@/lib/hook/useTranslation";
+import { useLocalNum } from "@/lib/hook/useLocalNum";
 
 export function ShippingFeesCard({
   fees,
@@ -18,10 +20,14 @@ export function ShippingFeesCard({
   const currencyIcon = CURRENCY_ICONS[settings.currency as Currency];
   const hasFees = fees && fees.length > 0;
   const t = useTranslation();
+  const n = useLocalNum();
+  const [showHidden, setShowHidden] = useState(false);
+  const hiddenCount = fees?.filter((fee) => fee.customer_view === false).length ?? 0;
+  const shownFees = fees?.filter((fee) => showHidden || fee.customer_view !== false) ?? [];
 
   return (
-    <Card className="border-0 shadow-sm bg-card ring-1 ring-border/60 overflow-hidden">
-      <CardHeader className="px-5 py-4 border-b border-border bg-muted/20">
+    <Card className="gap-0 border-0 py-0 shadow-sm bg-card ring-1 ring-border/60 overflow-hidden">
+      <CardHeader className="px-5 py-4 pb-4! border-b border-border bg-muted/20">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="h-8 w-8 rounded-xl bg-muted/60 flex items-center justify-center">
@@ -33,7 +39,7 @@ export function ShippingFeesCard({
               </CardTitle>
               <p className="text-sm text-muted-foreground mt-0.5">
                 {hasFees
-                  ? `${fees.length} ${fees.length !== 1 ? t.admin.storeMgmtShippingMethods : t.admin.storeMgmtShippingMethod} ${t.admin.storeMgmtShippingConfigured}`
+                  ? `${n(fees.length - hiddenCount)} ${t.admin.storeMgmtShippingActive}${hiddenCount > 0 ? ` · ${n(hiddenCount)} ${t.admin.storeMgmtShippingHidden}` : ""}`
                   : t.admin.storeMgmtShippingNone}
               </p>
             </div>
@@ -52,7 +58,7 @@ export function ShippingFeesCard({
       {hasFees ? (
         <CardContent className="p-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {fees.map((fee, index) => (
+            {shownFees.map((fee, index) => (
               <div
                 key={index}
                 className={`relative rounded-xl border p-4 transition-all duration-200 hover:shadow-sm ${
@@ -104,6 +110,16 @@ export function ShippingFeesCard({
               </div>
             ))}
           </div>
+          {hiddenCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowHidden((v) => !v)}
+              aria-expanded={showHidden}
+              className="mt-3 text-sm font-semibold text-primary underline"
+            >
+              {showHidden ? t.admin.storeMgmtShippingHideHidden : t.admin.storeMgmtShippingShowHidden}
+            </button>
+          )}
         </CardContent>
       ) : (
         <div className="px-5 py-10 flex flex-col items-center justify-center gap-3 text-center">

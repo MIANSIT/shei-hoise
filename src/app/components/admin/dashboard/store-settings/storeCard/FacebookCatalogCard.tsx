@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Copy, Check } from "lucide-react";
+import { Copy, Check, ChevronDown } from "lucide-react";
 import { useTranslation } from "@/lib/hook/useTranslation";
 
 interface FacebookCatalogCardProps {
@@ -11,6 +11,7 @@ interface FacebookCatalogCardProps {
 
 export function FacebookCatalogCard({ storeSlug }: FacebookCatalogCardProps) {
   const [copied, setCopied] = useState(false);
+  const [open, setOpen] = useState(false);
   const t = useTranslation();
 
   const feedUrl =
@@ -29,16 +30,29 @@ export function FacebookCatalogCard({ storeSlug }: FacebookCatalogCardProps) {
   };
 
   return (
-    <Card className="border-0 shadow-sm bg-card ring-1 ring-border/60 overflow-hidden">
-      <CardHeader className="px-5 py-4 border-b border-border bg-muted/20">
-        <CardTitle className="text-base font-semibold text-foreground">
-          {t.admin.storeMgmtCatalogTitle}
-        </CardTitle>
-        <p className="text-sm text-muted-foreground mt-0.5">
-          {t.admin.storeMgmtCatalogDesc}
-        </p>
+    <Card className="gap-0 border-0 py-0 shadow-sm bg-card ring-1 ring-border/60 overflow-hidden">
+      <CardHeader className="px-5 py-4 pb-4! border-b border-border bg-muted/20">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className="flex w-full items-center gap-3 text-left"
+        >
+          <span className="min-w-0 flex-1">
+            <CardTitle className="text-base font-semibold text-foreground">
+              {t.admin.storeMgmtCatalogTitle}
+            </CardTitle>
+            <span className="mt-0.5 block text-sm text-muted-foreground">
+              {t.admin.storeMgmtCatalogDesc}
+            </span>
+          </span>
+          <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
+            {t.admin.storeMgmtFeedReady}
+          </span>
+          <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+        </button>
       </CardHeader>
-      <CardContent className="p-5 space-y-4">
+      <CardContent className="p-5 space-y-4" hidden={!open}>
         <div>
           <label className="text-xs font-medium text-muted-foreground">
             {t.admin.storeMgmtCatalogFeedUrl}

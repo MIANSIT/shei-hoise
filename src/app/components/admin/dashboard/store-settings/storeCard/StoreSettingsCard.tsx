@@ -4,7 +4,7 @@
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Pencil, X, Check, Info, Lock, Send } from "lucide-react";
+import { Pencil, X, Check, Info, Lock, Send, ChevronDown } from "lucide-react";
 import type {
   StoreSettings,
   UpdatedStoreSettings,
@@ -145,26 +145,20 @@ function SettingRow({
   );
 }
 
-function GroupHeading({ title, desc }: { title: string; desc: string }) {
-  return (
-    <div className="px-3 pt-3 pb-1">
-      <p className="text-[11px] font-bold uppercase tracking-wider text-primary">
-        {title}
-      </p>
-      <p className="text-xs text-muted-foreground mt-0.5">{desc}</p>
-    </div>
-  );
-}
-
 interface StoreSettingsCardProps {
   settings: StoreSettings;
   onUpdate?: (updatedSettings: UpdatedStoreSettings) => Promise<void>;
+  /** "orders" = currency, tax and delivery rules. "tracking" = Facebook Pixel and Conversion API. */
+  section: "orders" | "tracking";
 }
 
 export function StoreSettingsCard({
   settings,
   onUpdate,
+  section,
 }: StoreSettingsCardProps) {
+  const isTracking = section === "tracking";
+  const [open, setOpen] = useState(true);
   const [editing, setEditing] = useState(false);
   const [formData, setFormData] = useState({ ...settings });
   const [loading, setLoading] = useState(false);
@@ -222,8 +216,18 @@ export function StoreSettingsCard({
     if (onUpdate) {
       try {
         setLoading(true);
-        const payload: UpdatedStoreSettings = { ...formData, facebook_test_event_code: testEventCode || null };
-        if (newCapiToken.trim()) {
+        // Each section saves only its own fields, so one card can never overwrite the other's.
+        const payload: UpdatedStoreSettings = isTracking
+          ? { facebook_pixel_id: formData.facebook_pixel_id, facebook_test_event_code: testEventCode || null }
+          : {
+              currency: formData.currency,
+              tax_rate: formData.tax_rate,
+              min_order_amount: formData.min_order_amount,
+              processing_time_days: formData.processing_time_days,
+              return_policy_days: formData.return_policy_days,
+              free_shipping_threshold: formData.free_shipping_threshold,
+            };
+        if (isTracking && newCapiToken.trim()) {
           payload.facebook_capi_access_token = newCapiToken.trim();
         }
         await onUpdate(payload);
@@ -250,17 +254,23 @@ export function StoreSettingsCard({
   const currencyIcon = CURRENCY_ICONS[formData.currency as Currency] ?? "";
 
   return (
-    <Card className="border-0 shadow-sm bg-card ring-1 ring-border/60 overflow-hidden">
-      <CardHeader className="px-5 py-4 border-b border-border bg-muted/20">
+    <Card className="gap-0 border-0 py-0 shadow-sm bg-card ring-1 ring-border/60 overflow-hidden">
+      <CardHeader className="px-5 py-4 pb-4! border-b border-border bg-muted/20">
         <div className="flex items-center justify-between gap-3">
           <div>
             <CardTitle className="text-base font-semibold text-foreground">
-              {t.admin.storeMgmtSettings}
+              {isTracking ? t.admin.storeMgmtGroupTracking : t.admin.storeMgmtSettings}
             </CardTitle>
             <p className="text-sm text-muted-foreground mt-0.5">
-              {t.admin.storeMgmtSettingsDesc}
+              {isTracking ? t.admin.storeMgmtGroupTrackingDesc : t.admin.storeMgmtSettingsDesc}
             </p>
           </div>
+          <div className="flex shrink-0 items-center gap-2">
+          {isTracking && formData.facebook_pixel_id && (
+            <span className="rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-medium text-emerald-700">
+              {t.googleTag.connected}
+            </span>
+          )}
           {editing ? (
             <div className="flex items-center gap-2">
               <Button
@@ -295,15 +305,25 @@ export function StoreSettingsCard({
               {t.admin.storeMgmtEdit}
             </Button>
           )}
+          {isTracking && (
+            <button
+              type="button"
+              onClick={() => setOpen((v) => !v)}
+              aria-expanded={open}
+              aria-label={t.admin.storeMgmtGroupTracking}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"
+            >
+              <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+            </button>
+          )}
+          </div>
         </div>
       </CardHeader>
 
-      <CardContent className="p-2.5">
+      <CardContent className="p-2.5" hidden={!open}>
         <div className="space-y-0">
-          <GroupHeading
-            title={t.admin.storeMgmtGroupOrders}
-            desc={t.admin.storeMgmtGroupOrdersDesc}
-          />
+          {!isTracking && (
+            <>
           <SettingRow
             label={t.admin.storeMgmtCurrency}
             value={formData.currency}
@@ -372,12 +392,10 @@ export function StoreSettingsCard({
               handleChange("free_shipping_threshold", Number(val))
             }
           />
-          <div id="tracking" className="scroll-mt-20 mt-2 border-t border-border/60">
-            <GroupHeading
-              title={t.admin.storeMgmtGroupTracking}
-              desc={t.admin.storeMgmtGroupTrackingDesc}
-            />
-          </div>
+            </>
+          )}
+          {isTracking && (
+            <>
           <SettingRow
             label={t.admin.storeMgmtFbPixel}
             value={formData.facebook_pixel_id ?? ""}
@@ -450,6 +468,8 @@ export function StoreSettingsCard({
                 locked
                 lockedMessage={t.admin.storeMgmtCapiLocked}
               />
+            </>
+          )}
             </>
           )}
         </div>

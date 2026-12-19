@@ -15,7 +15,7 @@ import { GoogleTagCard } from "@/app/components/admin/dashboard/store-settings/s
 import { ShippingFeesCard } from "@/app/components/admin/dashboard/store-settings/storeCard/ShippingFeesCard";
 import { PoliciesCard } from "@/app/components/admin/dashboard/store-settings/storeCard/PoliciesCard";
 import { SheiSkeleton } from "@/app/components/ui/shei-skeleton";
-import { Store, Info, Settings, Truck, Shield, Facebook, Activity, MessageCircle, BarChart3 } from "lucide-react";
+import { Store, Megaphone, Truck } from "lucide-react";
 
 import type {
   StoreData,
@@ -24,6 +24,27 @@ import type {
   UpdatedStoreSettings,
 } from "@/lib/types/store/store";
 import { useTranslation } from "@/lib/hook/useTranslation";
+
+type TabId = "store" | "marketing" | "delivery";
+
+/** Which tab holds each section id, so links such as #google-analytics open the right tab. */
+const TAB_OF_SECTION: Readonly<Record<string, TabId>> = {
+  "store-info": "store",
+  "store-settings": "store",
+  "whatsapp-chat": "store",
+  "invoice-options": "store",
+  "google-analytics": "marketing",
+  tracking: "marketing",
+  "facebook-catalog": "marketing",
+  shipping: "delivery",
+  policies: "delivery",
+};
+
+const FIRST_SECTION: Readonly<Record<TabId, string>> = {
+  store: "store-info",
+  marketing: "google-analytics",
+  delivery: "shipping",
+};
 
 export default function StorePage() {
   const { storeId, loading: userLoading } = useCurrentUser();
@@ -47,6 +68,29 @@ export default function StorePage() {
   useEffect(() => {
     if (settings) setLocalSettings(settings);
   }, [settings]);
+
+  const [tab, setTab] = useState<TabId>("store");
+  const ready = Boolean(store && localSettings);
+
+  useEffect(() => {
+    if (!ready) return;
+    const openFromHash = () => {
+      const section = window.location.hash.slice(1);
+      const target = TAB_OF_SECTION[section];
+      if (!target) return;
+      setTab(target);
+      requestAnimationFrame(() => document.getElementById(section)?.scrollIntoView());
+    };
+    openFromHash();
+    window.addEventListener("hashchange", openFromHash);
+    return () => window.removeEventListener("hashchange", openFromHash);
+  }, [ready]);
+
+  const selectTab = (next: TabId) => {
+    setTab(next);
+    // Keeps the same tab after a reload.
+    window.history.replaceState(null, "", `#${FIRST_SECTION[next]}`);
+  };
 
   const handleUpdateStore = async (
     storeData: UpdatedStoreData = {},
@@ -80,6 +124,9 @@ export default function StorePage() {
     // Use updated store if returned, otherwise keep current store state
     const resultStore = updated.store ?? store!;
     setStore(resultStore);
+
+    // A rejected settings save comes back as null: fail loudly, so the card never says "saved".
+    if (settingsData && !updated.settings) throw new Error("Failed to update store settings");
 
     if (updated.settings) setLocalSettings(updated.settings);
 
@@ -123,15 +170,10 @@ export default function StorePage() {
 
   if (!store) return <div>{t.admin.storeNotFoundDB}</div>;
 
-  const navItems = [
-    { id: "store-info", label: t.admin.storeMgmtNavInfo, icon: <Info className="h-3.5 w-3.5" /> },
-    { id: "store-settings", label: t.admin.storeMgmtNavSettings, icon: <Settings className="h-3.5 w-3.5" /> },
-    { id: "tracking", label: t.admin.storeMgmtNavTracking, icon: <Activity className="h-3.5 w-3.5" /> },
-    { id: "whatsapp-chat", label: t.admin.storeMgmtNavWhatsapp, icon: <MessageCircle className="h-3.5 w-3.5" /> },
-    { id: "facebook-catalog", label: t.admin.storeMgmtNavFacebook, icon: <Facebook className="h-3.5 w-3.5" /> },
-    { id: "google-analytics", label: t.googleTag.navLabel, icon: <BarChart3 className="h-3.5 w-3.5" /> },
-    { id: "shipping", label: t.admin.storeMgmtNavShipping, icon: <Truck className="h-3.5 w-3.5" /> },
-    { id: "policies", label: t.admin.storeMgmtNavPolicies, icon: <Shield className="h-3.5 w-3.5" /> },
+  const tabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
+    { id: "store", label: t.admin.storeMgmtTabStore, icon: <Store className="h-4 w-4" aria-hidden="true" /> },
+    { id: "marketing", label: t.admin.storeMgmtTabMarketing, icon: <Megaphone className="h-4 w-4" aria-hidden="true" /> },
+    { id: "delivery", label: t.admin.storeMgmtTabDelivery, icon: <Truck className="h-4 w-4" aria-hidden="true" /> },
   ];
 
   return (
@@ -158,87 +200,117 @@ export default function StorePage() {
         }
       />
 
-      {/* Sticky section navigation */}
-      <div className="sticky top-0 z-20 bg-background/80 backdrop-blur-md border border-border/60 rounded-xl shadow-sm">
-        <nav className="flex items-center gap-1.5 px-3 py-2.5 overflow-x-auto scrollbar-none">
-          <span className="text-[10px] font-bold uppercase tracking-widest text-chart-2 shrink-0 pr-3 mr-0.5">
-            {t.admin.storeMgmtNavHeader}
-          </span>
-          {navItems.map(({ id, label, icon }) => (
-            <a
+      <div className="sticky top-0 z-20 bg-background/90 backdrop-blur-md py-2">
+        <div role="tablist" className="flex gap-1.5 overflow-x-auto scrollbar-none">
+          {tabs.map(({ id, label, icon }) => (
+            <button
               key={id}
-              href={`#${id}`}
-              className="flex items-center gap-1.5 rounded-full border border-transparent px-3 py-1.5 text-xs font-medium text-muted-foreground hover:border-chart-2/30 hover:bg-chart-2/10 hover:text-chart-2 transition-all whitespace-nowrap shrink-0"
+              type="button"
+              role="tab"
+              id={`tab-${id}`}
+              aria-selected={tab === id}
+              aria-controls={`panel-${id}`}
+              onClick={() => selectTab(id)}
+              className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
+                tab === id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+              }`}
             >
               {icon}
               {label}
-            </a>
+            </button>
           ))}
-        </nav>
+        </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <div id="store-info" className="space-y-5">
-          <StoreInfoCard
-            store={store}
-            onUpdate={async (data) => {
-              await handleUpdateStore(data);
-            }}
-          />
-          <div id="whatsapp-chat" className="scroll-mt-20">
-            <WhatsAppChatCard />
+      {/* Panels stay mounted so half-typed forms survive a tab change. */}
+      <div role="tabpanel" id="panel-store" aria-labelledby="tab-store" hidden={tab !== "store"}>
+        <div className="grid items-start gap-5 lg:grid-cols-2">
+          <div className="space-y-5">
+            <div id="store-info" className="scroll-mt-20">
+              <StoreInfoCard
+                store={store}
+                onUpdate={async (data) => {
+                  await handleUpdateStore(data);
+                }}
+              />
+            </div>
+            <div id="invoice-options" className="scroll-mt-20">
+              <InvoiceOptionsCard />
+            </div>
           </div>
-          <div id="invoice-options" className="scroll-mt-20">
-            <InvoiceOptionsCard />
+          <div className="space-y-5">
+            {localSettings && (
+              <div id="store-settings" className="scroll-mt-20">
+                <StoreSettingsCard
+                  section="orders"
+                  settings={localSettings}
+                  onUpdate={async (updatedSettings) => {
+                    await handleUpdateStore({}, updatedSettings);
+                  }}
+                />
+              </div>
+            )}
+            <div id="whatsapp-chat" className="scroll-mt-20">
+              <WhatsAppChatCard />
+            </div>
           </div>
         </div>
-        {settings && (
-          <div id="store-settings" className="space-y-5">
-            <StoreSettingsCard
-              settings={settings}
-              onUpdate={async (updatedSettings) => {
-                await handleUpdateStore({}, updatedSettings);
-              }}
-            />
+      </div>
+
+      <div role="tabpanel" id="panel-marketing" aria-labelledby="tab-marketing" hidden={tab !== "marketing"}>
+        <div className="grid items-start gap-5 lg:grid-cols-2">
+          <div id="google-analytics" className="scroll-mt-20">
+            <GoogleTagCard storeSlug={store.store_slug} />
+          </div>
+          <div className="space-y-5">
+            {localSettings && (
+              <div id="tracking" className="scroll-mt-20">
+                <StoreSettingsCard
+                  section="tracking"
+                  settings={localSettings}
+                  onUpdate={async (updatedSettings) => {
+                    await handleUpdateStore({}, updatedSettings);
+                  }}
+                />
+              </div>
+            )}
             <div id="facebook-catalog" className="scroll-mt-20">
               <FacebookCatalogCard storeSlug={store.store_slug} />
             </div>
-            <div id="google-analytics" className="scroll-mt-20">
-              <GoogleTagCard storeSlug={store.store_slug} />
+          </div>
+        </div>
+      </div>
+
+      <div role="tabpanel" id="panel-delivery" aria-labelledby="tab-delivery" hidden={tab !== "delivery"}>
+        {settings && localSettings && (
+          <div className="space-y-5">
+            <div id="shipping" className="scroll-mt-20">
+              <ShippingFeesCard fees={settings.shipping_fees} settings={settings} />
+            </div>
+            <div id="policies" className="scroll-mt-20">
+              <PoliciesCard
+                settings={localSettings}
+                onUpdatePolicy={async (type, content) => {
+                  const payload: UpdatedStoreSettings =
+                    type === "terms"
+                      ? { terms_and_conditions: content }
+                      : { privacy_policy: content };
+                  await handleUpdateStore({}, payload);
+                  setLocalSettings((prev) => (prev ? { ...prev, ...payload } : prev));
+                }}
+                onRemovePolicy={async (type) => {
+                  const payload: UpdatedStoreSettings =
+                    type === "terms"
+                      ? { terms_and_conditions: null }
+                      : { privacy_policy: null };
+                  await handleUpdateStore({}, payload);
+                  setLocalSettings((prev) => (prev ? { ...prev, ...payload } : prev));
+                }}
+              />
             </div>
           </div>
         )}
       </div>
-
-      {settings && (
-        <div id="shipping">
-          <ShippingFeesCard fees={settings.shipping_fees} settings={settings} />
-        </div>
-      )}
-
-      {settings && (
-        <div id="policies">
-          <PoliciesCard
-            settings={localSettings!}
-            onUpdatePolicy={async (type, content) => {
-              const payload: UpdatedStoreSettings =
-                type === "terms"
-                  ? { terms_and_conditions: content }
-                  : { privacy_policy: content };
-              await handleUpdateStore({}, payload);
-              setLocalSettings((prev) => (prev ? { ...prev, ...payload } : prev));
-            }}
-            onRemovePolicy={async (type) => {
-              const payload: UpdatedStoreSettings =
-                type === "terms"
-                  ? { terms_and_conditions: null }
-                  : { privacy_policy: null };
-              await handleUpdateStore({}, payload);
-              setLocalSettings((prev) => (prev ? { ...prev, ...payload } : prev));
-            }}
-          />
-        </div>
-      )}
     </div>
   );
 }
