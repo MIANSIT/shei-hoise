@@ -59,7 +59,7 @@ export function InvoiceOptionsCard() {
           </div>
         </div>
       </CardHeader>
-      <CardContent className="space-y-4 p-5">
+      <CardContent className="space-y-3 p-4">
         <div>
           <label className="flex items-center justify-between gap-3 text-sm font-medium text-foreground">
             {t.admin.invoicePreviousDueToggle}

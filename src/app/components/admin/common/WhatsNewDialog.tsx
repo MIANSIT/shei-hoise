@@ -70,7 +70,11 @@ export function WhatsNewDialog() {
   const finish = (href?: string) => {
     setOpen(false);
     markUpdatesSeen(pending.map((update) => update.id)).catch(() => {});
-    if (href) router.push(href);
+    if (!href) return;
+    const [path, hash] = href.split("#");
+    // Already on that page: set the hash directly, so the page hears it and opens the right tab.
+    if (hash && window.location.pathname === path) window.location.hash = hash;
+    else router.push(href);
   };
 
   if (pending.length === 0) return null;
