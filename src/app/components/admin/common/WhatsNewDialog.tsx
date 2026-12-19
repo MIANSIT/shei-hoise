@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { MapPin, Sparkles, Wallet } from "lucide-react";
+import { BarChart3, MapPin, Sparkles, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { getUnseenUpdates, markUpdatesSeen, type PendingUpdate } from "@/lib/queries/whatsNew/updates";
@@ -31,6 +31,15 @@ function copyFor(id: WhatsNewId, w: Words): NoteCopy {
         where: w.onlinePayment.where,
         icon: <Wallet className="h-6 w-6" />,
         chip: "bg-pink-100 text-pink-700",
+      };
+    case "googleTag":
+      return {
+        title: w.googleTag.title,
+        body: w.googleTag.body,
+        steps: [w.googleTag.step1, w.googleTag.step2, w.googleTag.step3],
+        where: w.googleTag.where,
+        icon: <BarChart3 className="h-6 w-6" />,
+        chip: "bg-amber-100 text-amber-700",
       };
   }
 }

@@ -6,6 +6,7 @@ export const revalidate = 300; // cache store layout for 5 minutes on Vercel CDN
 import StoreHeader from "@/app/components/common/StoreHeader";
 import StoreFooter from "@/app/components/common/storeFooter/StoreFooter";
 import { FacebookPixelScript } from "@/app/components/common/FacebookPixelScript";
+import { GoogleTagScript } from "@/app/components/common/GoogleTagScript";
 import { StoreOffline } from "@/app/components/common/StoreOffline";
 import { footerContent } from "@/lib/store/footerContent";
 import { getStoreBySlugFull } from "@/lib/queries/stores/getStoreBySlugFull";
@@ -178,6 +179,13 @@ export default async function StoreLayout({
       {themeCss && <style dangerouslySetInnerHTML={{ __html: themeCss }} />}
       {storeData.facebook_pixel_id && (
         <FacebookPixelScript pixelId={storeData.facebook_pixel_id} storeSlug={store_slug} />
+      )}
+      {storeData.google_tag && (
+        <GoogleTagScript
+          analyticsId={storeData.google_tag.analyticsId}
+          adsId={storeData.google_tag.adsId}
+          adsPurchaseLabel={storeData.google_tag.adsPurchaseLabel}
+        />
       )}
       {showAnnouncement && (
         <AnnouncementBar

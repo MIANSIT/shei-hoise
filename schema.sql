@@ -1131,6 +1131,12 @@ CREATE TABLE IF NOT EXISTS "public"."store_settings" (
     "facebook_test_event_code" character varying,
     "facebook_ad_account_id" character varying,
     "facebook_ads_access_token" "text",
+    "google_analytics_id" character varying(32),
+    "google_ads_id" character varying(32),
+    "google_ads_purchase_label" character varying(64),
+    CONSTRAINT "store_settings_google_analytics_id_format" CHECK ((("google_analytics_id" IS NULL) OR (("google_analytics_id")::"text" ~ '^(G|GT)-[A-Z0-9]{4,20}$'::"text"))),
+    CONSTRAINT "store_settings_google_ads_id_format" CHECK ((("google_ads_id" IS NULL) OR (("google_ads_id")::"text" ~ '^AW-[0-9]{6,15}$'::"text"))),
+    CONSTRAINT "store_settings_google_ads_purchase_label_format" CHECK ((("google_ads_purchase_label" IS NULL) OR (("google_ads_purchase_label")::"text" ~ '^[A-Za-z0-9_-]{4,64}$'::"text"))),
     "delivery_couriers" "jsonb" DEFAULT '[{"id":"pathao","name":"Pathao","type":"pathao","deletable":false,"created_at":"2026-01-01T00:00:00.000Z"},{"id":"steadfast","name":"Steadfast","type":"steadfast","deletable":false,"created_at":"2026-01-01T00:00:00.000Z"},{"id":"paperfly","name":"Paperfly","type":"paperfly","deletable":false,"created_at":"2026-10-08T00:00:00.000Z"},{"id":"shop","name":"Shop / From Shop","type":"shop","deletable":false,"created_at":"2026-09-01T00:00:00.000Z"}]'::"jsonb"
 );
 
