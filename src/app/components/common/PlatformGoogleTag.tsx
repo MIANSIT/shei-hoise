@@ -3,7 +3,7 @@
 import Script from "next/script";
 import { usePathname } from "next/navigation";
 
-const PLATFORM_TAG_ID = "GT-TXB8WH4D";
+const PLATFORM_TAG_ID = "G-HKCNM7ZZPS";
 
 /**
  * Top-level folders of src/app that are Shei Hoise's own pages. Any other first path segment is a
