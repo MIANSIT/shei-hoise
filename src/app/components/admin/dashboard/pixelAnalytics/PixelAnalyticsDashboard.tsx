@@ -315,7 +315,7 @@ function CapiConnectPrompt({ t }: { t: ReturnType<typeof useTranslation> }) {
         <p className="text-xs text-muted-foreground mt-0.5">{t.admin.pixelCapiConnectPromptDesc}</p>
       </div>
       <Link
-        href="/dashboard/store-management#store-settings"
+        href="/dashboard/store-management#tracking"
         className="shrink-0 inline-flex items-center gap-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold px-4 py-2 rounded-lg transition-colors"
       >
         {t.admin.pixelCapiConnectPromptCta} <ArrowRight className="w-3 h-3" />
@@ -665,7 +665,7 @@ export default function PixelAnalyticsDashboard({ storeId, pixelId }: Props) {
           />
           <StatusChip label={t.admin.pixelHealthCatalog} state="good" text={t.admin.pixelHealthCatalogAvailable} />
           <Link
-            href="/dashboard/store-management#store-settings"
+            href="/dashboard/store-management#tracking"
             className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1 ml-auto"
           >
             {t.admin.pixelHealthCatalogCta} <ArrowRight className="w-3 h-3" />

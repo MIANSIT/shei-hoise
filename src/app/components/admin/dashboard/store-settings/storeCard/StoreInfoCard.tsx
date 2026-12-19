@@ -16,6 +16,7 @@ import {
   X,
   Check,
   AlignLeft,
+  ChevronDown,
 } from "lucide-react";
 import type { StoreData, UpdatedStoreData } from "@/lib/types/store/store";
 import { useSheiNotification } from "@/lib/hook/useSheiNotification";
@@ -31,6 +32,8 @@ interface InfoItemProps {
   onCopy?: () => void;
   multiline?: boolean;
   placeholder?: string;
+  /** Shows long text cut to two lines with a "Read more" button. */
+  clamp?: boolean;
 }
 
 function InfoItem({
@@ -42,7 +45,11 @@ function InfoItem({
   onCopy,
   multiline = false,
   placeholder,
+  clamp = false,
 }: InfoItemProps) {
+  const t = useTranslation();
+  const [expanded, setExpanded] = useState(false);
+  const long = clamp && (value?.length ?? 0) > 140;
   return (
     <div className="group flex items-start gap-3 py-3.5 px-3 rounded-xl hover:bg-muted/30 transition-colors duration-150">
       <div className="mt-0.5 h-8 w-8 shrink-0 rounded-lg bg-muted/60 flex items-center justify-center text-muted-foreground">
@@ -72,7 +79,7 @@ function InfoItem({
           )
         ) : (
           <p
-            className={`text-sm wrap-break-word whitespace-pre-wrap ${
+            className={`text-sm wrap-break-word whitespace-pre-wrap ${long && !expanded ? "line-clamp-2" : ""} ${
               value
                 ? "text-foreground font-medium"
                 : "text-muted-foreground italic"
@@ -80,6 +87,16 @@ function InfoItem({
           >
             {value || `No ${label.toLowerCase()} added`}
           </p>
+        )}
+        {!editing && long && (
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            aria-expanded={expanded}
+            className="mt-1 text-xs font-semibold text-primary underline"
+          >
+            {expanded ? t.admin.storeMgmtShowLess : t.admin.storeMgmtReadMore}
+          </button>
         )}
       </div>
       {!editing && onCopy && value && (
@@ -153,8 +170,8 @@ export function StoreInfoCard({ store, onUpdate }: StoreInfoCardProps) {
   };
 
   return (
-    <Card className="border-0 shadow-sm bg-card ring-1 ring-border/60 overflow-hidden">
-      <CardHeader className="px-5 py-4 border-b border-border bg-muted/20">
+    <Card className="gap-0 border-0 py-0 shadow-sm bg-card ring-1 ring-border/60 overflow-hidden">
+      <CardHeader className="px-5 py-4 pb-4! border-b border-border bg-muted/20">
         <div className="flex items-center justify-between gap-3">
           <div>
             <CardTitle className="text-base font-semibold text-foreground">
@@ -228,6 +245,7 @@ export function StoreInfoCard({ store, onUpdate }: StoreInfoCardProps) {
             editing={editing}
             onChange={(v) => handleChange("description", v)}
             multiline
+            clamp
             placeholder="Tell customers what your store is about..."
           />
 
@@ -262,8 +280,13 @@ export function StoreInfoCard({ store, onUpdate }: StoreInfoCardProps) {
             placeholder="123 Business St, City, State, Country"
           />
 
-          {/* Divider before legal/tax fields */}
+          {/* Legal/tax fields, folded until needed */}
           <div className="mx-3 border-t border-border/40 my-1" />
+          <details className="group/biz" open={editing || undefined}>
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-3 text-sm font-semibold text-foreground [&::-webkit-details-marker]:hidden">
+              {t.admin.storeMgmtBizDetails}
+              <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open/biz:rotate-180" aria-hidden="true" />
+            </summary>
 
           <InfoItem
             icon={<CreditCard className="h-4 w-4" />}
@@ -283,6 +306,7 @@ export function StoreInfoCard({ store, onUpdate }: StoreInfoCardProps) {
             onCopy={() => copyToClipboard(formData.business_license, "License")}
             placeholder="License number"
           />
+          </details>
         </div>
       </CardContent>
 

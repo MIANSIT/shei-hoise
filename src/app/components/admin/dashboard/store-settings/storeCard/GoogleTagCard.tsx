@@ -35,6 +35,8 @@ export function GoogleTagCard({ storeSlug }: GoogleTagCardProps) {
   const [saving, setSaving] = useState(false);
   const [shopUrl, setShopUrl] = useState(`/${storeSlug}`);
   const [copied, setCopied] = useState(false);
+  const [open, setOpen] = useState(true);
+  const [adsOpen, setAdsOpen] = useState(false);
 
   useEffect(() => {
     setShopUrl(`${window.location.origin}/${storeSlug}`);
@@ -49,6 +51,7 @@ export function GoogleTagCard({ storeSlug }: GoogleTagCardProps) {
         setAdsId(res.data.adsId);
         setAdsLabel(res.data.adsPurchaseLabel);
         setSavedConnected(Boolean(res.data.analyticsId || res.data.adsId));
+        setAdsOpen(Boolean(res.data.adsId || res.data.adsPurchaseLabel));
       })
       .finally(() => {
         if (!cancelled) setLoaded(true);
@@ -73,6 +76,7 @@ export function GoogleTagCard({ storeSlug }: GoogleTagCardProps) {
   const handleSave = async () => {
     const found = validate();
     setErrors(found);
+    if (found.ads || found.label) setAdsOpen(true);
     if (Object.keys(found).length > 0) return;
 
     setSaving(true);
@@ -107,6 +111,7 @@ export function GoogleTagCard({ storeSlug }: GoogleTagCardProps) {
   };
 
   const disabled = !loaded || saving;
+  const pastedTagManager = /\bGTM-/i.test(`${analyticsId} ${adsId}`);
   const guideSteps = [g.guideStep1, g.guideStep2, g.guideStep3, g.guideStep4];
   const adsSteps = [g.adsGuideStep1, g.adsGuideStep2, g.adsGuideStep3, g.adsGuideStep4];
 
@@ -130,10 +135,19 @@ export function GoogleTagCard({ storeSlug }: GoogleTagCardProps) {
               {savedConnected ? g.connected : g.notConnected}
             </span>
           )}
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            aria-label={g.title}
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"
+          >
+            <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+          </button>
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-4 p-5">
+      <CardContent className="space-y-4 p-5" hidden={!open}>
         <div>
           <label htmlFor="google-analytics-id" className="text-xs font-semibold text-muted-foreground">
             {g.analyticsLabel}
@@ -156,7 +170,23 @@ export function GoogleTagCard({ storeSlug }: GoogleTagCardProps) {
           </p>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        {pastedTagManager && (
+          <div role="alert" className="flex gap-2 rounded-lg bg-amber-500/10 px-3 py-2.5 text-xs text-amber-800 dark:text-amber-300">
+            <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <p>{g.gtmNote}</p>
+          </div>
+        )}
+
+        <details
+          className="group rounded-xl border border-border bg-muted/20"
+          open={adsOpen}
+          onToggle={(e) => setAdsOpen(e.currentTarget.open)}
+        >
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-foreground [&::-webkit-details-marker]:hidden">
+            {g.adsSection}
+            <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <div className="grid gap-4 border-t border-border px-4 py-3 sm:grid-cols-2">
           <div>
             <label htmlFor="google-ads-id" className="text-xs font-semibold text-muted-foreground">
               {g.adsLabel}
@@ -199,7 +229,8 @@ export function GoogleTagCard({ storeSlug }: GoogleTagCardProps) {
               {errors.label ?? g.adsLabelHint}
             </p>
           </div>
-        </div>
+          </div>
+        </details>
 
         <div className="flex justify-end">
           <Button size="sm" onClick={handleSave} disabled={disabled}>
@@ -287,10 +318,6 @@ export function GoogleTagCard({ storeSlug }: GoogleTagCardProps) {
         </details>
 
         <p className="text-xs text-muted-foreground">{g.eventsNote}</p>
-        <div className="flex gap-2 rounded-lg bg-amber-500/10 px-3 py-2.5 text-xs text-amber-800 dark:text-amber-300">
-          <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <p>{g.gtmNote}</p>
-        </div>
       </CardContent>
     </Card>
   );
