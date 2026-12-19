@@ -1,4 +1,5 @@
 import { yieldToMain } from "@/lib/utils/yieldToMain";
+import { sendGoogleTagEvent } from "@/lib/utils/googleTag";
 
 declare global {
   interface Window {
@@ -163,6 +164,9 @@ function sendFbq(event: string, params?: FbqParams, storeSlug?: string, identity
   }
 
   if (storeSlug) postServerEvent(event, params, storeSlug, eventId, identity);
+
+  // The shop's own Google Analytics / Ads tags get the same event (no-op when the shop has none).
+  sendGoogleTagEvent(event, params);
 }
 
 const PAGE_VIEW_MAX_ATTEMPTS = 10;

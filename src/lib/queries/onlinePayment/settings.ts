@@ -41,6 +41,9 @@ export async function saveOnlinePaymentSettings(input: OnlinePaymentSettings): P
     return { ok: false, error: "Turn on bKash or Bangla QR before turning off cash on delivery." };
   }
 
+  // The picture that is saved now, so its file can be removed if this save replaces or removes it.
+  const { data: before } = await supabaseAdmin.from("store_online_payment").select("qr_url").eq("store_id", result.actor.storeId).maybeSingle();
+
   const { error } = await supabaseAdmin.from("store_online_payment").upsert({
     store_id: result.actor.storeId,
     bkash_enabled: input.bkashEnabled === true,
@@ -56,8 +59,26 @@ export async function saveOnlinePaymentSettings(input: OnlinePaymentSettings): P
   });
   if (error) return { ok: false, error: "Could not save. Ask support to check the database update." };
 
+  await removeOldQrFile(result.actor.storeId, before?.qr_url ?? null, input.qrUrl || null);
+
   await logActivity(result.actor, { action: "store.online_payment_updated", summary: "Updated online payment settings" });
   return { ok: true };
+}
+
+/** Deletes the shop's previous QR picture file when a save replaced or removed it. Never touches another shop's files. */
+async function removeOldQrFile(storeId: string, oldUrl: string | null, newUrl: string | null): Promise<void> {
+  if (!oldUrl || oldUrl === newUrl) return;
+  const marker = `/${QR_BUCKET}/`;
+  const at = oldUrl.indexOf(marker);
+  if (at < 0) return;
+  const path = decodeURIComponent(oldUrl.slice(at + marker.length).split("?")[0]);
+  // Only files inside this shop's own folder.
+  if (!path.startsWith(`${storeId}/`) || path.includes("..")) return;
+  try {
+    await supabaseAdmin.storage.from(QR_BUCKET).remove([path]);
+  } catch {
+    // A leftover file is harmless; the save itself already worked.
+  }
 }
 
 /** Saves the QR picture (form field "file") and returns its public link. */
