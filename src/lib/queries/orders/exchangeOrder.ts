@@ -304,7 +304,7 @@ async function priceNewItems(storeId: string, items: CreateExchangeInput["items"
   const { data: variants, error: variantError } = variantIds.length
     ? await supabaseAdmin
         .from("product_variants")
-        .select("id, product_id, variant_name, color, base_price, discounted_price, tp_price")
+        .select("id, product_id, variant_name, color, base_price, discounted_price, sale_starts_at, sale_ends_at, tp_price")
         .in("id", variantIds)
     : { data: [], error: null };
   if (variantError) throw new Error(variantError.message);
@@ -324,7 +324,12 @@ async function priceNewItems(storeId: string, items: CreateExchangeInput["items"
       throw new Error(`Set the TP of "${product.name}" before selling it.`);
     }
     const price = variant
-      ? getEffectivePrice({ base_price: variant.base_price ?? 0, discounted_price: variant.discounted_price }).price
+      ? getEffectivePrice({
+          base_price: variant.base_price ?? 0,
+          discounted_price: variant.discounted_price,
+          sale_starts_at: variant.sale_starts_at,
+          sale_ends_at: variant.sale_ends_at,
+        }).price
       : getEffectivePrice({
           base_price: product.base_price ?? 0,
           discounted_price: product.discounted_price,
