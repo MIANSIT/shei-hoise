@@ -636,8 +636,20 @@ export async function createCustomerOrder(
           .select("id, base_price, discounted_price, sale_starts_at, sale_ends_at")
           .in("id", priceProductIds),
         priceVariantIds.length > 0
-          ? supabaseAdmin.from("product_variants").select("id, base_price, discounted_price").in("id", priceVariantIds)
-          : Promise.resolve({ data: [] as { id: string; base_price: number; discounted_price: number | null }[], error: null }),
+          ? supabaseAdmin
+              .from("product_variants")
+              .select("id, base_price, discounted_price, sale_starts_at, sale_ends_at")
+              .in("id", priceVariantIds)
+          : Promise.resolve({
+              data: [] as {
+                id: string;
+                base_price: number;
+                discounted_price: number | null;
+                sale_starts_at: string | null;
+                sale_ends_at: string | null;
+              }[],
+              error: null,
+            }),
       ]);
     if (priceProductsError) throw new Error(priceProductsError.message);
     if (priceVariantsError) throw new Error(priceVariantsError.message);
@@ -650,13 +662,15 @@ export async function createCustomerOrder(
       const productRow = priceProductMap.get(item.product_id);
       if (!productRow) throw new Error(`Product not found: ${item.product_id}`);
 
-      // Variants have no sale_starts_at/sale_ends_at of their own (schema
-      // only carries a schedule on products) — a variant discount, unlike a
-      // product's, is a standing discount rather than a scheduled flash
-      // sale, matching how every other getEffectivePrice call site treats it.
+      // Variants carry their own flash sale window, so it is checked here the same way as a product's.
       const variantRow = item.variant_id ? priceVariantMap.get(item.variant_id) : undefined;
       const effective = variantRow
-        ? getEffectivePrice({ base_price: variantRow.base_price ?? 0, discounted_price: variantRow.discounted_price })
+        ? getEffectivePrice({
+            base_price: variantRow.base_price ?? 0,
+            discounted_price: variantRow.discounted_price,
+            sale_starts_at: variantRow.sale_starts_at,
+            sale_ends_at: variantRow.sale_ends_at,
+          })
         : getEffectivePrice({
             base_price: productRow.base_price ?? 0,
             discounted_price: productRow.discounted_price,

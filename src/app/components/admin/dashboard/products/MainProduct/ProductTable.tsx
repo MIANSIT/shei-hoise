@@ -25,7 +25,7 @@ import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import DataTable from "@/app/components/admin/common/DataTable";
 import type { ColumnsType } from "antd/es/table";
 import { ProductWithVariants } from "@/lib/queries/products/getProductsWithVariants";
-import { Edit, Trash2, Star, Truck, Zap, QrCode, Barcode, Copy, MoreHorizontal, Percent, Tags, Tag, ChevronDown, ToggleRight } from "lucide-react";
+import { Edit, Trash2, Star, Truck, Zap, QrCode, Barcode, Copy, MoreHorizontal, Percent, Tags, Tag, ChevronDown, ToggleRight, BadgePercent } from "lucide-react";
 import { getEffectivePrice, isSaleActive } from "@/lib/utils/getEffectivePrice";
 import { Modal, Checkbox, Button, Dropdown, Popover, Space } from "antd";
 import { DownOutlined, LockOutlined } from "@ant-design/icons";
@@ -51,6 +51,7 @@ import { isBarcode128Encodable } from "@/lib/utils/productBarcode";
 import { sanitizeFilename } from "@/lib/utils/printWindow";
 import QrLabelPreviewModal from "./QrLabelPreviewModal";
 import { BulkMrpModal } from "./BulkMrpModal";
+import { BulkDiscountModal } from "./BulkDiscountModal";
 import { BulkCategoryModal } from "./BulkCategoryModal";
 import { BulkBrandModal } from "./BulkBrandModal";
 import { BulkStatusModal } from "./BulkStatusModal";
@@ -339,6 +340,7 @@ const ProductTable: React.FC<ProductTableProps> = ({
   }, [selectedIds.length, onSelectionCountChange]);
   const [bulkGenerating, setBulkGenerating] = useState(false);
   const [mrpModalOpen, setMrpModalOpen] = useState(false);
+  const [discountModalOpen, setDiscountModalOpen] = useState(false);
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [brandModalOpen, setBrandModalOpen] = useState(false);
   const [bulkLabelsBlob, setBulkLabelsBlob] = useState<Blob | null>(null);
@@ -932,6 +934,12 @@ const ProductTable: React.FC<ProductTableProps> = ({
               </Button>
             )}
             {canEdit && (
+              <Button size="small" onClick={() => setDiscountModalOpen(true)} disabled={bulkGenerating}>
+                <BadgePercent className="w-3.5 h-3.5 mr-1.5 inline-block align-text-bottom" />
+                {t.bulkDiscount.button}
+              </Button>
+            )}
+            {canEdit && (
               <Button size="small" onClick={() => setCategoryModalOpen(true)} disabled={bulkGenerating}>
                 <Tags className="w-3.5 h-3.5 mr-1.5 inline-block align-text-bottom" />
                 Add category
@@ -1004,6 +1012,17 @@ const ProductTable: React.FC<ProductTableProps> = ({
               >
                 <Percent className="h-5 w-5" />
                 MRP
+              </button>
+            )}
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => setDiscountModalOpen(true)}
+                disabled={bulkGenerating}
+                className="flex flex-col items-center gap-1 rounded-2xl bg-white/10 px-1 py-2.5 text-[11.5px] font-semibold"
+              >
+                <BadgePercent className="h-5 w-5" />
+                {t.bulkDiscount.button}
               </button>
             )}
             <Dropdown
@@ -1194,6 +1213,18 @@ const ProductTable: React.FC<ProductTableProps> = ({
         productIds={selectedIds}
         currencySymbol={typeof cur === "string" ? cur : "৳"}
         onClose={() => setMrpModalOpen(false)}
+        onDone={() => {
+          setSelectedIds([]);
+          onPricesUpdated?.();
+        }}
+      />
+
+      <BulkDiscountModal
+        open={discountModalOpen}
+        products={selectedProducts}
+        productIds={selectedIds}
+        currencySymbol={typeof cur === "string" ? cur : "৳"}
+        onClose={() => setDiscountModalOpen(false)}
         onDone={() => {
           setSelectedIds([]);
           onPricesUpdated?.();
