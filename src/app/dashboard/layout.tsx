@@ -38,6 +38,9 @@ import { getSubscriptionAccessState } from "@/lib/utils/subscriptionAccess";
 import LanguageSwitcher from "@/app/components/common/LanguageSwitcher";
 import { useTranslation } from "@/lib/hook/useTranslation";
 import { PermissionsProvider } from "@/lib/context/PermissionsContext";
+import { EssentialsPlanProvider } from "@/lib/context/EssentialsPlanContext";
+import { EssentialsPlanGuard } from "@/app/components/admin/common/EssentialsPlanGuard";
+import { isEssentialsPlan } from "@/lib/utils/essentialsPlan";
 import { StaffAccessGuard } from "@/app/components/admin/staff/StaffAccessGuard";
 import { BranchProvider } from "@/lib/context/BranchContext";
 import { BranchSwitcher } from "@/app/components/admin/branches/BranchSwitcher";
@@ -404,6 +407,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   // Show dashboard
   return (
     <PermissionsProvider userKey={user?.id ?? null}>
+    <EssentialsPlanProvider value={isEssentialsPlan(subscription)}>
     <BranchProvider userKey={user?.id ?? null}>
     <ConfigProvider
       locale={DASHBOARD_LOCALE}
@@ -584,7 +588,8 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
 
               <div className="flex justify-between items-center p-2 bg-card shadow-sm border-b border-border">
                 <Breadcrumb />
-                {store && storeStatus && (
+                {/* On an active plan with no trial date the shop is past its trial, whatever stores.status still says. */}
+                {store && storeStatus && !(storeStatus === "trial" && subscription?.status === "active" && !subscription.trial_ends_at) && (
                   <StoreStatusPopup
                     status={storeStatus}
                     isActive={storeIsActive}
@@ -599,7 +604,9 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                 className={`flex-1 p-3 bg-background ${isMobile ? "pb-24" : ""}`}
                 ref={mainContentRef}
               >
-                <StaffAccessGuard>{children}</StaffAccessGuard>
+                <StaffAccessGuard>
+                  <EssentialsPlanGuard>{children}</EssentialsPlanGuard>
+                </StaffAccessGuard>
               </div>
             </main>
           </div>
@@ -625,6 +632,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       </AntdApp>
     </ConfigProvider>
     </BranchProvider>
+    </EssentialsPlanProvider>
     </PermissionsProvider>
   );
 }

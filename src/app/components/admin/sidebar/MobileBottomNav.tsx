@@ -3,10 +3,11 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, LayoutGrid, Package, Plus, ShoppingCart } from "lucide-react";
+import { Home, LayoutGrid, Package, Plus, ShoppingCart, User } from "lucide-react";
 import { useTranslation } from "@/lib/hook/useTranslation";
 import { usePermissions } from "@/lib/context/PermissionsContext";
 import { routeRequirement } from "@/lib/permissions/routes";
+import { useIsEssentialsPlan } from "@/lib/context/EssentialsPlanContext";
 import { useNewButtonTarget } from "@/lib/hook/useNewButtonTarget";
 
 interface MobileBottomNavProps {
@@ -26,12 +27,14 @@ interface NavLink {
  * Phone-only tab bar for the dashboard: the four places an owner opens all
  * day (Home, Orders, Products and a raised "New order" button), plus "More",
  * which opens the full menu. Staff only see the tabs their role allows, using
- * the same per-page rules as the sidebar.
+ * the same per-page rules as the sidebar. Essentials plans have no Home, so
+ * they get Customers instead.
  */
 export default function MobileBottomNav({ onOpenMenu }: MobileBottomNavProps) {
   const t = useTranslation();
   const pathname = usePathname();
   const { can, isOwner } = usePermissions();
+  const isEssentials = useIsEssentialsPlan();
   // The centre button follows the choice made in the menu: New Order or Quick Sale.
   const newButton = useNewButtonTarget();
 
@@ -45,10 +48,14 @@ export default function MobileBottomNav({ onOpenMenu }: MobileBottomNavProps) {
   const isActive = (link: NavLink): boolean =>
     link.exact ? pathname === link.href : pathname.startsWith(link.href);
 
+  const home: NavLink = { href: "/dashboard", label: t.admin.menuDashboard, icon: Home, exact: true };
+  const customers: NavLink = { href: "/dashboard/customers", label: t.admin.menuUsers, icon: User };
+
   const links: NavLink[] = [
-    { href: "/dashboard", label: t.admin.menuDashboard, icon: Home, exact: true },
+    ...(isEssentials ? [] : [home]),
     { href: "/dashboard/orders", label: t.admin.menuOrders, icon: ShoppingCart },
     { href: "/dashboard/products", label: t.admin.menuProducts, icon: Package },
+    ...(isEssentials ? [customers] : []),
   ].filter((link) => allowed(link.href));
 
   const showNewOrder = newButton.show;
@@ -58,7 +65,7 @@ export default function MobileBottomNav({ onOpenMenu }: MobileBottomNavProps) {
       active ? "text-primary" : "text-muted-foreground"
     }`;
 
-  // Home and Orders on the left of the raised button, Products and More on the right.
+  // Two tabs on the left of the raised button, the third and More on the right.
   const left = links.slice(0, 2);
   const right = links.slice(2);
 

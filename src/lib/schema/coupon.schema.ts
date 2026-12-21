@@ -48,7 +48,7 @@ export const createCouponSchema = z
     }
   });
 
-export const updateCouponSchema = createCouponSchema.extend({
+export const updateCouponSchema = createCouponSchema.safeExtend({
   id: z.string().uuid(),
 });
 

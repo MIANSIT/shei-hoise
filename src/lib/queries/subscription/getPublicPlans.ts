@@ -1,4 +1,6 @@
 import { supabase } from "@/lib/supabase";
+import { CUSTOM_PRICING_FEATURE } from "@/lib/utils/customPricing";
+import { ESSENTIALS_FEATURE } from "@/lib/utils/essentialsPlan";
 
 export interface PublicPlan {
   id: string;
@@ -42,6 +44,8 @@ export function parseFeatures(features: unknown): string[] {
   }
   if (features && typeof features === "object") {
     return Object.entries(features as Record<string, unknown>)
+      // A restriction and a pricing flag, not something to list as a benefit.
+      .filter(([k]) => k !== ESSENTIALS_FEATURE && k !== CUSTOM_PRICING_FEATURE)
       .filter(([, v]) => v === true || typeof v === "string")
       .map(([k, v]) => (typeof v === "string" ? v : formatFeatureKey(k)));
   }
@@ -56,20 +60,6 @@ export function parseLimits(limits: unknown): string[] {
       const label = formatFeatureKey(k.replace(/^max_/, ""));
       return v === -1 ? `Unlimited ${label}` : `Up to ${v} ${label}`;
     });
-}
-
-export function orderPlansWithFeaturedInMiddle(plans: PublicPlan[]): PublicPlan[] {
-  const featured = plans.filter((p) => p.is_featured);
-  const nonFeatured = plans.filter((p) => !p.is_featured);
-
-  if (featured.length === 0) return nonFeatured;
-
-  const half = Math.floor(nonFeatured.length / 2);
-  return [
-    ...nonFeatured.slice(0, half),
-    ...featured,
-    ...nonFeatured.slice(half),
-  ];
 }
 
 export async function getPlanById(planId: string): Promise<PublicPlan | null> {

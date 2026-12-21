@@ -5,6 +5,7 @@ import { sendSubscriptionRequestAdminNotice } from "@/lib/email/subscriptionAdmi
 import { GRACE_PERIOD_DAYS } from "@/lib/utils/subscriptionAccess";
 import { requirePermission, logActivityForCurrentUser } from "@/lib/permissions/server";
 import { computePeriodEnd, planPriceForCycle } from "@/lib/utils/billingCycle";
+import { isCustomPriced } from "@/lib/utils/customPricing";
 
 const selectPlanSchema = z.object({
   plan_id: z.string().uuid(),
@@ -95,7 +96,7 @@ export async function POST(req: Request) {
     // Load the plan — must be active, and public unless it's the store's current plan
     const { data: plan, error: planError } = await supabaseAdmin
       .from("subscription_plans")
-      .select("id, name, price_monthly, price_half_yearly, price_yearly, currency, is_public, is_active")
+      .select("id, name, price_monthly, price_half_yearly, price_yearly, currency, features, is_public, is_active")
       .eq("id", plan_id)
       .eq("is_active", true)
       .maybeSingle();
@@ -106,6 +107,14 @@ export async function POST(req: Request) {
 
     if (!plan.is_public && plan.id !== existingSub?.plan_id) {
       return Response.json({ error: "Plan not found" }, { status: 404 });
+    }
+
+    // The super admin bills these with the price agreed for the shop; the owner then pays that invoice.
+    if (isCustomPriced(plan)) {
+      return Response.json(
+        { error: "This plan is custom-priced. Contact us to start, renew or make changes." },
+        { status: 400 },
+      );
     }
 
     const amount = planPriceForCycle(plan, billing_cycle);

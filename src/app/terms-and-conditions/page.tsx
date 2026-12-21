@@ -18,23 +18,22 @@ const termsSections: Section[] = [
       "By accessing and using Shei Hoise services, you acknowledge that you have read, understood, and agree to be bound by these Terms and Conditions.",
   },
   {
-    id: "free-trial",
-    title: "Free Trial Period",
+    id: "free-plan",
+    title: "Free Plan",
     content:
-      "We offer a comprehensive 7-days free trial to help you experience Shei Hoise fully:",
+      "Every new store starts on the Free plan:",
     items: [
-      "Full access to all platform features and capabilities",
-      "No payment information required to start your trial",
-      "Flexible cancellation at any time during trial period",
-      "Automatic transition to paid subscription after trial",
-      "Reminder notifications before trial period ends",
+      "Orders, products and customers, with the limits shown on the plans page",
+      "No payment information required to start",
+      "No end date, and you can stop using it at any time",
+      "You move to a paid plan only when you choose one and pay for it",
     ],
   },
   {
     id: "subscription-plans",
     title: "Subscription Plans & Billing",
     content:
-      "After your free trial, choose the plan that best fits your business needs:",
+      "When you need more than the Free plan, choose a paid plan:",
     items: [
       "Monthly Plan: Flexible billing, cancel anytime",
       "Annual Plan: Cost-effective with significant savings",
@@ -163,8 +162,8 @@ export default function TermsAndConditions() {
 
         <CTASection
           title="Ready to Get Started?"
-          description="Join thousands of successful entrepreneurs and begin your Shei Hoise journey with our 7-days free trial"
-          buttonText="Schedule Free Trial"
+          description="Start on the Free plan, with no end date and nothing to pay."
+          buttonText="Request a Demo"
           buttonHref="/demo-request"
           variant="secondary"
         />
