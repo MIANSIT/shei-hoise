@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { BadgePercent, BarChart3, MapPin, Sparkles, Wallet } from "lucide-react";
+import { BadgePercent, BarChart3, Crown, MapPin, Sparkles, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { getUnseenUpdates, markUpdatesSeen, type PendingUpdate } from "@/lib/queries/whatsNew/updates";
@@ -49,6 +49,15 @@ function copyFor(id: WhatsNewId, w: Words): NoteCopy {
         where: w.bulkDiscount.where,
         icon: <BadgePercent className="h-6 w-6" />,
         chip: "bg-emerald-100 text-emerald-700",
+      };
+    case "membershipNumber":
+      return {
+        title: w.membershipNumber.title,
+        body: w.membershipNumber.body,
+        steps: [w.membershipNumber.step1, w.membershipNumber.step2, w.membershipNumber.step3],
+        where: w.membershipNumber.where,
+        icon: <Crown className="h-6 w-6" />,
+        chip: "bg-violet-100 text-violet-700",
       };
   }
 }

@@ -94,6 +94,7 @@ export default function MembershipsPage() {
         ? await updateMembership(storeId, editingMember.id, {
             planId: values.planId,
             membershipNumber: values.membershipNumber,
+            branchId: values.branchId,
             startsOn: values.startsOn,
             endsOn: values.endsOn,
             notes: values.notes,
@@ -320,6 +321,7 @@ export default function MembershipsPage() {
           </div>
         ) : tab === "members" ? (
           <MembersTab
+            storeId={storeId}
             members={members}
             plans={plans}
             canAdd={can("memberships.add")}
