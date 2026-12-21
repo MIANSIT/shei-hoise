@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { ESSENTIALS_FEATURE } from "@/lib/utils/essentialsPlan";
 
 export interface PublicPlan {
   id: string;
@@ -42,6 +43,8 @@ export function parseFeatures(features: unknown): string[] {
   }
   if (features && typeof features === "object") {
     return Object.entries(features as Record<string, unknown>)
+      // A restriction, not something to list as a benefit.
+      .filter(([k]) => k !== ESSENTIALS_FEATURE)
       .filter(([, v]) => v === true || typeof v === "string")
       .map(([k, v]) => (typeof v === "string" ? v : formatFeatureKey(k)));
   }

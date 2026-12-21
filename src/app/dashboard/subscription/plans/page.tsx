@@ -10,7 +10,7 @@ import { getStoreSubscription } from "@/lib/queries/subscription/getStoreSubscri
 import { getPlansForStore } from "@/lib/queries/subscription/getPlansForStore";
 import { parseFeatures, parseLimits, type PublicPlan } from "@/lib/queries/subscription/getPublicPlans";
 import { CONTACT_INFO } from "@/lib/store/contact";
-import { CYCLE_MONTHS, isPlanBillingCycle, planPriceForCycle, type PlanBillingCycle } from "@/lib/utils/billingCycle";
+import { CYCLE_MONTHS, isFreePlan, isPlanBillingCycle, planPriceForCycle, type PlanBillingCycle } from "@/lib/utils/billingCycle";
 
 type Translations = ReturnType<typeof useTranslation>;
 
@@ -49,7 +49,8 @@ function PlanCard({
   const features = [...parseFeatures(plan.features), ...parseLimits(plan.limits)];
   const price = planPriceForCycle(plan, billingCycle);
   const perMonth = price / CYCLE_MONTHS[billingCycle];
-  const isLongCycle = billingCycle !== "monthly";
+  const isFree = isFreePlan(plan);
+  const isLongCycle = billingCycle !== "monthly" && !isFree;
   const currency = plan.currency.trim();
 
   const VISIBLE_LIMIT = 5;
@@ -128,10 +129,10 @@ function PlanCard({
         <div>
           <div className="flex items-baseline gap-1.5">
             <span className="text-3xl sm:text-4xl font-extrabold text-foreground tracking-tight">
-              {currency}{price.toLocaleString("en-BD")}
+              {isFree ? t.admin.subFreePrice : `${currency}${price.toLocaleString("en-BD")}`}
             </span>
             <span className="text-sm text-muted-foreground">
-              {perCycleLabel(t, billingCycle)}
+              {isFree ? t.admin.subFreeForever : perCycleLabel(t, billingCycle)}
             </span>
           </div>
           {isLongCycle && (
@@ -177,7 +178,7 @@ function PlanCard({
         </div>
       )}
 
-      {showAction && !(isCustomCycle && isCurrent) && (
+      {showAction && !(isCurrent && (isCustomCycle || isFree)) && (
         <button
           type="button"
           onClick={() => onSelect(plan)}
@@ -199,7 +200,7 @@ function PlanCard({
 export default function SubscriptionPlansPage() {
   const router = useRouter();
   const t = useTranslation();
-  const { modal } = App.useApp();
+  const { modal, message } = App.useApp();
   const { storeId, loading: userLoading, role } = useCurrentUser();
 
   const [currentPlanId, setCurrentPlanId] = useState<string | null>(null);
@@ -234,7 +235,37 @@ export default function SubscriptionPlansPage() {
     load().finally(() => setLoading(false));
   }, [storeId, userLoading, role, isSuperAdmin]);
 
+  async function activateFreePlan(plan: PublicPlan) {
+    try {
+      const res = await fetch("/api/subscription/activate-free-plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan_id: plan.id }),
+      });
+      if (!res.ok) {
+        const data: { error?: string } = await res.json();
+        throw new Error(data.error);
+      }
+      // Full load: the menu, guards and cached subscription all have to pick up the new plan.
+      window.location.assign("/dashboard");
+    } catch (err) {
+      message.error((err instanceof Error && err.message) || t.admin.subErrGeneric);
+    }
+  }
+
   function handleSelectPlan(plan: PublicPlan) {
+    if (isFreePlan(plan)) {
+      modal.confirm({
+        title: `${t.admin.subFreeConfirmTitle} ${plan.name}`,
+        content: hasSubscription ? t.admin.subFreeConfirmSwitch : t.admin.subFreeConfirmNew,
+        okText: t.admin.subContinue,
+        cancelText: t.admin.subBtnCancel,
+        okButtonProps: { style: { backgroundColor: "#7c3aed", borderColor: "#7c3aed" } },
+        onOk: () => activateFreePlan(plan),
+      });
+      return;
+    }
+
     const price = planPriceForCycle(plan, billingCycle);
     const currency = plan.currency.trim();
 
@@ -255,9 +286,9 @@ export default function SubscriptionPlansPage() {
 
   const hasHalfYearly = plans.some((p) => planPriceForCycle(p, "half_yearly") > 0);
   const hasYearly = plans.some((p) => planPriceForCycle(p, "yearly") > 0);
-  // Monthly is always offered; a longer cycle only lists plans that price it.
+  // Monthly is always offered; a longer cycle only lists plans that price it, plus the free ones.
   const visiblePlans =
-    billingCycle === "monthly" ? plans : plans.filter((p) => planPriceForCycle(p, billingCycle) > 0);
+    billingCycle === "monthly" ? plans : plans.filter((p) => isFreePlan(p) || planPriceForCycle(p, billingCycle) > 0);
 
   if (userLoading || loading) {
     return (

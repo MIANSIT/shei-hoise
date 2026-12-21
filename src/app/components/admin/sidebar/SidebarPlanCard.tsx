@@ -7,6 +7,7 @@ import { useCurrentUser } from "@/lib/hook/useCurrentUser";
 import { useTranslation } from "@/lib/hook/useTranslation";
 import { useLocalNum } from "@/lib/hook/useLocalNum";
 import { usePermissions } from "@/lib/context/PermissionsContext";
+import { useIsEssentialsPlan } from "@/lib/context/EssentialsPlanContext";
 import {
   getStoreSubscription,
   type StoreSubscription,
@@ -27,6 +28,7 @@ export function SidebarPlanCard({ collapsed = false, onNavigate }: SidebarPlanCa
   const { storeId } = useCurrentUser();
   const { can } = usePermissions();
   const canSee = can("billing.view");
+  const isEssentials = useIsEssentialsPlan();
   const t = useTranslation();
   const n = useLocalNum();
   const [sub, setSub] = useState<StoreSubscription | null>(null);
@@ -73,7 +75,7 @@ export function SidebarPlanCard({ collapsed = false, onNavigate }: SidebarPlanCa
     daysLeft === null ? 100 : Math.min(100, Math.max(4, Math.round((daysLeft / totalDays) * 100)));
   const urgent = expired || (daysLeft !== null && daysLeft <= 5);
 
-  const cta = expired || isTrial ? t.admin.sidebarPlanUpgrade : t.admin.sidebarPlanRenew;
+  const cta = expired || isTrial || isEssentials ? t.admin.sidebarPlanUpgrade : t.admin.sidebarPlanRenew;
 
   if (collapsed) {
     return (

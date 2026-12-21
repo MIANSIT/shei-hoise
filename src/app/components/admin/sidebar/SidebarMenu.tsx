@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Menu } from "antd";
 import type { MenuProps } from "antd";
-import { Truck } from "lucide-react";
+import { Lock, Truck } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { sideMenu, MenuItem } from "@/lib/menu";
 import { LucideIcon } from "@/lib/LucideIcon";
@@ -20,12 +20,21 @@ import { getStoreBySlugWithLogo } from "@/lib/queries/stores/getStoreBySlugWithL
 import { onStoreSetupCompleted } from "@/lib/utils/storeSetupEvent";
 import { usePermissions } from "@/lib/context/PermissionsContext";
 import { routeRequirement } from "@/lib/permissions/routes";
+import { useIsEssentialsPlan } from "@/lib/context/EssentialsPlanContext";
+import { planFeatureFlags, useProPlan } from "@/lib/hook/useProPlan";
+import { isLockedLink, planUnlocks } from "@/lib/utils/lockedFeatures";
 
 interface SidebarMenuProps {
   themeMode: "light" | "dark";
   storeSlug?: string | null;
   isMobile?: boolean;
   onMobileMenuClick?: () => void;
+}
+
+/** Adds a lock to the links a Free shop can see but not open. */
+interface ResolvedMenuItem extends MenuItem {
+  locked?: boolean;
+  children?: ResolvedMenuItem[];
 }
 
 type AntdMenuItem = Required<MenuProps>["items"][number];
@@ -36,9 +45,21 @@ function renderIcon(
   return IconComponent ? <LucideIcon icon={IconComponent} /> : null;
 }
 
+function renderLabel(item: ResolvedMenuItem, label: string, lockedLabel: string): React.ReactNode {
+  if (!item.locked) return <span title={label}>{label}</span>;
+  return (
+    <span title={`${label} (${lockedLabel})`} className="inline-flex max-w-full items-center gap-1.5 align-middle opacity-70">
+      <span className="truncate">{label}</span>
+      <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <span className="sr-only">{lockedLabel}</span>
+    </span>
+  );
+}
+
 function mapMenuItem(
-  item: MenuItem,
+  item: ResolvedMenuItem,
   labelFor: (item: MenuItem) => string,
+  lockedLabel: string,
   storeSlug?: string | null,
   onMobileMenuClick?: () => void,
 ): AntdMenuItem {
@@ -63,14 +84,14 @@ function mapMenuItem(
         // Sub-pages are plain text: only the top-level groups carry an icon.
         key: child.href || child.title,
         // title: the full name on hover, in case a long label is still cut off.
-        label: <span title={labelFor(child)}>{labelFor(child)}</span>,
+        label: renderLabel(child, labelFor(child), lockedLabel),
       };
     });
 
     return {
       key: item.title,
       icon,
-      label: labelFor(item),
+      label: renderLabel(item, labelFor(item), lockedLabel),
       children,
     };
   }
@@ -78,7 +99,7 @@ function mapMenuItem(
   return {
     key: item.href || item.title,
     icon,
-    label: labelFor(item),
+    label: renderLabel(item, labelFor(item), lockedLabel),
   };
 }
 
@@ -92,6 +113,8 @@ export default function SidebarMenu({
   const t = useTranslation();
   const { storeId } = useCurrentUser();
   const { can, isOwner, loading: permissionsLoading } = usePermissions();
+  const isEssentials = useIsEssentialsPlan();
+  const { plan: proPlan } = useProPlan(isEssentials);
 
   const [couriers, setCouriers] = useState<DeliveryCourier[]>([]);
   const [subscription, setSubscription] = useState<StoreSubscription | null>(null);
@@ -134,15 +157,21 @@ export default function SidebarMenu({
   // Staff additionally only see links their role allows (see
   // src/lib/permissions/routes.ts); a group left with no links is dropped.
   // StaffAccessGuard in the dashboard layout is what actually blocks a page.
-  const resolvedMenu = useMemo<MenuItem[]>(() => {
+  const resolvedMenu = useMemo<ResolvedMenuItem[]>(() => {
     if (permissionsLoading) return [];
 
+    const proFeatures = planFeatureFlags(proPlan);
+
     // A node needs its plan feature, or any one of several; with none set it always shows.
+    // An essentials shop also sees what Pro would unlock, with a lock on it (withLocks below).
     const hasRequiredFeatures = (item: MenuItem): boolean =>
+      isEssentials ? planUnlocks(item, proFeatures) :
       (!item.requiredFeature || hasFeature(subscription, item.requiredFeature)) &&
       (!item.requiredAnyFeature || item.requiredAnyFeature.some((key) => hasFeature(subscription, key)));
 
     const isAllowed = (item: MenuItem): boolean => {
+      // The public order-link page has no locked screen to show, so essentials plans leave it out.
+      if (isEssentials && item.href && !item.href.startsWith("/dashboard")) return false;
       if (isOwner) return true;
       if (item.ownerOnly) return false;
       if (!item.href) return true;
@@ -152,6 +181,13 @@ export default function SidebarMenu({
       if (requirement === "owner") return false;
       if (requirement === "any") return true;
       return can(requirement);
+    };
+
+    const withLocks = (item: MenuItem): ResolvedMenuItem => {
+      if (!isEssentials) return item;
+      if (!item.children) return { ...item, locked: !!item.href && isLockedLink(item.href) };
+      const children = item.children.map(withLocks);
+      return { ...item, children, locked: children.every((child) => child.locked) };
     };
 
     return sideMenu
@@ -171,7 +207,8 @@ export default function SidebarMenu({
           : item,
       )
       .map((item) => {
-        if (item.title !== "Courier" || !item.children) return item;
+        // A Free shop has no courier pages to open, so it only sees the one locked courier link.
+        if (item.title !== "Courier" || !item.children || isEssentials) return item;
         return {
           ...item,
           children: [
@@ -186,8 +223,9 @@ export default function SidebarMenu({
           ],
         };
       })
-      .filter((item) => !item.children || item.children.length > 0);
-  }, [couriers, subscription, setupCompleted, permissionsLoading, isOwner, can]);
+      .filter((item) => !item.children || item.children.length > 0)
+      .map(withLocks);
+  }, [couriers, subscription, setupCompleted, permissionsLoading, isOwner, can, isEssentials, proPlan]);
 
   // Courier children come from the DB (Pathao, Steadfast, custom names);
   // the two built-in ones get their translated card titles.
@@ -200,7 +238,7 @@ export default function SidebarMenu({
     item.labelKey ? t.admin[item.labelKey] : courierLabels[item.title] ?? item.title;
 
   const items = useMemo(
-    () => resolvedMenu.map((i) => mapMenuItem(i, labelFor, storeSlug, onMobileMenuClick)),
+    () => resolvedMenu.map((i) => mapMenuItem(i, labelFor, t.admin.menuLockedPro, storeSlug, onMobileMenuClick)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [resolvedMenu, storeSlug, onMobileMenuClick, t],
   );
