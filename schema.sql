@@ -1081,6 +1081,18 @@ CREATE TABLE IF NOT EXISTS "public"."store_promo_banners" (
 ALTER TABLE "public"."store_promo_banners" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."store_home_ring" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "store_id" "uuid" NOT NULL,
+    "product_id" "uuid" NOT NULL,
+    "sort_order" integer DEFAULT 0 NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."store_home_ring" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."store_announcements" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "store_id" "uuid" NOT NULL,
@@ -1536,6 +1548,15 @@ ALTER TABLE ONLY "public"."store_hero_slides"
 
 ALTER TABLE ONLY "public"."store_promo_banners"
     ADD CONSTRAINT "store_promo_banners_pkey" PRIMARY KEY ("id");
+
+
+ALTER TABLE ONLY "public"."store_home_ring"
+    ADD CONSTRAINT "store_home_ring_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."store_home_ring"
+    ADD CONSTRAINT "store_home_ring_store_product_key" UNIQUE ("store_id", "product_id");
 
 
 
@@ -2072,6 +2093,15 @@ ALTER TABLE ONLY "public"."store_promo_banners"
     ADD CONSTRAINT "store_promo_banners_store_id_fkey" FOREIGN KEY ("store_id") REFERENCES "public"."stores"("id") ON DELETE CASCADE;
 
 
+ALTER TABLE ONLY "public"."store_home_ring"
+    ADD CONSTRAINT "store_home_ring_store_id_fkey" FOREIGN KEY ("store_id") REFERENCES "public"."stores"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."store_home_ring"
+    ADD CONSTRAINT "store_home_ring_product_id_fkey" FOREIGN KEY ("product_id") REFERENCES "public"."products"("id") ON DELETE CASCADE;
+
+
 
 ALTER TABLE ONLY "public"."store_announcements"
     ADD CONSTRAINT "store_announcements_store_id_fkey" FOREIGN KEY ("store_id") REFERENCES "public"."stores"("id") ON DELETE CASCADE;
@@ -2234,6 +2264,14 @@ CREATE POLICY "store_promo_banners_public_read" ON "public"."store_promo_banners
 
 
 CREATE POLICY "store_promo_banners_service_write" ON "public"."store_promo_banners" USING (("auth"."role"() = 'service_role'::"text"));
+
+
+
+CREATE POLICY "store_home_ring_public_read" ON "public"."store_home_ring" FOR SELECT USING (true);
+
+
+
+CREATE POLICY "store_home_ring_service_write" ON "public"."store_home_ring" USING (("auth"."role"() = 'service_role'::"text"));
 
 
 

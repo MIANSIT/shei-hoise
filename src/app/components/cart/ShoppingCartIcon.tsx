@@ -46,6 +46,7 @@ export default function ShoppingCartIcon({ onClick }: ShoppingCartIconProps) {
     <div className='relative'>
       <m.button
         onClick={onClick}
+        data-cart-target=''
         animate={justAdded ? { scale: [1, 1.18, 1] } : { scale: 1 }}
         transition={{ duration: 0.42, ease: "easeOut" }}
         className='flex items-center justify-center w-8 h-8 rounded-full bg-foreground hover:bg-foreground/90 transition-colors cursor-pointer'

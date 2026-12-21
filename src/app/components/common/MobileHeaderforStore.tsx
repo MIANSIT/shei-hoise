@@ -8,7 +8,7 @@ import { HiOutlineMenu, HiOutlineX } from "react-icons/hi";
 import { NavLink } from "../header/NavMenu";
 import ThemeToggle from "../theme/ThemeToggle";
 import ShoppingCartIcon from "../cart/ShoppingCartIcon";
-import CartBottomBar from "../cart/CartBottomBar";
+import CartSidebar from "../cart/CartSidebar";
 import { HeaderSearch } from "./HeaderSearch";
 import StoreLogoTitle from "../header/StoreLogoTitle";
 import UserDropdownMobile from "./UserDropdownMobile";
@@ -21,6 +21,7 @@ import AuthButtons from "../header/AuthButtons";
 import { SheiSkeleton } from "../ui/shei-skeleton";
 import LanguageSwitcher from "./LanguageSwitcher";
 import { useTranslation } from "@/lib/hook/useTranslation";
+import { useOpenCartRequests } from "@/lib/utils/cartDrawerEvent";
 
 interface MobileHeaderProps {
   storeSlug: string;
@@ -36,6 +37,8 @@ export default function MobileHeader({
   const [menuOpen, setMenuOpen] = useState(false);
   const [isHydrated, setIsHydrated] = useState(false);
   const [isCartOpen, setIsCartOpen] = useState(false);
+  // The home page's cart bar asks for the drawer through this event.
+  useOpenCartRequests(() => setIsCartOpen(true));
   const [searchExpanded, setSearchExpanded] = useState(false);
   const [store, setStore] = useState<StoreWithLogo | null>(null);
   const [isStoreLoading, setIsStoreLoading] = useState(true);
@@ -296,7 +299,7 @@ export default function MobileHeader({
       </header>
 
       <div className="h-15 lg:hidden" />
-      <CartBottomBar isOpen={isCartOpen} onClose={() => setIsCartOpen(false)} />
+      <CartSidebar isOpen={isCartOpen} onClose={() => setIsCartOpen(false)} />
     </>
   );
 }

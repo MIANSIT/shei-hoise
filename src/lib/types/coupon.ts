@@ -23,6 +23,10 @@ export interface Coupon {
   category_ids?: string[] | null;
   /** Products in ANY of these categories never get the coupon, even if they are also in category_ids. Empty or missing = none left out. */
   excluded_category_ids?: string[] | null;
+  /** Empty or missing = every product; otherwise only lines of these products count (a Better together set). */
+  product_ids?: string[] | null;
+  /** With product_ids: the matching lines must add up to at least this many units. */
+  min_items?: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -41,6 +45,8 @@ export interface CouponRedemption {
 export interface CouponCartLine {
   productId: string;
   amount: number;
+  /** Units on the line; a missing quantity counts as one. */
+  quantity?: number;
 }
 
 export interface CouponValidationResult {

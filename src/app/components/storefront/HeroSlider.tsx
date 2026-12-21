@@ -13,6 +13,8 @@ interface HeroSliderProps {
   slides: HeroSlide[];
   /** Used as the image alt when a slide has no headline of its own. */
   storeName: string;
+  /** True when the slider sits under another first-screen block: its first image is then not the page's LCP image and loads lazily. */
+  belowFold?: boolean;
 }
 
 const AUTOPLAY_MS = 5000;
@@ -177,7 +179,7 @@ function ArtDirectedSlideImage({ mobileSrc, desktopSrc, alt, isFirst, onRatio }:
 }
 
 /** Admin-managed marketing carousel. Callers must only pass slides that already have an image_url — a slide with no image is never valid to render. */
-export function HeroSlider({ slides, storeName }: HeroSliderProps) {
+export function HeroSlider({ slides, storeName, belowFold = false }: HeroSliderProps) {
   const [current, setCurrent] = useState(0);
   // Natural width/height per slide so phones can show the whole image instead of a cropped 16:5 strip.
   const [ratios, setRatios] = useState<Record<string, number>>({});
@@ -237,7 +239,7 @@ export function HeroSlider({ slides, storeName }: HeroSliderProps) {
               mobileSrc={slide.mobile_image_url}
               desktopSrc={slide.image_url}
               alt={slide.headline || `${storeName} – featured offer ${i + 1}`}
-              isFirst={i === 0}
+              isFirst={i === 0 && !belowFold}
               onRatio={(ratio) => recordRatio(slide.id, ratio)}
             />
           ) : (
@@ -247,8 +249,8 @@ export function HeroSlider({ slides, storeName }: HeroSliderProps) {
               fill
               // Slide 1 is the page's LCP image; the rest sit hidden behind it,
               // so they must not compete with it for bandwidth.
-              priority={i === 0}
-              fetchPriority={i === 0 ? "high" : "low"}
+              priority={i === 0 && !belowFold}
+              fetchPriority={i === 0 && !belowFold ? "high" : "low"}
               className="object-cover object-center"
               sizes="100vw"
               onLoad={(e) => {

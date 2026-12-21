@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { CouponDiscountType } from "@/lib/types/enums";
 import type { Coupon, CouponCartLine, CouponValidationResult } from "@/lib/types/coupon";
 import { couponCoversProduct } from "@/lib/utils/couponCategories";
+import { applyProductScope } from "@/lib/utils/couponProductScope";
 
 /**
  * The single authoritative coupon check — computes the discount amount
@@ -97,7 +98,25 @@ export async function validateCoupon(
   let baseAmount = serverComputedSubtotal;
   const allowedCategories = typedCoupon.category_ids ?? [];
   const excludedCategories = typedCoupon.excluded_category_ids ?? [];
-  if (allowedCategories.length > 0 || excludedCategories.length > 0) {
+  const productScope = typedCoupon.product_ids ?? [];
+  if (productScope.length > 0) {
+    // A Better together set: only its own products count, and the shopper must take enough of them.
+    if (!lines || lines.length === 0) {
+      return { valid: false, discountAmount: 0, error: "This offer is only for selected products." };
+    }
+    const scoped = applyProductScope(lines, productScope);
+    if (scoped.amount <= 0) {
+      return { valid: false, discountAmount: 0, error: "This offer doesn't apply to the products in your cart." };
+    }
+    if (typedCoupon.min_items !== null && typedCoupon.min_items !== undefined && scoped.items < typedCoupon.min_items) {
+      return {
+        valid: false,
+        discountAmount: 0,
+        error: `Add at least ${typedCoupon.min_items} of the offer products to get this discount.`,
+      };
+    }
+    baseAmount = scoped.amount;
+  } else if (allowedCategories.length > 0 || excludedCategories.length > 0) {
     if (!lines || lines.length === 0) {
       return { valid: false, discountAmount: 0, error: "This coupon is only for selected categories." };
     }

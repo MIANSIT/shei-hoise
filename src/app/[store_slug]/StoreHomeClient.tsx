@@ -1,12 +1,12 @@
 "use client";
 
-import React, { useEffect, useState, useRef } from "react";
+import React, { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import Link from "next/link";
 import { HoverPrefetchLink } from "@/app/components/common/HoverPrefetchLink";
 import Image from "next/image";
 import { m } from "framer-motion";
 import { ProductImage } from "@/app/components/products/ProductImage";
-import { ShoppingBag, ArrowRight, Loader2, Sparkles, Tag, Truck, RefreshCw, ShieldCheck, Wallet, BadgeCheck, Eye, Zap, ChevronLeft, ChevronRight } from "lucide-react";
+import { ShoppingBag, ArrowRight, Loader2, Tag, Truck, RefreshCw, ShieldCheck, Wallet, BadgeCheck, Eye, Zap, ChevronLeft, ChevronRight } from "lucide-react";
 import { HeroSlider } from "@/app/components/storefront/HeroSlider";
 import { CouponStrip } from "@/app/components/storefront/CouponStrip";
 import { CustomerReviewsTeaser } from "@/app/components/storefront/CustomerReviewsTeaser";
@@ -24,6 +24,36 @@ import { useLocalNum } from "@/lib/hook/useLocalNum";
 import type { StoreHomeData } from "@/lib/queries/storefront/getStoreHomeData";
 import type { Category } from "@/lib/types/category";
 import { useScrollEdgeHints } from "@/lib/hook/useScrollEdgeHints";
+import { HomeHero } from "@/app/components/storefront/home/HomeHero";
+import { PickedForYou } from "@/app/components/storefront/home/PickedForYou";
+import { FlashCard } from "@/app/components/storefront/home/FlashCard";
+import { TogetherSection, type TogetherPick } from "@/app/components/storefront/home/TogetherSection";
+import { QuickViewDialog } from "@/app/components/storefront/home/QuickViewDialog";
+import { SpinWheel } from "@/app/components/storefront/home/SpinWheel";
+import { StickyCartBar } from "@/app/components/storefront/home/StickyCartBar";
+import { Countdown } from "@/app/components/storefront/home/Countdown";
+import { getProductImageUrl } from "@/app/components/storefront/home/homeProduct";
+
+/** Most products the home page ring shows. */
+const RING_MAX = 6;
+/** Fewest products that make the ring look right; below this the plain store hero is used. */
+const RING_MIN = 3;
+/** Products in the "Picked for you" grid. */
+const PICKED_MAX = 12;
+
+/** Module-level so its identity never changes between renders (the memoised cards depend on it). */
+function isProductInStock(product: Product): boolean {
+  if (product.variants && product.variants.length > 0) {
+    return product.variants.some((v) => {
+      const inv = v.product_inventory?.[0];
+      if (inv && inv.quantity_available > 0) return true;
+      return (v.stock?.quantity_available ?? 0) > 0;
+    });
+  }
+  const inv = product.product_inventory?.[0];
+  if (inv && inv.quantity_available > 0) return true;
+  return (product.stock?.quantity_available ?? 0) > 0;
+}
 
 interface StoreHomeClientProps {
   storeSlug: string;
@@ -34,7 +64,6 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
   const { success, error: showError } = useSheiNotification();
   const addToCart = useCartStore((s) => s.addToCart);
   const t = useTranslation();
-  const n = useLocalNum();
 
   const { icon: currencyIcon, loading: currencyLoading } = useUserCurrencyIcon();
   const curr = currencyLoading ? "৳" : (currencyIcon ?? "৳");
@@ -47,49 +76,71 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
     bundles,
     bundleTotal,
     flashSaleProducts,
+    flashSold,
+    ringPicks,
+    togetherSets,
     bestSellerProducts,
     ratingSummary: storeRatingSummary,
     heroSlides,
     coupons: storefrontCoupons,
     promoBanners,
     featuredProducts,
-    isFeaturedSection,
   } = data;
   const [loadingProductId, setLoadingProductId] = useState<string | null>(null);
 
-  const isProductInStock = (product: Product): boolean => {
-    if (product.variants && product.variants.length > 0) {
-      return product.variants.some((v) => {
-        const inv = v.product_inventory?.[0];
-        if (inv && inv.quantity_available > 0) return true;
-        return (v.stock?.quantity_available ?? 0) > 0;
-      });
-    }
-    const inv = product.product_inventory?.[0];
-    if (inv && inv.quantity_available > 0) return true;
-    return (product.stock?.quantity_available ?? 0) > 0;
-  };
+  /** Adds `quantity` units (default 1); `variantId` is the option the shopper picked on the card, else the first variant. */
+  const handleAddToCart = useCallback(
+    (product: Product, variantId?: string | null, quantity: number = 1) => {
+      if (!isProductInStock(product)) { showError(t.home.outOfStockError); return; }
+      setLoadingProductId(product.id);
+      try {
+        const cartProduct: AddToCartType = {
+          productId: product.id,
+          storeSlug: store_slug,
+          quantity,
+          variantId: variantId ?? product.variants?.[0]?.id ?? null,
+        };
+        addToCart(cartProduct);
+        success(`${product.name} ${t.home.addedToCart}`);
+      } catch (err) {
+        console.error(err);
+        showError(t.home.failedAddToCart);
+      } finally {
+        setLoadingProductId(null);
+      }
+    },
+    [addToCart, showError, success, store_slug, t],
+  );
 
-  const handleAddToCart = async (product: Product) => {
-    if (!isProductInStock(product)) { showError(t.home.outOfStockError); return; }
-    setLoadingProductId(product.id);
-    try {
-      const variant = product.variants?.[0];
-      const cartProduct: AddToCartType = {
-        productId: product.id,
-        storeSlug: store_slug,
-        quantity: 1,
-        variantId: variant?.id || null,
-      };
-      addToCart(cartProduct);
-      success(`${product.name} ${t.home.addedToCart}`);
-    } catch (err) {
-      console.error(err);
-      showError(t.home.failedAddToCart);
-    } finally {
-      setLoadingProductId(null);
-    }
-  };
+  /** Adds every ticked product of a Better together set, with one message for the whole set. */
+  const handleAddMany = useCallback(
+    (picks: TogetherPick[]) => {
+      try {
+        for (const { product, variantId } of picks) {
+          addToCart({
+            productId: product.id,
+            storeSlug: store_slug,
+            quantity: 1,
+            variantId: variantId ?? product.variants?.[0]?.id ?? null,
+          });
+        }
+        success(t.home.bundleBuildAdded);
+      } catch (err) {
+        console.error(err);
+        showError(t.home.failedAddToCart);
+      }
+    },
+    [addToCart, showError, success, store_slug, t],
+  );
+
+  // The quick view keeps its last product after closing so it can fade out with its content.
+  const [quickProduct, setQuickProduct] = useState<Product | null>(null);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const openQuickView = useCallback((product: Product) => {
+    setQuickProduct(product);
+    setQuickOpen(true);
+  }, []);
+  const closeQuickView = useCallback(() => setQuickOpen(false), []);
 
   // Kept in its original case (alt text, headings); the visual all-caps look is CSS.
   const storeName = storeData.store_name ?? store_slug.replace(/-/g, " ");
@@ -111,11 +162,106 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
   // hasn't filled this in yet, not that returns are refused.
   const showNoReturn = storeSettings?.return_policy_days === 0;
 
+  const freeShippingThreshold = showFreeDelivery ? storeSettings!.free_shipping_threshold! : null;
+  const visibleCategories = categories.filter((c) => c.is_active && c.show_in_store !== false);
+
+  const bestSellerIds = useMemo(() => new Set(bestSellerProducts.map((p) => p.id)), [bestSellerProducts]);
+
+  // The ring shows real products with a picture: the owner's picks when there
+  // are enough, else best sellers first, then the flash sale, then the featured ones.
+  const ringProducts = useMemo(() => {
+    // The owner's own picks win when there are enough of them with a picture.
+    const picked = ringPicks.filter((p) => getProductImageUrl(p));
+    if (picked.length >= RING_MIN) return picked.slice(0, RING_MAX);
+    const seen = new Set<string>();
+    const out: Product[] = [];
+    for (const p of [...bestSellerProducts, ...flashSaleProducts, ...featuredProducts]) {
+      if (seen.has(p.id) || !getProductImageUrl(p)) continue;
+      seen.add(p.id);
+      out.push(p);
+      if (out.length === RING_MAX) break;
+    }
+    return out;
+  }, [ringPicks, bestSellerProducts, flashSaleProducts, featuredProducts]);
+  const showHero = ringProducts.length >= RING_MIN;
+
+  // Featured (or newest) first, then best sellers, with no repeats.
+  const pickedProducts = useMemo(() => {
+    const seen = new Set<string>();
+    const out: Product[] = [];
+    for (const p of [...featuredProducts, ...bestSellerProducts]) {
+      if (seen.has(p.id)) continue;
+      seen.add(p.id);
+      out.push(p);
+      if (out.length === PICKED_MAX) break;
+    }
+    return out;
+  }, [featuredProducts, bestSellerProducts]);
+
+  // The countdown always comes from a real flash sale end time.
+  const flashEndsAt = useMemo(
+    () =>
+      flashSaleProducts.reduce<string | null>((earliest, p) => {
+        if (!p.sale_ends_at) return earliest;
+        return !earliest || new Date(p.sale_ends_at) < new Date(earliest) ? p.sale_ends_at : earliest;
+      }, null),
+    [flashSaleProducts],
+  );
+
+  const heroTagline = storeData.short_description?.trim() || null;
+  const heroBlurb = aboutParagraphs[0] && aboutParagraphs[0] !== heroTagline ? aboutParagraphs[0] : null;
+  // Only lines this store can stand behind: its own delivery and return settings, then the always-true ones.
+  const heroTrustLines = [
+    ...(showFreeDelivery ? [t.product.freeDelivery] : []),
+    ...(showEasyReturns ? [t.product.easyReturns] : []),
+    t.home.trustCod,
+    t.home.trustGenuine,
+  ].slice(0, 3);
+
   return (
     <div className="min-h-screen bg-background">
 
-      {storefrontCoupons.length > 0 && <CouponStrip coupons={storefrontCoupons} storeSlug={store_slug} />}
+      {(storefrontCoupons.length > 0 || showFreeDelivery) && (
+        <CouponStrip
+          coupons={storefrontCoupons}
+          storeSlug={store_slug}
+          freeShippingThreshold={freeShippingThreshold}
+          currency={curr}
+        />
+      )}
 
+      {/* ══════════════════════════════════════════
+          FIRST SCREEN — the offer, its real end time and a turning ring of the
+          store's own products. Needs at least RING_MIN products with a picture;
+          a smaller store keeps the plain identity hero below. The page's H1 is
+          the store name, kept for search engines and screen readers.
+      ══════════════════════════════════════════ */}
+      {showHero && (
+        <>
+          <h1 className="sr-only">
+            {storeName}
+            {storeData.short_description ? ` – ${storeData.short_description}` : ""}
+          </h1>
+          <HomeHero
+            storeSlug={store_slug}
+            storeName={storeName}
+            tagline={heroTagline}
+            blurb={heroBlurb}
+            ringProducts={ringProducts}
+            offerEndsAt={flashEndsAt}
+            hasFlashSale={flashSaleProducts.length > 0}
+            primaryHref={flashSaleProducts.length > 0 ? "#flash" : `/${store_slug}/shop`}
+            trustLines={heroTrustLines}
+            currency={curr}
+            loadingProductId={loadingProductId}
+            isProductInStock={isProductInStock}
+            onAddToCart={handleAddToCart}
+          />
+        </>
+      )}
+
+      {!showHero && (
+        <>
       {/* ══════════════════════════════════════════
           HERO — admin-managed slide carousel takes over whenever the store
           has at least one active slide; otherwise fall back to the identity
@@ -288,67 +434,94 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
       )}
       </>
       )}
+        </>
+      )}
 
       {/* ══════════════════════════════════════════
-          SHOP BY CATEGORY — circular avatars, one row always (never wraps
-          to a 2nd/3rd line, on any screen size) — a horizontally scrollable
-          strip with arrow nav once there are more than fit on screen. Leads
-          right after the trust strip so browsing-by-category is the first
-          choice a visitor makes, before any product listing.
+          CATEGORIES — round, story-style, one row that scrolls sideways.
+          Inactive categories, and ones kept for the shop's own use (e.g.
+          grouping products for member discounts), stay off the storefront.
       ══════════════════════════════════════════ */}
-      {categories.some((c) => c.is_active && c.show_in_store !== false) && (
-        <section className="pt-6 sm:pt-10 pb-6 sm:pb-8">
+      {visibleCategories.length > 0 && (
+        <section className="py-4 sm:py-6">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <SectionHeader
-              eyebrow={t.home.browseCollection}
-              title={t.home.shopByCategory}
-              href={`/${store_slug}/shop`}
-              ctaLabel={t.home.viewAll}
-            />
+            <h2 className="sr-only">{t.home.shopByCategory}</h2>
+            <CategoryScrollRow categories={visibleCategories} store_slug={store_slug} />
+          </div>
+        </section>
+      )}
 
-            {/* Inactive categories, and ones kept for the shop's own use (e.g. grouping products for member discounts), stay off the storefront. */}
-            <CategoryScrollRow
-              categories={categories.filter((c) => c.is_active && c.show_in_store !== false)}
-              store_slug={store_slug}
-            />
+      {/* The store's own slides, now a rounded carousel under the first screen. */}
+      {showHero && heroSlides.length > 0 && (
+        <section className="pb-5 sm:pb-8">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="overflow-hidden rounded-2xl sm:rounded-3xl">
+              <HeroSlider slides={heroSlides} storeName={storeName} belowFold />
+            </div>
           </div>
         </section>
       )}
 
       {/* ══════════════════════════════════════════
-          FLASH SALE — time-boxed discounts (discounted_price +
+          FLASH SALE — dark box with a real countdown (discounted_price +
           sale_starts_at/sale_ends_at set on a product in Add Product).
-          Leads before bundles/featured: urgency sells first.
       ══════════════════════════════════════════ */}
       {flashSaleProducts.length > 0 && (
-        <section className="py-8 sm:py-12 bg-primary/5">
+        <section id="flash" className="scroll-mt-28 py-4 sm:py-6">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <FlashSaleHeader products={flashSaleProducts} />
-
-            <AdaptiveProductGrid
-              count={flashSaleProducts.length}
-              maxCols={4}
-              fluidClassName="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4"
-            >
-              {flashSaleProducts.map((product, i) => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  store_slug={store_slug}
-                  onAddToCart={handleAddToCart}
-                  loadingProductId={loadingProductId}
-                  isProductInStock={isProductInStock}
-                  className=""
-                  imageClassName="aspect-square"
-                  isHero={false}
-                  index={i}
-                  currencyIcon={curr}
-                />
-              ))}
-            </AdaptiveProductGrid>
+            <div className="rounded-3xl bg-linear-to-br from-stone-900 to-stone-700 p-4 sm:p-5 text-white">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="flex items-center gap-2 text-[21px] sm:text-[26px] font-bold leading-tight">
+                    <Zap className="h-6 w-6 shrink-0 fill-yellow-400 text-yellow-400 motion-safe:animate-pulse" aria-hidden />
+                    {t.home.flashSaleTitle}
+                  </h2>
+                  <p className="mt-0.5 hidden sm:block text-sm text-stone-300">{t.home.flashSaleSub}</p>
+                </div>
+                {flashEndsAt && <Countdown endsAt={flashEndsAt} tone="light" />}
+              </div>
+              <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1.5 [scrollbar-width:thin] [scrollbar-color:#78716c_transparent]">
+                {flashSaleProducts.map((product) => (
+                  <div key={product.id} className="w-44 sm:w-52 shrink-0 snap-start">
+                    <FlashCard
+                      product={product}
+                      storeSlug={store_slug}
+                      currency={curr}
+                      inStock={isProductInStock(product)}
+                      isAdding={loadingProductId === product.id}
+                      soldUnits={flashSold[product.id] ?? 0}
+                      onAddToCart={handleAddToCart}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </section>
       )}
+
+      {/* ══════════════════════════════════════════
+          PICKED FOR YOU — featured (or newest) products and best sellers,
+          with variant chips on the cards and one-tap filters.
+      ══════════════════════════════════════════ */}
+      {pickedProducts.length > 0 && (
+        <section id="shop" className="scroll-mt-28 py-5 sm:py-8">
+          <PickedForYou
+            storeSlug={store_slug}
+            products={pickedProducts}
+            bestSellerIds={bestSellerIds}
+            currency={curr}
+            loadingProductId={loadingProductId}
+            isProductInStock={isProductInStock}
+            onAddToCart={handleAddToCart}
+            onQuickView={openQuickView}
+          />
+        </section>
+      )}
+
+      <PromoBannerSplit banners={promoBanners} storeName={storeName} />
+
+      <TogetherSection sets={togetherSets} currency={curr} isProductInStock={isProductInStock} onAddMany={handleAddMany} />
 
       {/* ══════════════════════════════════════════
           BUNDLES & COMBOS — follows categories/brands so every
@@ -407,132 +580,6 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
           </div>
         </section>
       )}
-
-      <PromoBannerSplit banners={promoBanners} storeName={storeName} />
-
-      {/* ══════════════════════════════════════════
-          BEST SELLERS — top sellers of the last 90 days. Absent for a store
-          without enough sales, rather than shown half-empty.
-      ══════════════════════════════════════════ */}
-      {bestSellerProducts.length > 0 && (
-        <section className="py-8 sm:py-12 [content-visibility:auto] [contain-intrinsic-size:auto_none_auto_700px]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <SectionHeader
-              eyebrow={t.home.bestSellersEyebrow}
-              title={t.home.bestSellers}
-              href={`/${store_slug}/shop`}
-              ctaLabel={t.home.seeAll}
-            />
-
-            <AdaptiveProductGrid
-              count={bestSellerProducts.length}
-              maxCols={4}
-              fluidClassName="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4"
-            >
-              {bestSellerProducts.map((product, i) => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  store_slug={store_slug}
-                  onAddToCart={handleAddToCart}
-                  loadingProductId={loadingProductId}
-                  isProductInStock={isProductInStock}
-                  className=""
-                  imageClassName="aspect-square"
-                  isHero={false}
-                  index={i}
-                  currencyIcon={curr}
-                />
-              ))}
-            </AdaptiveProductGrid>
-          </div>
-        </section>
-      )}
-
-      {/* ══════════════════════════════════════════
-          FEATURED PRODUCTS — bento grid on all screens
-      ══════════════════════════════════════════ */}
-      {/* Below the fold once bundles or a flash sale precede it: skip its layout
-          and paint until it nears the viewport. Kept rendering normally when
-          it could be in the first screen. */}
-      <section
-        className={`pt-6 sm:pt-8 pb-10 sm:pb-12 ${
-          bundles.length > 0 || flashSaleProducts.length > 0
-            ? "[content-visibility:auto] [contain-intrinsic-size:auto_none_auto_1100px]"
-            : ""
-        }`}
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-
-          <SectionHeader
-            eyebrow={isFeaturedSection ? t.home.handPicked : t.home.explore}
-            title={isFeaturedSection ? t.home.featuredPicks : t.home.ourCollection}
-            href={`/${store_slug}/shop`}
-            ctaLabel={t.home.seeAll}
-            badge={
-              isFeaturedSection ? (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-amber-50 dark:bg-amber-900/20 border border-amber-100 dark:border-amber-800/40 text-[10px] sm:text-[11px] font-bold text-amber-600 dark:text-amber-400">
-                  <Sparkles className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
-                  {featuredProducts.length}
-                </span>
-              ) : undefined
-            }
-          />
-
-          {/* Bento grid — 2 cols mobile, 4 cols desktop */}
-          {featuredProducts.length > 0 && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 auto-rows-auto">
-              {featuredProducts[0] && (
-                <ProductCard
-                  product={featuredProducts[0]}
-                  store_slug={store_slug}
-                  onAddToCart={handleAddToCart}
-                  loadingProductId={loadingProductId}
-                  isProductInStock={isProductInStock}
-                  className="sm:col-span-2 sm:row-span-2"
-                  imageClassName="aspect-3/4 sm:h-full sm:min-h-120"
-                  isHero
-                  index={0}
-                  currencyIcon={curr}
-                />
-              )}
-              {featuredProducts.slice(1).map((product, i) => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  store_slug={store_slug}
-                  onAddToCart={handleAddToCart}
-                  loadingProductId={loadingProductId}
-                  isProductInStock={isProductInStock}
-                  className=""
-                  imageClassName="aspect-square"
-                  isHero={false}
-                  index={i + 1}
-                  currencyIcon={curr}
-                />
-              ))}
-            </div>
-          )}
-
-          {/* Bottom CTA */}
-          {featuredProducts.length > 0 && (
-            <m.div
-                            className="mt-8 sm:mt-14 flex flex-col items-center gap-3"
-            >
-              <p className="hidden sm:block text-xs text-stone-400 dark:text-gray-600 tracking-wide">
-                {[t.home.showingPrefix, n(featuredProducts.length) + t.home.showingSuffix].filter(s => s.trim()).join(" ")}
-              </p>
-              <HoverPrefetchLink
-                href={`/${store_slug}/shop`}
-                className="inline-flex items-center gap-2.5 px-8 py-3.5 rounded-full border-2 border-border text-muted-foreground font-bold text-sm hover:border-primary-hover hover:bg-primary-hover hover:text-primary-foreground active:scale-95 transition-all duration-200 group"
-              >
-                {t.home.browseAll}
-                <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform duration-200" />
-              </HoverPrefetchLink>
-            </m.div>
-          )}
-        </div>
-      </section>
 
       {/* ══════════════════════════════════════════
           SHOP BY BRAND — logo cards, only for stores whose plan has brands
@@ -612,6 +659,21 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
         returnPolicyDays={storeSettings?.return_policy_days}
         currency={curr}
       />
+
+      <StickyCartBar storeSlug={store_slug} freeShippingThreshold={freeShippingThreshold} currency={curr} />
+
+      <QuickViewDialog
+        product={quickProduct}
+        open={quickOpen}
+        storeSlug={store_slug}
+        currency={curr}
+        trustLines={heroTrustLines}
+        isProductInStock={isProductInStock}
+        onClose={closeQuickView}
+        onAddToCart={handleAddToCart}
+      />
+
+      <SpinWheel coupons={storefrontCoupons} storeSlug={store_slug} currency={curr} />
     </div>
   );
 }
@@ -645,80 +707,6 @@ function StoreRatingBadge({
         ({n(total)})
       </span>
     </Link>
-  );
-}
-
-/* ─────────────────────────────────────────────────────────
-   FLASH SALE HEADER — a hot banner instead of the neutral
-   SectionHeader, plus a live countdown to the soonest-expiring
-   deal currently shown, so the "flash" reads as urgency.
-───────────────────────────────────────────────────────── */
-function FlashSaleHeader({ products }: { products: Product[] }) {
-  const earliestEnd = products.reduce<string | null>((earliest, p) => {
-    if (!p.sale_ends_at) return earliest;
-    if (!earliest || new Date(p.sale_ends_at) < new Date(earliest)) return p.sale_ends_at;
-    return earliest;
-  }, null);
-
-  return (
-    <m.div
-      initial={{ y: 10 }}
-      animate={{ y: 0 }}
-      transition={{ duration: 0.4 }}
-      className="flex items-center justify-between gap-3 mb-5 sm:mb-9 rounded-2xl bg-linear-to-r from-primary to-primary-hover px-4 sm:px-6 py-3.5 sm:py-4.5 text-primary-foreground shadow-md"
-    >
-      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-        <Zap className="h-5 w-5 sm:h-6 sm:w-6 fill-current shrink-0" />
-        <div className="min-w-0">
-          <h2 className="text-base sm:text-xl font-black tracking-tight leading-none">Flash Sale</h2>
-          <p className="hidden sm:block text-xs text-primary-foreground/80 mt-1">
-            Limited-time prices — grab them before they&apos;re gone
-          </p>
-        </div>
-      </div>
-      {earliestEnd && <FlashSaleCountdown endsAt={earliestEnd} />}
-    </m.div>
-  );
-}
-
-function FlashSaleCountdown({ endsAt }: { endsAt: string }) {
-  const t = useTranslation();
-  const n = useLocalNum();
-  // null until mounted so the server HTML and first client render match.
-  const [now, setNow] = useState<number | null>(null);
-
-  useEffect(() => {
-    setNow(Date.now());
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, []);
-
-  if (now === null) return null;
-  const diff = Math.max(0, new Date(endsAt).getTime() - now);
-  if (diff <= 0) return null;
-
-  const pad = (v: number) => n(String(v).padStart(2, "0"));
-  const DAY_MS = 1000 * 60 * 60 * 24;
-  const days = Math.floor(diff / DAY_MS);
-  const hours = Math.floor((diff % DAY_MS) / (1000 * 60 * 60));
-  const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-  const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-  const chip = "px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-md bg-primary-foreground/20";
-
-  return (
-    <div className="flex items-center gap-1 font-mono text-xs sm:text-sm font-bold shrink-0" aria-label="Time left in this flash sale">
-      {days > 0 && (
-        <>
-          <span className={chip}>{n(days)}{t.home.daysShort}</span>
-          <span>:</span>
-        </>
-      )}
-      <span className={chip}>{pad(hours)}</span>
-      <span>:</span>
-      <span className={chip}>{pad(minutes)}</span>
-      <span>:</span>
-      <span className={chip}>{pad(seconds)}</span>
-    </div>
   );
 }
 
@@ -1111,7 +1099,7 @@ function CategoryScrollRow({ categories, store_slug }: { categories: Category[];
       <div
         ref={scrollRef}
         onScroll={measure}
-        className="scroll-fade-x flex gap-3 sm:gap-4 overflow-x-auto scroll-smooth p-1 pb-3 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+        className="scroll-fade-x flex gap-3.5 sm:gap-[18px] overflow-x-auto scroll-smooth px-1 py-1 pb-2 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
       >
         {categories.map((cat, i) => (
           <CategoryAvatar key={cat.id} category={cat} store_slug={store_slug} index={i} />
@@ -1122,10 +1110,10 @@ function CategoryScrollRow({ categories, store_slug }: { categories: Category[];
 }
 
 /* ─────────────────────────────────────────────────────────
-   CATEGORY AVATAR — card with the picture and the name below it, same design on every
-   screen size (see CategoryScrollRow above for the row itself).
-   Falls back to a generic tag icon when the category has no
-   image set yet.
+   CATEGORY AVATAR — story-style: the picture in a round ring with the name
+   below, the way shoppers know it from Facebook and Instagram. Same design on
+   every screen size (see CategoryScrollRow above for the row itself).
+   Falls back to a generic tag icon when the category has no image set yet.
 ───────────────────────────────────────────────────────── */
 interface CategoryAvatarProps {
   category: Category;
@@ -1135,46 +1123,35 @@ interface CategoryAvatarProps {
 
 function CategoryAvatar({ category, store_slug, index }: CategoryAvatarProps) {
   return (
-    <m.div
-      initial={{ y: 12 }}
-      animate={{ y: 0 }}
-      transition={{ delay: Math.min(index * 0.05, 0.4), duration: 0.32, ease: "easeOut" }}
-      className="shrink-0 w-28 sm:w-36"
+    <HoverPrefetchLink
+      href={`/${store_slug}/category/${encodeURIComponent(category.slug)}`}
+      className="group shrink-0 w-17 sm:w-20 text-center"
     >
-      <HoverPrefetchLink
-        href={`/${store_slug}/category/${encodeURIComponent(category.slug)}`}
-        className="group block rounded-2xl border border-border bg-card p-2 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-primary hover:shadow-md"
-      >
-        <div className="relative h-24 w-full overflow-hidden rounded-xl bg-muted sm:h-32">
+      <span className="block mx-auto h-16 w-16 sm:h-19 sm:w-19 rounded-full bg-[conic-gradient(var(--primary),var(--primary-hover),var(--primary))] p-0.75 transition-transform duration-200 group-hover:scale-105 group-hover:-rotate-3 group-active:scale-95">
+        <span className="relative block h-full w-full overflow-hidden rounded-full border-[3px] border-background bg-muted">
           {category.image_url ? (
             <Image
               src={category.image_url}
-              alt={category.name}
+              alt=""
               fill
-              // The cards visible on a phone start loading with the page (React
+              // The avatars visible on a phone start loading with the page (React
               // preloads every non-lazy <img> from <head>) but at low priority, so
-              // they never hold up the hero image (LCP). The rest lazy-load.
-              {...(index < 3 ? { loading: "eager", fetchPriority: "low" } : { loading: "lazy" })}
-              className="object-cover transition-transform duration-300 group-hover:scale-105"
-              sizes="(min-width: 640px) 144px, 112px"
+              // they never hold up the first-screen image (LCP). The rest lazy-load.
+              {...(index < 4 ? { loading: "eager", fetchPriority: "low" } : { loading: "lazy" })}
+              className="object-cover"
+              sizes="76px"
             />
           ) : (
-            <div className="flex h-full w-full items-center justify-center">
-              <Tag className="h-6 w-6 text-muted-foreground" />
-            </div>
+            <span className="flex h-full w-full items-center justify-center">
+              <Tag className="h-6 w-6 text-muted-foreground" aria-hidden />
+            </span>
           )}
-          <span
-            aria-hidden
-            className="absolute bottom-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-white/90 text-foreground shadow-sm transition-colors duration-300 group-hover:bg-primary group-hover:text-primary-foreground"
-          >
-            <ArrowRight className="h-3.5 w-3.5" />
-          </span>
-        </div>
-        <p className="mt-2 min-h-[2.5em] px-1 text-center text-[13px] font-bold leading-snug tracking-tight text-foreground line-clamp-2 sm:text-sm">
-          {category.name}
-        </p>
-      </HoverPrefetchLink>
-    </m.div>
+        </span>
+      </span>
+      <span className="mt-1.5 block min-h-[2.6em] text-[12px] sm:text-[13px] font-semibold leading-tight line-clamp-2">
+        {category.name}
+      </span>
+    </HoverPrefetchLink>
   );
 }
 

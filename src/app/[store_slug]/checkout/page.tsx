@@ -300,7 +300,7 @@ export default function CheckoutPage() {
   // picked up, and a coupon that no longer fits is dropped.
   // The cart's lines for the coupon check: a coupon limited to categories counts only its own categories' lines.
   const couponLines = useMemo(
-    () => cartItems.map((i) => ({ productId: i.productId, amount: i.displayPrice * i.quantity })),
+    () => cartItems.map((i) => ({ productId: i.productId, amount: i.displayPrice * i.quantity, quantity: i.quantity })),
     [cartItems],
   );
   const couponTouchedByUser = useRef(false);

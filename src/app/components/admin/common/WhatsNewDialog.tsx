@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { BadgePercent, BarChart3, Crown, MapPin, Sparkles, Wallet } from "lucide-react";
+import { BadgePercent, BarChart3, Crown, Layers, MapPin, Orbit, Sparkles, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { getUnseenUpdates, markUpdatesSeen, type PendingUpdate } from "@/lib/queries/whatsNew/updates";
@@ -58,6 +58,24 @@ function copyFor(id: WhatsNewId, w: Words): NoteCopy {
         where: w.membershipNumber.where,
         icon: <Crown className="h-6 w-6" />,
         chip: "bg-violet-100 text-violet-700",
+      };
+    case "homeRing":
+      return {
+        title: w.homeRing.title,
+        body: w.homeRing.body,
+        steps: [w.homeRing.step1, w.homeRing.step2, w.homeRing.step3],
+        where: w.homeRing.where,
+        icon: <Orbit className="h-6 w-6" />,
+        chip: "bg-sky-100 text-sky-700",
+      };
+    case "togetherSets":
+      return {
+        title: w.togetherSets.title,
+        body: w.togetherSets.body,
+        steps: [w.togetherSets.step1, w.togetherSets.step2, w.togetherSets.step3],
+        where: w.togetherSets.where,
+        icon: <Layers className="h-6 w-6" />,
+        chip: "bg-rose-100 text-rose-700",
       };
   }
 }

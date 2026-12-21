@@ -9,6 +9,8 @@ export interface CartCouponLine {
   productId: string;
   /** Line total: unit price × quantity. */
   amount: number;
+  /** Units on the line. */
+  quantity?: number;
 }
 
 export interface CartCouponPreview {
@@ -27,13 +29,14 @@ export function useCartCouponPreview(
   subtotal: number,
 ): CartCouponPreview | null {
   // The cart items are a new array on every render, so the effect follows their content.
-  const cartKey = JSON.stringify(lines.map((l) => [l.productId, l.amount]));
+  const cartKey = JSON.stringify(lines.map((l) => [l.productId, l.amount, l.quantity ?? 1]));
   const [result, setResult] = useState<{ key: string; preview: CartCouponPreview | null } | null>(null);
 
   useEffect(() => {
-    const cartLines: CartCouponLine[] = (JSON.parse(cartKey) as [string, number][]).map(([productId, amount]) => ({
+    const cartLines: CartCouponLine[] = (JSON.parse(cartKey) as [string, number, number][]).map(([productId, amount, quantity]) => ({
       productId,
       amount,
+      quantity,
     }));
     if (!storeSlug || subtotal <= 0 || cartLines.length === 0) return;
     let cancelled = false;

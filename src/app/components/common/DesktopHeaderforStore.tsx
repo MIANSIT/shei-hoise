@@ -19,6 +19,7 @@ import {
 import { SheiSkeleton } from "../ui/shei-skeleton";
 import LanguageSwitcher from "./LanguageSwitcher";
 import { useTranslation } from "@/lib/hook/useTranslation";
+import { useOpenCartRequests } from "@/lib/utils/cartDrawerEvent";
 
 interface DesktopHeaderProps {
   storeSlug: string;
@@ -32,6 +33,8 @@ export default function DesktopHeader({
   hasAnnouncement = false,
 }: DesktopHeaderProps) {
   const [isCartOpen, setIsCartOpen] = useState(false);
+  // The home page's cart bar asks for the drawer through this event.
+  useOpenCartRequests(() => setIsCartOpen(true));
   const [isHydrated, setIsHydrated] = useState(false);
   const [store, setStore] = useState<StoreWithLogo | null>(null);
   const [isStoreLoading, setIsStoreLoading] = useState(true);

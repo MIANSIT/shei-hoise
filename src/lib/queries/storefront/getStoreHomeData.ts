@@ -4,6 +4,9 @@ import { getStoreSettings } from "@/lib/queries/stores/getStoreSettings";
 import { getFeaturedProducts } from "@/lib/queries/products/getFeaturedProducts";
 import { getActiveFlashSaleProducts } from "@/lib/queries/products/getActiveFlashSaleProducts";
 import { getBestSellerProducts } from "@/lib/queries/products/getBestSellerProducts";
+import { getFlashSoldUnits } from "@/lib/queries/products/getFlashSoldUnits";
+import { getHomeRingProducts } from "@/lib/queries/storefront/homeRing/getHomeRingProducts";
+import { getHomeTogetherSets, type HomeTogetherSet } from "@/lib/queries/storefront/togetherSets/getHomeTogetherSets";
 import { clientGetProducts } from "@/lib/queries/products/clientGetProducts";
 import { getStorefrontBundles } from "@/lib/queries/bundles/getStorefrontBundles";
 import { getActiveHeroSlides } from "@/lib/queries/storefront/heroSlides/getActiveHeroSlides";
@@ -22,6 +25,9 @@ import type { PromoBanner } from "@/lib/types/promoBanner";
 import type { StorefrontBrand } from "@/lib/types/brand";
 import type { StoreSettings } from "@/lib/types/store/store";
 
+/** Products in the home page's "Picked for you" grid (before best sellers are added). */
+const FEATURED_LIMIT = 8;
+
 export interface StoreHomeData {
   store: StoreFull;
   /** Number for the WhatsApp banner; null when the owner turned chat off or has no number. */
@@ -33,6 +39,12 @@ export interface StoreHomeData {
   /** All active bundles; the home section only previews the first few. */
   bundleTotal: number;
   flashSaleProducts: Product[];
+  /** Units sold of each flash-sale product since its sale began, by product id; missing = none sold. */
+  flashSold: Record<string, number>;
+  /** Products the owner picked for the home ring, in order; empty when the page should choose automatically. */
+  ringPicks: Product[];
+  /** The owner's live Better together sets with their products. */
+  togetherSets: HomeTogetherSet[];
   /** Top sellers of the last 90 days; empty when the store has too few sales to call any "best". */
   bestSellerProducts: Product[];
   ratingSummary: { average: number; total: number };
@@ -58,7 +70,7 @@ export async function getStoreHomeData(storeSlug: string): Promise<StoreHomeData
     await Promise.all([
       getCategoriesQuery(store.id),
       getStorefrontBrands(storeSlug),
-      getFeaturedProducts(storeSlug, 5),
+      getFeaturedProducts(storeSlug, FEATURED_LIMIT),
       getStorefrontBundles(storeSlug, 4),
       supabase
         .from("products")
@@ -82,9 +94,17 @@ export async function getStoreHomeData(storeSlug: string): Promise<StoreHomeData
   const featuredProducts =
     featured.length > 0
       ? featured
-      : (await clientGetProducts(storeSlug, 1, 5, undefined, undefined, "newest")).products;
+      : (await clientGetProducts(storeSlug, 1, FEATURED_LIMIT, undefined, undefined, "newest")).products;
 
-  const whatsapp = await getStoreWhatsApp(store.id, store.contact_phone);
+  const [whatsapp, flashSold, ringPicks, togetherSets] = await Promise.all([
+    getStoreWhatsApp(store.id, store.contact_phone),
+    // The bar is a nice-to-have: a failed count must never take the page down.
+    getFlashSoldUnits(store.id, flashSaleProducts).catch((): Record<string, number> => ({})),
+    // The owner's own ring choice; empty or unreadable means the page picks automatically.
+    getHomeRingProducts(store.id).catch((): Product[] => []),
+    // Better together sets; none (or an unreadable table) just means no section.
+    getHomeTogetherSets(store.id).catch((): HomeTogetherSet[] => []),
+  ]);
 
   return {
     store,
@@ -95,6 +115,9 @@ export async function getStoreHomeData(storeSlug: string): Promise<StoreHomeData
     bundles,
     bundleTotal: bundleCount.count ?? bundles.length,
     flashSaleProducts,
+    flashSold,
+    ringPicks,
+    togetherSets,
     bestSellerProducts,
     ratingSummary,
     heroSlides,

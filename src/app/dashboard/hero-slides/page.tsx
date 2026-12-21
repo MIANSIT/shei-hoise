@@ -5,6 +5,7 @@ import { useCurrentUser } from "@/lib/hook/useCurrentUser";
 import { useFeatureGate } from "@/lib/hook/useFeatureGate";
 import FeatureLocked from "@/app/components/admin/common/FeatureLocked";
 import { HeroSlidesCard } from "@/app/components/admin/dashboard/storefrontDesign/HeroSlidesCard";
+import { HomeRingCard } from "@/app/components/admin/dashboard/storefrontDesign/HomeRingCard";
 import { MenuLabel } from "@/app/components/admin/common/MenuLabel";
 
 export default function HeroSlidesPage() {
@@ -31,6 +32,8 @@ export default function HeroSlidesPage() {
       </div>
 
       <HeroSlidesCard />
+
+      <HomeRingCard />
     </div>
   );
 }

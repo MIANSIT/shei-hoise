@@ -62,6 +62,7 @@ const ROUTE_REQUIREMENTS: ReadonlyArray<readonly [string, RouteRequirement]> = [
   ["/dashboard/balance-sheet", "reports.view"],
   ["/dashboard/financial/money", "reports.view"],
   ["/dashboard/marketing/coupons", "coupons.view"],
+  ["/dashboard/marketing/better-together", "coupons.view"],
 
   ["/dashboard/expense", "expenses.view"],
 
