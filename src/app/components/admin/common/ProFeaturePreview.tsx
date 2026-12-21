@@ -85,14 +85,14 @@ export function ProFeaturePreview({ pathname }: ProFeaturePreviewProps) {
     Setting: t.admin.proPitchSettings,
   };
 
-  const limits = (plan?.limits ?? {}) as Record<string, unknown>;
+  const maxImages = Number((plan?.limits as Record<string, unknown> | null)?.max_images_per_product ?? 0);
   const benefits: string[] = [
-    { included: limits.max_products === -1, text: t.admin.proBenefitProducts },
-    { included: limits.max_variants_per_product === -1, text: t.admin.proBenefitVariants },
     { included: flags.advanced_reports === true && flags.profit_loss === true, text: t.admin.proBenefitReports },
     { included: flags.courier_tracking === true, text: t.admin.proBenefitCourier },
     { included: flags.online_payment === true, text: t.admin.proBenefitOnlinePayment },
     { included: flags.staff_accounts === true, text: t.admin.proBenefitStaff },
+    { included: maxImages > 1, text: n(t.admin.proBenefitPhotos.replace("{count}", String(maxImages))) },
+    { included: flags.custom_store_design === true, text: t.admin.proBenefitDesign },
   ]
     .filter((benefit) => benefit.included)
     .map((benefit) => benefit.text);

@@ -8,10 +8,12 @@ import { useCurrentUser } from "@/lib/hook/useCurrentUser";
 import { useTranslation } from "@/lib/hook/useTranslation";
 import { getPlanById, parseFeatures, parseLimits, type PublicPlan } from "@/lib/queries/subscription/getPublicPlans";
 import { getStoreSubscription } from "@/lib/queries/subscription/getStoreSubscription";
+import { getPlanCopy } from "@/lib/utils/planCopy";
 import { PaymentMethodPicker, type MethodType } from "@/components/subscription/PaymentMethodPicker";
 import { PaymentDetailsForm } from "@/components/subscription/PaymentDetailsForm";
 import { generateInvoiceNumber } from "@/lib/utils/generateInvoiceNumber";
 import { isPlanBillingCycle, planPriceForCycle } from "@/lib/utils/billingCycle";
+import { isCustomPriced } from "@/lib/utils/customPricing";
 
 function CheckoutContent() {
   const router = useRouter();
@@ -44,7 +46,7 @@ function CheckoutContent() {
 
     async function load() {
       const p = await getPlanById(planId!);
-      if (!p) { setNotFound(true); return; }
+      if (!p || isCustomPriced(p)) { setNotFound(true); return; }
 
       if (!p.is_public) {
         const sub = storeId ? await getStoreSubscription(storeId) : null;
@@ -59,7 +61,13 @@ function CheckoutContent() {
 
   const amount = plan ? planPriceForCycle(plan, cycle) : 0;
   const currency = plan?.currency.trim() ?? "";
-  const features = plan ? [...parseFeatures(plan.features), ...parseLimits(plan.limits)] : [];
+  const copy = plan ? getPlanCopy(plan.slug, t) : null;
+  const tagline = copy?.tagline ?? plan?.description;
+  const features = copy
+    ? copy.points.map((point) => point.solution)
+    : plan
+      ? [...parseFeatures(plan.features), ...parseLimits(plan.limits)]
+      : [];
 
   async function handleSubmit() {
     if (!method) return message.warning(t.admin.subWarnSelectMethod);
@@ -185,9 +193,7 @@ function CheckoutContent() {
           {currency}{amount.toLocaleString("en-BD")}
           <span className="text-base font-normal text-violet-300">{cycle === "yearly" ? t.admin.subPerYear : cycle === "half_yearly" ? t.admin.subPerHalfYear : t.admin.subPerMonth}</span>
         </p>
-        {plan.description && (
-          <p className="text-sm text-violet-200 mt-2">{plan.description}</p>
-        )}
+        {tagline && <p className="text-sm text-violet-200 mt-2">{tagline}</p>}
 
         {features.length > 0 && (
           <ul className="mt-4 pt-4 border-t border-violet-600/40 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5">

@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { z } from "zod";
 import { requirePermission, logActivityForCurrentUser } from "@/lib/permissions/server";
 import { isFreePlan } from "@/lib/utils/billingCycle";
+import { isCustomPriced } from "@/lib/utils/customPricing";
 
 const activateFreePlanSchema = z.object({
   plan_id: z.string().uuid(),
@@ -44,7 +45,7 @@ export async function POST(req: Request) {
     // Public and active only: private ৳0 plans (the trial, special deals) are given out by the super admin.
     const { data: plan, error: planError } = await supabaseAdmin
       .from("subscription_plans")
-      .select("id, name, price_monthly, price_half_yearly, price_yearly")
+      .select("id, name, price_monthly, price_half_yearly, price_yearly, features")
       .eq("id", plan_id)
       .eq("is_active", true)
       .eq("is_public", true)
@@ -53,6 +54,10 @@ export async function POST(req: Request) {
 
     if (planError || !plan) {
       return Response.json({ error: "Plan not found" }, { status: 404 });
+    }
+    // Its price columns are ৳0 because the price is agreed per shop, not because it is free.
+    if (isCustomPriced(plan)) {
+      return Response.json({ error: "This plan is custom-priced. Contact us to get started." }, { status: 400 });
     }
     if (!isFreePlan(plan)) {
       return Response.json({ error: "This plan needs a payment" }, { status: 400 });

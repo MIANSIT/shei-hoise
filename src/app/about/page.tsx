@@ -133,7 +133,7 @@ export default function AboutPage() {
                         />
                       </svg>
                     </div>
-                    1-month full-featured free trial
+                    Free plan with no end date
                   </li>
                   <li className="flex items-center">
                     <div className="w-6 h-6 bg-background/20 rounded-full flex items-center justify-center mr-3">
@@ -165,8 +165,8 @@ export default function AboutPage() {
 
         <CTASection
           title="Start Your Shei Hoise Journey Today"
-          description="Join thousands of successful entrepreneurs and transform your Facebook business with our 7-days free trial"
-          buttonText="Request For Free Trial"
+          description="Keep orders, products and customers in one place instead of the inbox. The Free plan has no end date."
+          buttonText="Request a Demo"
           buttonHref="/demo-request"
           variant="primary"
         />

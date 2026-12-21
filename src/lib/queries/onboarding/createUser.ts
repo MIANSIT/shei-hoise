@@ -13,8 +13,54 @@ import {
   isOnboardingEmailVerified,
   clearOnboardingVerification,
 } from "@/lib/queries/onboarding/emailVerification";
+import { isFreePlan } from "@/lib/utils/billingCycle";
 import { sendNewStoreAdminNotice, sendWelcomeEmail } from "@/lib/email/welcomeEmail";
 // ✅ Domain error codes for production
+
+const FREE_PLAN_SLUG = "free";
+
+/** Puts a new store on the Free plan: active from today, with no end date. Returns false when it could not. */
+async function assignFreePlan(storeId: string, userId: string): Promise<boolean> {
+  const { data: plan } = await supabaseAdmin
+    .from("subscription_plans")
+    .select("id, price_monthly, price_half_yearly, price_yearly")
+    .eq("slug", FREE_PLAN_SLUG)
+    .eq("is_active", true)
+    .maybeSingle();
+
+  // A priced plan is never given away, even if someone reuses the slug.
+  if (!plan || !isFreePlan(plan)) return false;
+
+  const now = new Date().toISOString();
+  const { error } = await supabaseAdmin.from("store_subscriptions").insert({
+    store_id: storeId,
+    user_id: userId,
+    plan_id: plan.id,
+    status: "active",
+    billing_cycle: "monthly",
+    started_at: now,
+    current_period_start: now,
+    current_period_end: null,
+    trial_ends_at: null,
+  });
+
+  if (error) console.error("assignFreePlan failed:", error);
+  return !error;
+}
+
+/**
+ * New stores start on Free. The default trial plan is only the fallback, because a store
+ * with no subscription row at all gets full access to everything.
+ * @returns the trial end date when the store got a trial, null on the Free plan
+ */
+async function assignStartingPlan(storeId: string, userId: string): Promise<Date | null> {
+  try {
+    if (await assignFreePlan(storeId, userId)) return null;
+  } catch (err) {
+    console.error("assignFreePlan failed:", err);
+  }
+  return assignDefaultTrialPlan(storeId, userId);
+}
 
 async function assignDefaultTrialPlan(storeId: string, userId: string): Promise<Date | null> {
   try {
@@ -82,11 +128,11 @@ export async function createUser(data: CreateUserType) {
 
       if (linkError) throw linkError;
 
-      // 4️⃣ Auto-enroll into the default free trial plan, if one is configured.
+      // 4️⃣ Start on the Free plan (or the default trial, if Free is missing).
       // Best-effort only — a store with no subscription row is treated as
       // unrestricted access everywhere else in the app, so a failure here
       // should never fail the whole signup.
-      const trialEndsAt = await assignDefaultTrialPlan(storeId!, userId!);
+      const trialEndsAt = await assignStartingPlan(storeId!, userId!);
 
       // 5️⃣ Welcome email — best-effort, never fails the signup itself.
       // This is the one point everything (user, store, settings, trial) is

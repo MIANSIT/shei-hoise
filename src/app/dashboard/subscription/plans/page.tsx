@@ -9,8 +9,12 @@ import { useTranslation } from "@/lib/hook/useTranslation";
 import { getStoreSubscription } from "@/lib/queries/subscription/getStoreSubscription";
 import { getPlansForStore } from "@/lib/queries/subscription/getPlansForStore";
 import { parseFeatures, parseLimits, type PublicPlan } from "@/lib/queries/subscription/getPublicPlans";
+import { getPlanCopy } from "@/lib/utils/planCopy";
+import { PlanPoints } from "@/app/components/common/PlanPoints";
+import { EnterprisePlanCard } from "@/app/components/common/EnterprisePlanCard";
 import { CONTACT_INFO } from "@/lib/store/contact";
 import { CYCLE_MONTHS, isFreePlan, isPlanBillingCycle, planPriceForCycle, type PlanBillingCycle } from "@/lib/utils/billingCycle";
+import { isCustomPriced } from "@/lib/utils/customPricing";
 
 type Translations = ReturnType<typeof useTranslation>;
 
@@ -46,7 +50,9 @@ function PlanCard({
   onSelect: (plan: PublicPlan) => void;
 }) {
   const t = useTranslation();
-  const features = [...parseFeatures(plan.features), ...parseLimits(plan.limits)];
+  const copy = getPlanCopy(plan.slug, t);
+  const tagline = copy?.tagline ?? plan.description;
+  const features = copy ? [] : [...parseFeatures(plan.features), ...parseLimits(plan.limits)];
   const price = planPriceForCycle(plan, billingCycle);
   const perMonth = price / CYCLE_MONTHS[billingCycle];
   const isFree = isFreePlan(plan);
@@ -105,9 +111,7 @@ function PlanCard({
 
       <div>
         <h3 className="text-lg font-bold text-foreground">{plan.name}</h3>
-        {plan.description && (
-          <p className="text-sm text-muted-foreground mt-1">{plan.description}</p>
-        )}
+        {tagline && <p className="text-sm text-muted-foreground mt-1">{tagline}</p>}
       </div>
 
       {isCustomCycle && isCurrent ? (
@@ -145,6 +149,12 @@ function PlanCard({
               {plan.trial_days} {t.admin.subFreeTrialDays}
             </p>
           )}
+        </div>
+      )}
+
+      {copy && (
+        <div className="flex-1">
+          <PlanPoints points={copy.points} />
         </div>
       )}
 
@@ -286,7 +296,8 @@ export default function SubscriptionPlansPage() {
 
   const hasHalfYearly = plans.some((p) => planPriceForCycle(p, "half_yearly") > 0);
   const hasYearly = plans.some((p) => planPriceForCycle(p, "yearly") > 0);
-  // Monthly is always offered; a longer cycle only lists plans that price it, plus the free ones.
+  // Monthly is always offered; a longer cycle only lists plans that price it, plus the free and the
+  // custom-priced ones (both have ৳0 in every price column).
   const visiblePlans =
     billingCycle === "monthly" ? plans : plans.filter((p) => isFreePlan(p) || planPriceForCycle(p, billingCycle) > 0);
 
@@ -308,7 +319,7 @@ export default function SubscriptionPlansPage() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 pb-16">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 pb-16">
       {/* Back link */}
       <button
         type="button"
@@ -402,26 +413,26 @@ export default function SubscriptionPlansPage() {
         />
       ) : (
         <div
-          className={`grid grid-cols-1 gap-5 md:gap-8 mx-auto ${
-            visiblePlans.length === 1
-              ? "max-w-sm"
-              : visiblePlans.length === 2
-              ? "sm:grid-cols-2 max-w-3xl"
-              : "sm:grid-cols-2 lg:grid-cols-3 max-w-6xl"
+          className={`grid grid-cols-1 gap-5 md:gap-8 mx-auto sm:grid-cols-2 ${
+            visiblePlans.length === 1 ? "max-w-3xl" : "lg:grid-cols-3 max-w-6xl"
           }`}
         >
-          {visiblePlans.map((plan) => (
-            <PlanCard
-              key={plan.id}
-              plan={plan}
-              isCurrent={plan.id === currentPlanId}
-              billingCycle={billingCycle}
-              hasSubscription={hasSubscription}
-              showAction={canPay}
-              isCustomCycle={isCustomCycle}
-              onSelect={handleSelectPlan}
-            />
-          ))}
+          {visiblePlans.map((plan) =>
+            isCustomPriced(plan) ? (
+              <EnterprisePlanCard key={plan.id} isCurrent={plan.id === currentPlanId} />
+            ) : (
+              <PlanCard
+                key={plan.id}
+                plan={plan}
+                isCurrent={plan.id === currentPlanId}
+                billingCycle={billingCycle}
+                hasSubscription={hasSubscription}
+                showAction={canPay}
+                isCustomCycle={isCustomCycle}
+                onSelect={handleSelectPlan}
+              />
+            ),
+          )}
         </div>
       )}
     </div>
