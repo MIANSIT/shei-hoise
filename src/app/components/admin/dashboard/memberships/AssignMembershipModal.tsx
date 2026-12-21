@@ -7,12 +7,16 @@ import { useCurrentUser } from "@/lib/hook/useCurrentUser";
 import { useTranslation } from "@/lib/hook/useTranslation";
 import { useSheiNotification } from "@/lib/hook/useSheiNotification";
 import { searchMembershipCustomers } from "@/lib/queries/membership/memberships";
+import { getMembershipNumberSuggestion, type MembershipNumberSuggestion } from "@/lib/queries/membership/membershipNumber";
+import { useBranches } from "@/lib/context/BranchContext";
 import type { Member, MembershipCustomerOption, MembershipPlan } from "@/lib/queries/membership/membershipTypes";
 
 export interface AssignValues {
   customerId: string;
   planId: string;
   membershipNumber: string;
+  /** The branch giving it; null for a store without branches. */
+  branchId: string | null;
   startsOn: string;
   endsOn: string | null;
   notes: string;
@@ -34,17 +38,23 @@ interface AssignMembershipModalProps {
 
 const SEARCH_DELAY_MS = 300;
 
-/** Give a customer a membership, or change an existing one. The number is typed by the store. */
+/** Give a customer a membership, or change an existing one. The number is filled in for the branch and can be changed. */
 export default function AssignMembershipModal({ open, editing, plans, saving, onSubmit, onCancel }: AssignMembershipModalProps) {
   const t = useTranslation();
   const { storeId } = useCurrentUser();
   const { error: showError } = useSheiNotification();
+  const { enabled: branchesOn, branches, workBranchId, branchName } = useBranches();
 
   const [customerId, setCustomerId] = useState<string | undefined>();
   const [customerOptions, setCustomerOptions] = useState<MembershipCustomerOption[]>([]);
   const [searching, setSearching] = useState(false);
   const [planId, setPlanId] = useState<string | undefined>();
   const [number, setNumber] = useState("");
+  const [branchId, setBranchId] = useState<string | null>(null);
+  const [suggestion, setSuggestion] = useState<MembershipNumberSuggestion | null>(null);
+  // Once the store types its own number, a new suggestion must not overwrite it.
+  const numberTouched = useRef(false);
+  const suggestSeq = useRef(0);
   const [startsOn, setStartsOn] = useState<Dayjs>(dayjs());
   const [endsOn, setEndsOn] = useState<Dayjs | null>(null);
   const [notes, setNotes] = useState("");
@@ -57,10 +67,14 @@ export default function AssignMembershipModal({ open, editing, plans, saving, on
     if (!open) return;
     setCustomerOptions([]);
     setSearching(false);
+    setSuggestion(null);
+    numberTouched.current = false;
     if (editing) {
       setCustomerId(editing.customerId);
       setPlanId(editing.planId);
       setNumber(editing.membershipNumber);
+      setBranchId(editing.branchId);
+      numberTouched.current = true;
       setStartsOn(dayjs(editing.startsOn));
       setEndsOn(editing.endsOn ? dayjs(editing.endsOn) : null);
       setNotes(editing.notes ?? "");
@@ -70,6 +84,7 @@ export default function AssignMembershipModal({ open, editing, plans, saving, on
       setCustomerId(undefined);
       setPlanId(plans.find((p) => p.isActive)?.id);
       setNumber("");
+      setBranchId(branchesOn ? workBranchId : null);
       setStartsOn(dayjs());
       setEndsOn(null);
       setNotes("");
@@ -86,6 +101,17 @@ export default function AssignMembershipModal({ open, editing, plans, saving, on
     },
     [],
   );
+
+  // The number to offer follows the chosen branch.
+  useEffect(() => {
+    if (!open || editing || !storeId) return;
+    const seq = ++suggestSeq.current;
+    getMembershipNumberSuggestion(storeId, branchesOn ? branchId : null).then((found) => {
+      if (seq !== suggestSeq.current) return;
+      setSuggestion(found);
+      if (found && !numberTouched.current) setNumber(found.next);
+    });
+  }, [open, editing, storeId, branchId, branchesOn]);
 
   const handleSearch = (text: string) => {
     if (searchTimer.current) clearTimeout(searchTimer.current);
@@ -118,6 +144,7 @@ export default function AssignMembershipModal({ open, editing, plans, saving, on
       customerId,
       planId,
       membershipNumber: number.trim(),
+      branchId: branchesOn ? branchId : null,
       startsOn: startsOn.format("YYYY-MM-DD"),
       endsOn: endsOn ? endsOn.format("YYYY-MM-DD") : null,
       notes,
@@ -174,10 +201,42 @@ export default function AssignMembershipModal({ open, editing, plans, saving, on
           <Select id="mb-level" value={planId} onChange={setPlanId} options={planOptions} className="w-full mt-1" />
         </div>
 
+        {branchesOn && (
+          <div>
+            <label htmlFor="mb-branch" className={labelClass}>{t.admin.mbFieldBranch}</label>
+            <Select
+              id="mb-branch"
+              value={branchId ?? undefined}
+              onChange={(id: string) => setBranchId(id)}
+              placeholder={t.admin.mbNoBranch}
+              className="w-full mt-1"
+              options={branches
+                .filter((b) => b.isActive || b.id === editing?.branchId)
+                .map((b) => ({ value: b.id, label: b.code ? `${b.name} (${b.code})` : b.name }))}
+            />
+          </div>
+        )}
+
         <div>
           <label htmlFor="mb-number" className={labelClass}>{t.admin.mbFieldNumber}</label>
-          <Input id="mb-number" value={number} onChange={(e) => setNumber(e.target.value)} maxLength={40} className="mt-1" />
-          <p className="m-0 mt-1 text-[11px] text-muted-foreground">{t.admin.mbNumberHint}</p>
+          <Input
+            id="mb-number"
+            value={number}
+            onChange={(e) => {
+              numberTouched.current = true;
+              setNumber(e.target.value);
+            }}
+            maxLength={40}
+            className="mt-1"
+          />
+          <p className="m-0 mt-1 text-[11px] text-muted-foreground">
+            {!editing && suggestion?.last
+              ? (branchesOn && branchId ? t.admin.mbNumberLast.replace("{branch}", branchName(branchId)) : t.admin.mbNumberLastStore).replace("{number}", suggestion.last)
+              : t.admin.mbNumberHint}
+          </p>
+          {!editing && suggestion?.branchMissingCode && (
+            <p className="m-0 mt-1 text-[11px] text-amber-700">{t.admin.mbBranchNoCode}</p>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

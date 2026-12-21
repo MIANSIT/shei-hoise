@@ -58,6 +58,7 @@ const membershipSchema = z
     startsOn: z.string().regex(DATE, "Choose the start date"),
     endsOn: z.string().regex(DATE, "Choose a valid end date").nullish(),
     notes: z.string().trim().max(500, "Notes are too long").optional(),
+    branchId: z.string().uuid().nullish(),
   })
   .refine((v) => !v.endsOn || v.endsOn >= v.startsOn, { message: "The end date cannot be before the start date", path: ["endsOn"] });
 
@@ -309,6 +310,7 @@ interface MemberRow {
   welcome_email_sent_at?: string | null;
   welcome_email_to?: string | null;
   welcome_email_error?: string | null;
+  branch_id?: string | null;
   store_customers: { name: string | null; phone: string | null; email: string | null } | null;
   membership_plans: { name: string } | null;
 }
@@ -343,6 +345,7 @@ export async function getMembers(storeId: string): Promise<Member[]> {
       planId: r.plan_id,
       planName: r.membership_plans?.name ?? "—",
       membershipNumber: r.membership_number,
+      branchId: r.branch_id ?? null,
       startsOn: r.starts_on,
       endsOn: r.ends_on,
       notes: r.notes,
@@ -403,6 +406,17 @@ export async function searchMembershipCustomers(storeId: string, query: string):
   }
 }
 
+/** The branch must be one of this store's, so a membership can't point at another store's branch. */
+async function branchIsUsable(storeId: string, branchId: string): Promise<boolean> {
+  const { data } = await supabaseAdmin
+    .from("store_branches")
+    .select("id")
+    .eq("id", branchId)
+    .eq("store_id", storeId)
+    .maybeSingle();
+  return !!data;
+}
+
 /** The level must be one of this store's, and active, so a membership can't point at another store's level. */
 async function planIsUsable(storeId: string, planId: string): Promise<boolean> {
   const { data } = await supabaseAdmin
@@ -438,6 +452,7 @@ export async function assignMembership(storeId: string, input: MembershipInput):
     if (!link) return { success: false, error: "Customer not found" };
 
     if (!(await planIsUsable(storeId, v.planId))) return { success: false, error: "Choose an active level" };
+    if (v.branchId && !(await branchIsUsable(storeId, v.branchId))) return { success: false, error: "Branch not found" };
 
     const { data, error } = await supabaseAdmin
       .from("customer_memberships")
@@ -446,6 +461,8 @@ export async function assignMembership(storeId: string, input: MembershipInput):
         customer_id: v.customerId,
         plan_id: v.planId,
         membership_number: v.membershipNumber,
+        // Only sent when a branch was chosen, so a store without branches never touches the column.
+        ...(v.branchId ? { branch_id: v.branchId } : {}),
         starts_on: v.startsOn,
         ends_on: v.endsOn || null,
         notes: clean(v.notes),
@@ -504,11 +521,15 @@ export async function updateMembership(
       return { success: false, error: "Choose an active level" };
     }
 
+    if (v.branchId && !(await branchIsUsable(storeId, v.branchId))) return { success: false, error: "Branch not found" };
+
     const { error } = await supabaseAdmin
       .from("customer_memberships")
       .update({
         plan_id: v.planId,
         membership_number: v.membershipNumber,
+        // undefined leaves it alone (store without branches); null clears the branch.
+        ...(v.branchId !== undefined ? { branch_id: v.branchId } : {}),
         starts_on: v.startsOn,
         ends_on: v.endsOn || null,
         notes: clean(v.notes),
