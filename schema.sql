@@ -615,6 +615,7 @@ CREATE TABLE IF NOT EXISTS "public"."customer_memberships" (
     "welcome_email_to" text,
     "welcome_email_sent_at" timestamp with time zone,
     "welcome_email_error" text,
+    "branch_id" uuid REFERENCES "public"."store_branches"("id") ON DELETE SET NULL,
     "assigned_by" uuid REFERENCES "public"."users"("id") ON DELETE SET NULL,
     "created_at" timestamp with time zone DEFAULT now() NOT NULL,
     "updated_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -1115,6 +1116,7 @@ ALTER TABLE "public"."store_reviews" OWNER TO "postgres";
 CREATE TABLE IF NOT EXISTS "public"."store_settings" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "store_id" "uuid",
+    "membership_number_prefix" character varying(20),
     "currency" character varying(10) DEFAULT 'BDT'::character varying,
     "tax_rate" numeric(5,2) DEFAULT 0.00,
     "free_shipping_threshold" numeric(10,2),

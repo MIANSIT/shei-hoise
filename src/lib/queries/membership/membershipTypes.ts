@@ -42,8 +42,10 @@ export interface Member {
   customerEmail: string | null;
   planId: string;
   planName: string;
-  /** Typed by the store, e.g. Paw-226-002. */
+  /** Filled in for the store (prefix + branch code + year + count) and changeable, e.g. Paw-226-002. */
   membershipNumber: string;
+  /** The branch that gave it; null when none was chosen or it was given before branches. */
+  branchId: string | null;
   /** YYYY-MM-DD */
   startsOn: string;
   /** YYYY-MM-DD, or null for no end date. */
@@ -62,6 +64,8 @@ export interface MembershipInput {
   customerId: string;
   planId: string;
   membershipNumber: string;
+  /** The branch giving the membership; omit for a store without branches. */
+  branchId?: string | null;
   startsOn: string;
   endsOn?: string | null;
   notes?: string;

@@ -6,9 +6,12 @@ import type { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
 import { Crown, ImageIcon, Mail, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useTranslation } from "@/lib/hook/useTranslation";
+import { useBranches } from "@/lib/context/BranchContext";
+import NumberFormatModal from "./NumberFormatModal";
 import type { Member, MembershipPlan, MembershipStatus } from "@/lib/queries/membership/membershipTypes";
 
 interface MembersTabProps {
+  storeId: string | null;
   members: readonly Member[];
   plans: readonly MembershipPlan[];
   canAdd: boolean;
@@ -30,6 +33,7 @@ type StatusFilter = "all" | MembershipStatus;
 const formatDate = (iso: string) => dayjs(iso).format("DD-MM-YYYY");
 
 export default function MembersTab({
+  storeId,
   members,
   plans,
   canAdd,
@@ -46,12 +50,17 @@ export default function MembersTab({
   const [search, setSearch] = useState("");
   const [planFilter, setPlanFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const { enabled: branchesOn, branches, branchName } = useBranches();
+  // "" = every branch, "none" = given without a branch.
+  const [branchFilter, setBranchFilter] = useState("");
+  const [formatOpen, setFormatOpen] = useState(false);
 
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
     return members.filter((m) => {
       if (planFilter && m.planId !== planFilter) return false;
       if (statusFilter !== "all" && m.status !== statusFilter) return false;
+      if (branchFilter === "none" ? m.branchId !== null : branchFilter && m.branchId !== branchFilter) return false;
       if (!q) return true;
       return (
         m.customerName.toLowerCase().includes(q) ||
@@ -59,7 +68,7 @@ export default function MembersTab({
         m.membershipNumber.toLowerCase().includes(q)
       );
     });
-  }, [members, search, planFilter, statusFilter]);
+  }, [members, search, planFilter, statusFilter, branchFilter]);
 
   const columns: ColumnsType<Member> = [
     {
@@ -87,6 +96,11 @@ export default function MembersTab({
           {!m.welcomeEmailSentAt && m.welcomeEmailError && (
             <span title={`${t.admin.mbEmailFailedTag}: ${m.welcomeEmailError}`}>
               <Mail size={13} className="text-rose-600" aria-label={t.admin.mbEmailFailedTag} />
+            </span>
+          )}
+          {branchesOn && m.branchId && (
+            <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+              {branchName(m.branchId)}
             </span>
           )}
           {m.source === "auto" && (
@@ -230,16 +244,38 @@ export default function MembersTab({
           size="large"
           options={[{ value: "", label: t.admin.mbAllLevels }, ...plans.map((p) => ({ value: p.id, label: p.name }))]}
         />
+        {branchesOn && (
+          <Select
+            value={branchFilter}
+            onChange={setBranchFilter}
+            className="w-full sm:w-48"
+            size="large"
+            options={[
+              { value: "", label: t.admin.mbAllBranches },
+              ...branches.map((b) => ({ value: b.id, label: b.name })),
+              { value: "none", label: t.admin.mbNoBranch },
+            ]}
+          />
+        )}
         <div className="flex items-center gap-1.5">
           {statusChip("all", t.admin.mbStatusAll)}
           {statusChip("active", t.admin.mbStatusActive)}
           {statusChip("expired", t.admin.mbStatusExpired)}
         </div>
+        {canEdit && (
+          <button
+            type="button"
+            onClick={() => setFormatOpen(true)}
+            className="sm:ml-auto inline-flex items-center gap-1.5 rounded-xl h-9 px-3.5 bg-card border border-border text-sm font-semibold text-foreground hover:bg-muted transition-colors"
+          >
+            {t.admin.mbNumberFormat}
+          </button>
+        )}
         {canAdd && (
           <button
             type="button"
             onClick={onAssign}
-            className="sm:ml-auto inline-flex items-center gap-1.5 rounded-xl h-9 px-3.5 bg-indigo-600 text-sm font-semibold text-white hover:bg-indigo-700 transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-xl h-9 px-3.5 bg-indigo-600 text-sm font-semibold text-white hover:bg-indigo-700 transition-colors"
           >
             <Plus size={15} aria-hidden="true" />
             {t.admin.mbAssign}
@@ -260,6 +296,7 @@ export default function MembersTab({
           scroll={{ x: "max-content" }}
         />
       )}
+      {storeId && <NumberFormatModal open={formatOpen} storeId={storeId} onClose={() => setFormatOpen(false)} />}
     </div>
   );
 }
