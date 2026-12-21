@@ -154,7 +154,7 @@ function PlanCard({
 
       {copy && (
         <div className="flex-1">
-          <PlanPoints points={copy.points} />
+          <PlanPoints points={copy.points} summary={copy.includes} />
         </div>
       )}
 
