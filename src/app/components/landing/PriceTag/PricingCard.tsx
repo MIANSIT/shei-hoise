@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { m } from "framer-motion";
+import { CheckCircle } from "lucide-react";
 import { PlanPoints } from "@/app/components/common/PlanPoints";
 import { useTranslation } from "@/lib/hook/useTranslation";
 import { useLocalNum } from "@/lib/hook/useLocalNum";
@@ -67,24 +68,33 @@ export default function PricingCard({ plan, yearly, currency }: PricingCardProps
 
       <div className="flex-1">
         {copy ? (
-          <PlanPoints points={copy.points} inverted={highlighted} />
+          <PlanPoints points={copy.points} inverted={highlighted} summary={copy.includes} />
         ) : (
-          <ul className={`space-y-2 text-left text-sm ${muted}`}>
+          <ul className="space-y-2.5 text-left text-sm">
             {features.map((feature) => (
-              <li key={feature}>{feature}</li>
+              <li key={feature} className="flex items-start gap-2.5">
+                <CheckCircle
+                  className={`mt-0.5 h-4 w-4 shrink-0 ${highlighted ? "text-white" : "text-emerald-500"}`}
+                  aria-hidden="true"
+                />
+                <span className={highlighted ? "text-white" : "text-foreground"}>{feature}</span>
+              </li>
             ))}
           </ul>
         )}
       </div>
 
-      <Link
-        href="/onboarding"
-        className={`inline-flex w-full items-center justify-center rounded-xl py-3 text-sm font-semibold transition-opacity hover:opacity-90 ${
-          highlighted ? "bg-white text-emerald-800" : "bg-emerald-700 text-white"
-        }`}
-      >
-        {plan.slug === "pro" ? t.plans.startPro : t.plans.startFree}
-      </Link>
+      <div className="space-y-2">
+        <Link
+          href={isFree ? "/onboarding" : `/onboarding?plan=${plan.id}&cycle=${showYearly ? "yearly" : "monthly"}`}
+          className={`inline-flex w-full items-center justify-center rounded-xl py-3 text-sm font-semibold transition-opacity hover:opacity-90 ${
+            highlighted ? "bg-white text-emerald-800" : "bg-emerald-700 text-white"
+          }`}
+        >
+          {isFree ? t.plans.startFree : t.plans.startPaid.replace("{plan}", plan.name)}
+        </Link>
+        {!isFree && <p className={`text-center text-xs ${muted}`}>{t.plans.tryFreeFirst}</p>}
+      </div>
     </m.div>
   );
 }

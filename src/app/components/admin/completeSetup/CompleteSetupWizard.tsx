@@ -14,8 +14,10 @@ import { saveStartingCash } from "@/lib/queries/financial/investorMoney";
 import { useFeatureGate } from "@/lib/hook/useFeatureGate";
 import { getStartingCash } from "@/lib/queries/financial/getCashPosition";
 import {
+  REQUIRED_SETUP_STEP_IDS,
   SETUP_STEP_IDS,
   getSetupStepTitle,
+  isRequiredSetupStep,
   isSetupStepId,
   type SetupStepId,
 } from "@/lib/constants/setupSteps";
@@ -137,13 +139,31 @@ export default function CompleteSetupWizard({
   const [privacy, setPrivacy] = useState(settings.privacy_policy ?? "");
 
   const allComplete = completedSteps.size === STEP_ORDER.length;
+  const requiredDoneCount = REQUIRED_SETUP_STEP_IDS.filter((id) => completedSteps.has(id)).length;
+  const requiredComplete = requiredDoneCount === REQUIRED_SETUP_STEP_IDS.length;
 
+  // The shop counts as set up once the required steps are saved; the rest stay optional.
   useEffect(() => {
-    if (allComplete && !finishedRef.current) {
+    if (requiredComplete && !finishedRef.current) {
       finishedRef.current = true;
       onFinish();
     }
-  }, [allComplete, onFinish]);
+  }, [requiredComplete, onFinish]);
+
+  /** Leaves an optional step without saving it. The last step has no next one, so it goes to the dashboard. */
+  const renderSkip = (step: StepId) => {
+    const next = STEP_ORDER[STEP_ORDER.indexOf(step) + 1];
+    const className = `${secondaryBtn} ml-3`;
+    return next ? (
+      <button type="button" onClick={() => setActiveStep(next)} className={className}>
+        {t.completeSetup.skipStep}
+      </button>
+    ) : (
+      <Link href="/dashboard" className={className}>
+        {t.completeSetup.skipStep}
+      </Link>
+    );
+  };
 
   const markComplete = (step: StepId) => {
     const next = new Set(completedSteps).add(step);
@@ -254,14 +274,20 @@ export default function CompleteSetupWizard({
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
             <div
               className="h-full rounded-full bg-chart-2 transition-all duration-500"
-              style={{ width: `${(completedSteps.size / STEP_ORDER.length) * 100}%` }}
+              style={{ width: `${(requiredDoneCount / REQUIRED_SETUP_STEP_IDS.length) * 100}%` }}
             />
           </div>
           <p className="mt-2 font-mono text-xs text-muted-foreground">
             {t.completeSetup.progressCount
-              .replace("{done}", String(completedSteps.size))
-              .replace("{total}", String(STEP_ORDER.length))}
+              .replace("{done}", String(requiredDoneCount))
+              .replace("{total}", String(REQUIRED_SETUP_STEP_IDS.length))}
           </p>
+          <Link
+            href="/dashboard"
+            className="mt-3 inline-block text-xs font-medium text-chart-2 underline-offset-2 hover:underline"
+          >
+            {requiredComplete ? t.completeSetup.finishLater : t.completeSetup.skipSetup}
+          </Link>
         </div>
 
         <ul className="space-y-1">
@@ -289,7 +315,14 @@ export default function CompleteSetupWizard({
                     {isComplete ? <Check className="h-3.5 w-3.5" /> : idx + 1}
                   </span>
                   <span>
-                    <p className="text-sm font-medium text-foreground">{step.title}</p>
+                    <p className="text-sm font-medium text-foreground">
+                      {step.title}
+                      {!isRequiredSetupStep(step.id) && (
+                        <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[10px] font-normal text-muted-foreground">
+                          {t.completeSetup.optionalTag}
+                        </span>
+                      )}
+                    </p>
                     <p
                       className={`text-xs ${
                         isComplete
@@ -416,6 +449,7 @@ export default function CompleteSetupWizard({
               >
                 {saving ? t.completeSetup.savingBtn : t.completeSetup.saveContinue}
               </button>
+              {renderSkip("description")}
             </div>
           </>
         )}
@@ -499,6 +533,7 @@ export default function CompleteSetupWizard({
               >
                 {saving ? t.completeSetup.savingBtn : t.completeSetup.saveContinue}
               </button>
+              {renderSkip("settings")}
             </div>
           </>
         )}
@@ -555,6 +590,7 @@ export default function CompleteSetupWizard({
               >
                 {saving ? t.completeSetup.savingBtn : t.completeSetup.saveContinue}
               </button>
+              {renderSkip("social")}
             </div>
           </>
         )}
@@ -621,6 +657,7 @@ export default function CompleteSetupWizard({
               >
                 {saving ? t.completeSetup.savingBtn : t.completeSetup.saveContinue}
               </button>
+              {renderSkip("policies")}
             </div>
           </>
         )}

@@ -15,6 +15,23 @@ import Footer from "@/app/components/common/Footer";
 import { DomainErrorCode } from "@/lib/errors/domainErrors";
 import { useTranslation } from "@/lib/hook/useTranslation";
 import { supabase } from "@/lib/supabase";
+import { isPlanBillingCycle } from "@/lib/utils/billingCycle";
+
+const PLAN_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Where a new owner goes first: the checkout for the paid plan they clicked on the landing page
+ * (`?plan=<id>&cycle=<cycle>`), or the shop setup when they chose Free. Read at submit time from the address bar.
+ * The shop is already on Free, so skipping the checkout loses nothing.
+ */
+function getFirstDestination(): string {
+  const params = new URLSearchParams(window.location.search);
+  const planId = params.get("plan");
+  if (!planId || !PLAN_ID_PATTERN.test(planId)) return "/dashboard/complete-setup";
+  const cycleParam = params.get("cycle");
+  const cycle = isPlanBillingCycle(cycleParam) ? cycleParam : "monthly";
+  return `/dashboard/subscription/checkout?plan=${planId}&cycle=${cycle}&welcome=1`;
+}
 
 export default function StoreCreatePage() {
   const [loading, setLoading] = useState(false);
@@ -51,7 +68,7 @@ export default function StoreCreatePage() {
 
       setCreatedStore({
         name: payload.store.store_name ?? "",
-        destination: signInError ? "/admin-login" : "/dashboard/complete-setup",
+        destination: signInError ? "/admin-login" : getFirstDestination(),
       });
     } catch (err: unknown) {
       console.error(err);

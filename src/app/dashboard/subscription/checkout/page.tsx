@@ -26,6 +26,10 @@ function CheckoutContent() {
   const cycleParam = searchParams.get("cycle");
   const cycle = isPlanBillingCycle(cycleParam) ? cycleParam : "monthly";
 
+  // Set when a new owner arrives straight from sign-up: they are already on Free, so leaving costs nothing.
+  const fromSignup = searchParams.get("welcome") === "1";
+  const leaveHref = fromSignup ? "/dashboard/complete-setup" : "/dashboard/subscription";
+
   const [invoiceNumber] = useState(() => generateInvoiceNumber());
   const [plan, setPlan] = useState<PublicPlan | null>(null);
   const [loading, setLoading] = useState(true);
@@ -156,10 +160,10 @@ function CheckoutContent() {
         </p>
         <button
           type="button"
-          onClick={() => router.push("/dashboard/subscription")}
+          onClick={() => router.push(leaveHref)}
           className="mt-4 inline-flex items-center gap-2 bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold px-5 py-2.5 rounded-lg transition-colors"
         >
-          {t.admin.subBackToSubscription}
+          {fromSignup ? t.admin.subSetupMyShop : t.admin.subBackToSubscription}
         </button>
       </div>
     );
@@ -172,11 +176,11 @@ function CheckoutContent() {
       {/* Back link */}
       <button
         type="button"
-        onClick={() => router.push("/dashboard/subscription")}
+        onClick={() => router.push(leaveHref)}
         className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-6"
       >
         <ArrowLeft className="w-4 h-4" />
-        {t.admin.subBackToSubscription}
+        {fromSignup ? t.admin.subTryFreeFirst : t.admin.subBackToSubscription}
       </button>
 
       {/* Plan summary card */}
