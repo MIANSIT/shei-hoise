@@ -91,9 +91,15 @@ export async function getOrderBranchOptions(orderId: string): Promise<OrderBranc
         // The order's own reservation already left the current branch's
         // "available" count, so it would look short of its own items.
         canFulfil: isCurrent || s.can_fulfil,
-        missing: isCurrent
-          ? []
-          : s.missing.map((m) => `${nameOf.get(`${m.product_id}:${m.variant_id ?? ""}`) || "Item"} ×${m.need - m.have}`),
+        // For the current branch the order's own reservation is already out of
+        // "available", so a line with nothing free left is the best hint of
+        // what was short (only shown while the order is flagged needs-transfer).
+        missing: (isCurrent
+          ? order.needs_transfer
+            ? s.missing.filter((m) => m.have === 0)
+            : []
+          : s.missing
+        ).map((m) => `${nameOf.get(`${m.product_id}:${m.variant_id ?? ""}`) || "Item"} ×${isCurrent ? m.need : m.need - m.have}`),
       };
     });
     options.sort((a, b) => Number(b.isCurrent) - Number(a.isCurrent) || Number(b.canFulfil) - Number(a.canFulfil) || a.priority - b.priority);

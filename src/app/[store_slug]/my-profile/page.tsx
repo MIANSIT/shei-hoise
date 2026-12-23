@@ -3,20 +3,29 @@
 import { useState, useEffect } from "react";
 import { useUserProfile } from "../../../lib/hook/profile-user/useUserProfile";
 import { updateCustomerProfile } from "@/lib/queries/user/updateCustomerProfile";
-import Footer from "../../components/common/Footer";
-import { UserLoadingSkeleton } from "../../components/skeletons/UserLoadingSkeleton";
 import { AccessDenied } from "../../components/user-profile/AccessDenied";
-import { ProfileHeader } from "../../components/user-profile/ProfileHeader";
-import { ProfileCard } from "../../components/user-profile/ProfileCard";
-import { StoreInfoCard } from "../../components/user-profile/StoreInfoCard";
-import { AccountInfoCard } from "../../components/user-profile/AccountInfoCard";
-import { PersonalInfoCard } from "../../components/user-profile/PersonalInfoCard";
 import { ProfileDetailsCard } from "../../components/user-profile/ProfileDetailsCard";
 import { EditProfileForm } from "../../components/user-profile/EditProfileForm";
 import { UserWithProfile } from "@/lib/queries/user/getUserProfile";
 import { AdminUserWithProfile } from "@/lib/queries/user/getAdminUser";
 import { ProfileFormData } from "@/lib/types/profile";
 import { useTranslation } from "@/lib/hook/useTranslation";
+import { SheiSkeleton } from "../../components/ui/shei-skeleton";
+import { formatDate } from "@/lib/utils/formatDate";
+import { Pencil, Mail, Phone, Store, CalendarDays } from "lucide-react";
+
+/** In-page placeholder: the store header and footer stay on screen while the profile loads. */
+function ProfileSkeleton() {
+  return (
+    <div className="mx-auto max-w-5xl space-y-5 px-4 py-8 sm:px-6">
+      <SheiSkeleton className="h-32 w-full rounded-2xl" />
+      <div className="grid gap-5 lg:grid-cols-3">
+        <SheiSkeleton className="h-64 rounded-2xl lg:col-span-1" />
+        <SheiSkeleton className="h-64 rounded-2xl lg:col-span-2" />
+      </div>
+    </div>
+  );
+}
 
 type DisplayUser = UserWithProfile | AdminUserWithProfile;
 
@@ -94,7 +103,7 @@ export default function UserProfilePage() {
     }
   };
 
-  if (loading) return <UserLoadingSkeleton />;
+  if (loading) return <ProfileSkeleton />;
 
   if (!isAuthenticated || error) {
     return (
@@ -113,7 +122,7 @@ export default function UserProfilePage() {
 
   const displayUser = currentUser || user;
   if (!displayUser) {
-    return <UserLoadingSkeleton />;
+    return <ProfileSkeleton />;
   }
 
   // Safely get names using type guard
@@ -154,69 +163,75 @@ export default function UserProfilePage() {
   // Only show edit button for customers
   const showEditButton = isCustomerUser(displayUser);
 
+  const fullName = [firstName, lastName].filter(Boolean).join(" ") || "—";
+  const initials = `${firstName?.[0] ?? ""}${lastName?.[0] ?? ""}`.toUpperCase() || "U";
+  const notProvided = t.admin.myProfileNotProvided;
+  const rows = [
+    { icon: Mail, label: t.admin.myProfileEmailAddr, value: displayUser.email },
+    { icon: Phone, label: t.admin.myProfilePhoneNum, value: displayUser.phone },
+    { icon: Store, label: t.admin.myProfileStoreName, value: displayUser.store_name },
+    {
+      icon: CalendarDays,
+      label: t.admin.myProfileMemberSince,
+      value: displayUser.created_at ? formatDate(displayUser.created_at) : null,
+    },
+  ];
+
+  // The store's own header and footer come from the store layout, and its brand colours reach
+  // every token used here (primary, card, background), so this page follows the store's palette.
   return (
-    <div className="min-h-screen flex flex-col">
-      <ProfileHeader
-        firstName={firstName}
-        lastName={lastName}
-        userType={displayUser.user_type}
-        isActive={displayUser.is_active} // <-- add this
-      />
-
-      <main className="grow py-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <div className="lg:col-span-1 space-y-6">
-              <ProfileCard
-                firstName={firstName}
-                lastName={lastName}
-                email={displayUser.email}
-                phone={displayUser.phone}
-                userType={displayUser.user_type}
-                hasProfile={!!displayUser.profile}
-                onEdit={handleEdit}
-                isEditing={isEditing}
-                showEditButton={showEditButton}
-              />
-
-              <StoreInfoCard
-                storeSlug={displayUser.store_slug}
-                storeName={displayUser.store_name}
-              />
-
-              <AccountInfoCard
-                createdAt={displayUser.created_at}
-                updatedAt={displayUser.updated_at}
-                userId={displayUser.id}
-              />
-            </div>
-
-            <div className="lg:col-span-2 space-y-6">
-              {isEditing && showEditButton ? (
-                <EditProfileForm
-                  user={getProfileData()}
-                  onCancel={handleCancel}
-                  onSave={handleSave}
-                />
-              ) : (
-                <>
-                  <PersonalInfoCard
-                    firstName={firstName}
-                    lastName={lastName}
-                    email={displayUser.email}
-                    phone={displayUser.phone}
-                    userType={displayUser.user_type}
-                    showAdminMessage={!isCustomerUser(displayUser)}
-                  />
-                  <ProfileDetailsCard profile={displayUser.profile} />
-                </>
-              )}
-            </div>
+    <div className="mx-auto max-w-5xl space-y-5 px-4 py-8 sm:px-6">
+      <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <div className="flex min-w-0 items-center gap-4">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-xl font-bold text-primary">
+            {initials}
+          </div>
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-semibold text-card-foreground">{fullName}</h1>
+            <p className="truncate text-sm text-muted-foreground">{displayUser.email}</p>
+            <span className="mt-2 inline-block rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
+              {displayUser.is_active ? t.admin.myProfileActive : t.admin.myProfileInactive}
+            </span>
           </div>
         </div>
-      </main>
+        {showEditButton && !isEditing && (
+          <button
+            type="button"
+            onClick={handleEdit}
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+          >
+            <Pencil className="h-4 w-4" />
+            {t.admin.myProfileEditBtn}
+          </button>
+        )}
+      </div>
 
-      <Footer />
+      <div className="grid items-start gap-5 lg:grid-cols-3">
+        <div className="rounded-2xl border border-border bg-card p-5 shadow-sm lg:col-span-1">
+          <h2 className="mb-4 text-sm font-semibold text-card-foreground">{t.admin.myProfileAccountInfo}</h2>
+          <dl className="space-y-4">
+            {rows.map(({ icon: Icon, label, value }) => (
+              <div key={label} className="flex items-start gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+                  <Icon className="h-4 w-4 text-primary" />
+                </div>
+                <div className="min-w-0">
+                  <dt className="text-xs text-muted-foreground">{label}</dt>
+                  <dd className="truncate text-sm font-medium text-card-foreground">{value || notProvided}</dd>
+                </div>
+              </div>
+            ))}
+          </dl>
+        </div>
+
+        <div className="lg:col-span-2">
+          {isEditing && showEditButton ? (
+            <EditProfileForm user={getProfileData()} onCancel={handleCancel} onSave={handleSave} />
+          ) : (
+            <ProfileDetailsCard profile={displayUser.profile} />
+          )}
+        </div>
+      </div>
     </div>
   );
 }
