@@ -1,13 +1,10 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { NextRequest } from "next/server";
 import { getEffectivePrice } from "@/lib/utils/getEffectivePrice";
+import { getStoreBaseUrl } from "@/lib/utils/storeUrl";
 
 // Revalidate at the CDN level — actual data freshness controlled by Cache-Control header
 export const dynamic = "force-dynamic";
-
-const baseUrl =
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
 
 function esc(str: string): string {
   return str
@@ -226,6 +223,7 @@ export async function GET(
     return lines.join("\n");
   }
 
+  const storeBase = await getStoreBaseUrl(store_slug);
   const items = products.flatMap((p) => {
     const category =
       Array.isArray(p.categories) && p.categories.length > 0
@@ -235,7 +233,7 @@ export async function GET(
     const rawDescription = stripMarkdown(p.short_description || p.description || p.name);
     // Facebook catalog max description length is 5000 chars
     const description = rawDescription.length > 5000 ? rawDescription.slice(0, 4997) + "..." : rawDescription;
-    const productUrl = `${baseUrl}/${store_slug}/product/${p.slug}`;
+    const productUrl = `${storeBase}/product/${p.slug}`;
 
     // Parent-level images (not tied to a specific variant)
     const parentImages = (p.product_images ?? []).filter((img) => img.variant_id === null);
@@ -326,7 +324,7 @@ export async function GET(
     `<rss xmlns:g="http://base.google.com/ns/1.0" version="2.0">`,
     `  <channel>`,
     `    <title>${esc(store.store_name)}</title>`,
-    `    <link>${esc(`${baseUrl}/${store_slug}`)}</link>`,
+    `    <link>${esc(storeBase)}</link>`,
     `    <description>Products from ${esc(store.store_name)}</description>`,
     ...items,
     `  </channel>`,

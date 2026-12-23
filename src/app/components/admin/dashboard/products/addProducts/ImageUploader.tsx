@@ -11,6 +11,8 @@ interface ImageUploaderProps {
   images: FrontendImage[];
   setImages: (files: FrontendImage[]) => void;
   error?: string;
+  /** How many photos this product may have (the plan's limit, or the app-wide cap). */
+  maxImages?: number;
 }
 
 // Recognized by extension as a fallback for files whose browser/OS-reported
@@ -23,6 +25,7 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({
   images,
   setImages,
   error,
+  maxImages = 5,
 }) => {
   const t = useTranslation();
   const [isProcessing, setIsProcessing] = useState(false);
@@ -33,8 +36,11 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({
     setUploadError(null);
     setIsProcessing(true);
     try {
-      const availableSlots = 5 - images.length;
+      const availableSlots = maxImages - images.length;
       const filesToAdd = acceptedFiles.slice(0, availableSlots);
+      if (acceptedFiles.length > filesToAdd.length) {
+        setUploadError(t.admin.imgPlanTrimmed.replace("{count}", String(maxImages)));
+      }
       const newImages: FrontendImage[] = await Promise.all(
         filesToAdd.map(async (file, index) => ({
           imageUrl: await fileToBase64(file),
@@ -136,7 +142,7 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({
               {t.admin.imgFormats}
             </span>
             <span className="rounded-full bg-muted px-3 py-1">
-              {t.admin.imgMaxCount}
+              {t.admin.imgMaxCountN.replace("{count}", String(maxImages))}
             </span>
             <span className="rounded-full bg-muted px-3 py-1">{t.admin.imgMaxSize}</span>
           </div>

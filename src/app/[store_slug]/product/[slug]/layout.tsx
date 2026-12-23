@@ -5,6 +5,7 @@ import { createNormalClient } from "@/lib/supabase/client";
 import { safeJsonLd } from "@/lib/utils/safeJsonLd";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getEffectivePrice, type EffectivePriceInput } from "@/lib/utils/getEffectivePrice";
+import { isOnOwnDomain, storeUrl } from "@/lib/utils/storeUrl";
 
 export const revalidate = 300; // cache for 5 minutes on Vercel CDN
 
@@ -130,7 +131,7 @@ export async function generateMetadata({
   const primaryImage =
     images.find((img) => img.is_primary)?.image_url ?? images[0]?.image_url;
 
-  const productUrl = `${baseUrl}/${store_slug}/product/${slug}`;
+  const productUrl = await storeUrl(store_slug, `/product/${slug}`);
 
   return {
     // The store layout's title template adds "| Store name"; adding it here too repeated it.
@@ -188,8 +189,8 @@ export default async function ProductLayout({ children, params }: ProductLayoutP
   const images =
     (product.product_images as { image_url: string; is_primary: boolean }[] | null) ?? [];
   const sortedImages = [...images].sort((a, b) => Number(b.is_primary) - Number(a.is_primary));
-  const productUrl = `${baseUrl}/${store_slug}/product/${slug}`;
-  const storeUrl = `${baseUrl}/${store_slug}`;
+  const productUrl = await storeUrl(store_slug, `/product/${slug}`);
+  const storeHomeUrl = await storeUrl(store_slug);
 
   type CategoryRow = { id: string; name: string; slug: string };
   const rawCategory = product.categories as CategoryRow | CategoryRow[] | null;
@@ -198,10 +199,11 @@ export default async function ProductLayout({ children, params }: ProductLayoutP
   // Breadcrumb structured data — shows the Home > Store > Category > Product
   // trail directly in the search result instead of a bare URL, and tells
   // Google how this product nests under the store and its category.
+  // A store on its own domain has no Shei Hoise "Home" above it.
   const breadcrumbItems = [
-    { name: "Home", item: baseUrl },
-    { name: store.store_name, item: storeUrl },
-    ...(category ? [{ name: category.name, item: `${storeUrl}/category/${encodeURIComponent(category.slug)}` }] : []),
+    ...((await isOnOwnDomain(store_slug)) ? [] : [{ name: "Home", item: baseUrl }]),
+    { name: store.store_name, item: storeHomeUrl },
+    ...(category ? [{ name: category.name, item: `${storeHomeUrl}/category/${encodeURIComponent(category.slug)}` }] : []),
     { name: product.name, item: productUrl },
   ];
   const breadcrumbJsonLd = {

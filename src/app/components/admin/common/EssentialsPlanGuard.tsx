@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { useIsEssentialsPlan } from "@/lib/context/EssentialsPlanContext";
+import { useIsEssentialsPlan, usePlanFeatureFlags } from "@/lib/context/EssentialsPlanContext";
 import { ESSENTIALS_HOME, isEssentialsRoute } from "@/lib/utils/essentialsPlan";
 import { ProFeaturePreview } from "./ProFeaturePreview";
 
@@ -17,13 +17,15 @@ interface EssentialsPlanGuardProps {
  */
 export function EssentialsPlanGuard({ children }: EssentialsPlanGuardProps) {
   const isEssentials = useIsEssentialsPlan();
+  const features = usePlanFeatureFlags();
   const pathname = usePathname() ?? "/dashboard";
   const router = useRouter();
   const isOverview = pathname.replace(/\/+$/, "") === "/dashboard";
   // True only until the first page after loading, so a later click on Home shows its offer instead of bouncing to Orders.
   const [isLanding, setIsLanding] = useState(isOverview);
   if (isLanding && !isOverview) setIsLanding(false);
-  const redirecting = isEssentials && isOverview && isLanding;
+  // A plan that switches the Dashboard page on lands there; otherwise on Orders.
+  const redirecting = isEssentials && isOverview && isLanding && !isEssentialsRoute("/dashboard", features);
 
   useEffect(() => {
     if (redirecting) router.replace(ESSENTIALS_HOME);
@@ -31,5 +33,5 @@ export function EssentialsPlanGuard({ children }: EssentialsPlanGuardProps) {
 
   if (!isEssentials) return <>{children}</>;
   if (redirecting) return null;
-  return isEssentialsRoute(pathname) ? <>{children}</> : <ProFeaturePreview pathname={pathname} />;
+  return isEssentialsRoute(pathname, features) ? <>{children}</> : <ProFeaturePreview pathname={pathname} />;
 }

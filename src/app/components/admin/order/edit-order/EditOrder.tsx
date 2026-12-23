@@ -44,6 +44,7 @@ import type { CustomerHistoryEntry } from "@/lib/types/orders/customerHistory";
 import dayjs, { Dayjs } from "dayjs";
 import { useBranches } from "@/lib/context/BranchContext";
 import { OrderBranchTag } from "@/app/components/admin/branches/OrderBranchTag";
+import { OrderTransferItems } from "@/app/components/admin/branches/OrderTransferItems";
 const { Option } = Select;
 
 const { Title, Text } = Typography;
@@ -907,6 +908,7 @@ export default function EditOrder({ orderNumber, returnUrl }: EditOrderProps) {
                   needsTransfer={originalOrder.needs_transfer}
                   confirmed={originalOrder.branch_confirmed}
                 />
+                {originalOrder.needs_transfer && <OrderTransferItems orderId={originalOrder.id} />}
                 <span className="text-xs text-muted-foreground basis-full sm:basis-auto">{t.branches.editOrderBranchHint}</span>
               </div>
             )}

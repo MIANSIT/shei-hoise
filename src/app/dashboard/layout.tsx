@@ -407,7 +407,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   // Show dashboard
   return (
     <PermissionsProvider userKey={user?.id ?? null}>
-    <EssentialsPlanProvider value={isEssentialsPlan(subscription)}>
+    <EssentialsPlanProvider value={isEssentialsPlan(subscription)} features={subscription?.plan?.features ?? undefined}>
     <BranchProvider userKey={user?.id ?? null}>
     <ConfigProvider
       locale={DASHBOARD_LOCALE}

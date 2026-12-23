@@ -20,7 +20,8 @@ import { getStoreBySlugWithLogo } from "@/lib/queries/stores/getStoreBySlugWithL
 import { onStoreSetupCompleted } from "@/lib/utils/storeSetupEvent";
 import { usePermissions } from "@/lib/context/PermissionsContext";
 import { routeRequirement } from "@/lib/permissions/routes";
-import { useIsEssentialsPlan } from "@/lib/context/EssentialsPlanContext";
+import { useIsEssentialsPlan, usePlanFeatureFlags } from "@/lib/context/EssentialsPlanContext";
+import { hasOrderLinkPage } from "@/lib/utils/essentialsPlan";
 import { planFeatureFlags, useProPlan } from "@/lib/hook/useProPlan";
 import { isLockedLink, planUnlocks } from "@/lib/utils/lockedFeatures";
 
@@ -114,6 +115,7 @@ export default function SidebarMenu({
   const { storeId } = useCurrentUser();
   const { can, isOwner, loading: permissionsLoading } = usePermissions();
   const isEssentials = useIsEssentialsPlan();
+  const ownFeatures = usePlanFeatureFlags();
   const { plan: proPlan } = useProPlan(isEssentials);
 
   const [couriers, setCouriers] = useState<DeliveryCourier[]>([]);
@@ -165,13 +167,13 @@ export default function SidebarMenu({
     // A node needs its plan feature, or any one of several; with none set it always shows.
     // An essentials shop also sees what Pro would unlock, with a lock on it (withLocks below).
     const hasRequiredFeatures = (item: MenuItem): boolean =>
-      isEssentials ? planUnlocks(item, proFeatures) :
+      isEssentials ? planUnlocks(item, proFeatures) || planUnlocks(item, ownFeatures) :
       (!item.requiredFeature || hasFeature(subscription, item.requiredFeature)) &&
       (!item.requiredAnyFeature || item.requiredAnyFeature.some((key) => hasFeature(subscription, key)));
 
     const isAllowed = (item: MenuItem): boolean => {
       // The public order-link page has no locked screen to show, so essentials plans leave it out.
-      if (isEssentials && item.href && !item.href.startsWith("/dashboard")) return false;
+      if (isEssentials && item.href && !item.href.startsWith("/dashboard") && !hasOrderLinkPage(ownFeatures)) return false;
       if (isOwner) return true;
       if (item.ownerOnly) return false;
       if (!item.href) return true;
@@ -185,7 +187,7 @@ export default function SidebarMenu({
 
     const withLocks = (item: MenuItem): ResolvedMenuItem => {
       if (!isEssentials) return item;
-      if (!item.children) return { ...item, locked: !!item.href && isLockedLink(item.href) };
+      if (!item.children) return { ...item, locked: !!item.href && isLockedLink(item.href, ownFeatures) };
       const children = item.children.map(withLocks);
       return { ...item, children, locked: children.every((child) => child.locked) };
     };
@@ -225,7 +227,7 @@ export default function SidebarMenu({
       })
       .filter((item) => !item.children || item.children.length > 0)
       .map(withLocks);
-  }, [couriers, subscription, setupCompleted, permissionsLoading, isOwner, can, isEssentials, proPlan]);
+  }, [couriers, subscription, setupCompleted, permissionsLoading, isOwner, can, isEssentials, proPlan, ownFeatures]);
 
   // Courier children come from the DB (Pathao, Steadfast, custom names);
   // the two built-in ones get their translated card titles.

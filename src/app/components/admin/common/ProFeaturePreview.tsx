@@ -1,12 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { Check, Lock } from "lucide-react";
+import { ArrowRight, Check, Lock } from "lucide-react";
 import { useTranslation } from "@/lib/hook/useTranslation";
 import { useLocalNum } from "@/lib/hook/useLocalNum";
 import { usePermissions } from "@/lib/context/PermissionsContext";
-import { planFeatureFlags, useProPlan } from "@/lib/hook/useProPlan";
-import { findLockedPage, planUnlocks } from "@/lib/utils/lockedFeatures";
+import { planFeatureFlags, usePublicPlans } from "@/lib/hook/useProPlan";
+import type { PublicPlan } from "@/lib/queries/subscription/getPublicPlans";
+import { getPlanCopy } from "@/lib/utils/planCopy";
+import { isCustomPriced } from "@/lib/utils/customPricing";
+import { ESSENTIALS_FEATURE, isEssentialsRoute } from "@/lib/utils/essentialsPlan";
+import { findLockedPage, planUnlocks, type LockedPage } from "@/lib/utils/lockedFeatures";
+import { usePlanFeatureFlags } from "@/lib/context/EssentialsPlanContext";
 import FeatureLocked from "./FeatureLocked";
 
 interface ProFeaturePreviewProps {
@@ -56,18 +61,42 @@ function BlurredBackdrop() {
   );
 }
 
-/** Shown on the Free plan in place of a page that Pro unlocks: a blurred page with a lock and the Pro offer. */
+/** @returns true when this plan opens the page: a full plan has every page its features allow, a Free-style plan only those it switches on */
+function planOpensPage(plan: PublicPlan, page: LockedPage, pathname: string): boolean {
+  const flags = planFeatureFlags(plan);
+  if (flags[ESSENTIALS_FEATURE] === true) return isEssentialsRoute(pathname, flags);
+  return planUnlocks(page.group, flags) && planUnlocks(page.item, flags);
+}
+
+/** @returns every paid plan that opens the page, cheapest first; a plan priced per shop (Enterprise) comes last */
+function findUnlockingPlans(plans: readonly PublicPlan[], page: LockedPage, pathname: string): PublicPlan[] {
+  return plans
+    .filter((plan) => plan.is_public && (isCustomPriced(plan) || plan.price_monthly > 0))
+    .filter((plan) => planOpensPage(plan, page, pathname))
+    .sort((a, b) => {
+      const custom = Number(isCustomPriced(a)) - Number(isCustomPriced(b));
+      return custom !== 0 ? custom : a.price_monthly - b.price_monthly;
+    });
+}
+
+const MAX_OTHER_PLANS = 3;
+const MAX_BENEFITS = 5;
+
+/** Shown on a Free-style plan in place of a page it does not include: a blurred page with a lock and the offer from the cheapest plan that has it. */
 export function ProFeaturePreview({ pathname }: ProFeaturePreviewProps) {
   const t = useTranslation();
   const n = useLocalNum();
   const { can } = usePermissions();
-  const { plan, loading } = useProPlan(true);
-  const page = findLockedPage(pathname);
+  const { plans, loading } = usePublicPlans(true);
+  const page = findLockedPage(pathname, usePlanFeatureFlags());
 
-  // Never promise a page that Pro does not include, such as Branches or Vendors.
+  // Never promise a page that no plan includes.
+  const unlocking = page ? findUnlockingPlans(plans, page, pathname) : [];
+  const plan = unlocking[0] ?? null;
+  const otherPlans = unlocking.slice(1, 1 + MAX_OTHER_PLANS);
+  if (!page || (!loading && !plan)) return <FeatureLocked />;
   const flags = planFeatureFlags(plan);
-  const inPro = !!page && !!plan && planUnlocks(page.group, flags) && planUnlocks(page.item, flags);
-  if (!page || (!loading && !inPro)) return <FeatureLocked />;
+  const customPriced = isCustomPriced(plan);
 
   const { item, group } = page;
   const name = item.labelKey ? t.admin[item.labelKey] : item.title;
@@ -86,7 +115,7 @@ export function ProFeaturePreview({ pathname }: ProFeaturePreviewProps) {
   };
 
   const maxImages = Number((plan?.limits as Record<string, unknown> | null)?.max_images_per_product ?? 0);
-  const benefits: string[] = [
+  const flagBenefits: string[] = [
     { included: flags.advanced_reports === true && flags.profit_loss === true, text: t.admin.proBenefitReports },
     { included: flags.courier_tracking === true, text: t.admin.proBenefitCourier },
     { included: flags.online_payment === true, text: t.admin.proBenefitOnlinePayment },
@@ -96,8 +125,13 @@ export function ProFeaturePreview({ pathname }: ProFeaturePreviewProps) {
   ]
     .filter((benefit) => benefit.included)
     .map((benefit) => benefit.text);
+  // The text written for the plans page is the plan's real selling points, so use it when there is some;
+  // a private plan without written text falls back to what its switches include.
+  const copy = plan ? getPlanCopy(plan.slug, t) : null;
+  const benefits = copy ? copy.points.slice(0, MAX_BENEFITS).map((point) => point.solution) : flagBenefits;
 
-  const price = plan ? `${plan.currency === "BDT" ? "৳" : `${plan.currency} `}${n(plan.price_monthly)}` : "";
+  const priceOf = (p: PublicPlan) => `${p.currency === "BDT" ? "৳" : `${p.currency} `}${n(p.price_monthly)}`;
+  const price = plan ? priceOf(plan) : "";
   // The owner always can; staff only with "Plan & billing: edit".
   const canUpgrade = can("billing.edit");
 
@@ -108,45 +142,83 @@ export function ProFeaturePreview({ pathname }: ProFeaturePreviewProps) {
 
       {plan && (
         <div className="relative flex min-h-[80vh] items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 text-center shadow-2xl sm:p-8">
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-chart-2/10 ring-8 ring-chart-2/5">
-              <Lock className="h-7 w-7 text-chart-2" aria-hidden="true" />
-            </div>
-            <h1 id="pro-feature-title" className="text-xl font-semibold text-foreground">
-              {t.admin.proLockedTitle.replace("{feature}", name)}
-            </h1>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{pitches[group.title]}</p>
-
-            <p className="mt-5 text-foreground">
-              <span className="text-3xl font-bold">{price}</span>
-              <span className="text-sm text-muted-foreground"> {t.admin.proPerMonth}</span>
-            </p>
-
-            <ul className="mt-4 space-y-2 text-left text-sm text-foreground">
-              {benefits.map((benefit) => (
-                <li key={benefit} className="flex items-start gap-2">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                  {benefit}
-                </li>
-              ))}
-            </ul>
-
-            {canUpgrade ? (
-              <div className="mt-6 space-y-3">
-                {/* antd resets link colours inside the dashboard, hence the "!" overrides. */}
-                <Link
-                  href={`/dashboard/subscription/checkout?plan=${plan.id}&cycle=monthly`}
-                  className="inline-flex w-full items-center justify-center rounded-lg bg-chart-2! px-4 py-3 text-sm font-semibold text-white! transition hover:opacity-90"
-                >
-                  {t.admin.proCta.replace("{price}", price)}
-                </Link>
-                <Link href={PLANS_HREF} className="block text-sm font-medium text-muted-foreground! underline-offset-4 hover:underline">
-                  {t.admin.proCompare}
-                </Link>
+          <div className="w-full max-w-md overflow-hidden rounded-3xl border border-border bg-card shadow-2xl">
+            <div className="h-1.5 bg-linear-to-r from-chart-2 via-emerald-400 to-teal-400" aria-hidden="true" />
+            <div className="p-6 sm:p-8">
+              <div className="mb-5 flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-chart-2/10 px-3 py-1 text-xs font-semibold text-chart-2">
+                  <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                  {plan.name}
+                </span>
+                {!customPriced && (
+                  <p className="text-foreground">
+                    <span className="text-2xl font-bold tracking-tight">{price}</span>
+                    <span className="text-xs text-muted-foreground"> {t.admin.proPerMonth}</span>
+                  </p>
+                )}
               </div>
-            ) : (
-              <p className="mt-6 rounded-lg bg-muted p-3 text-sm text-muted-foreground">{t.admin.proAskOwner}</p>
-            )}
+
+              <h1 id="pro-feature-title" className="text-2xl font-bold leading-tight tracking-tight text-foreground">
+                {t.admin.proLockedTitle.replace("{feature}", name).replace("{plan}", plan.name)}
+              </h1>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{pitches[group.title]}</p>
+
+              {benefits.length > 0 && (
+                <ul className="mt-5 space-y-3 rounded-2xl bg-muted/60 p-4 text-sm text-foreground">
+                  {benefits.map((benefit) => (
+                    <li key={benefit} className="flex items-start gap-3">
+                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/15">
+                        <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                      </span>
+                      {benefit}
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {canUpgrade ? (
+                <div className="mt-6 space-y-4">
+                  {/* antd resets link colours inside the dashboard, hence the "!" overrides. */}
+                  <Link
+                    href={customPriced ? PLANS_HREF : `/dashboard/subscription/checkout?plan=${plan.id}&cycle=monthly`}
+                    className="group inline-flex w-full items-center justify-center gap-2 rounded-xl bg-chart-2! px-4 py-3.5 text-sm font-semibold text-white! shadow-lg shadow-chart-2/25 transition hover:opacity-90"
+                  >
+                    {(customPriced ? t.admin.proCtaCustom : t.admin.proCta).replace("{price}", price).replace("{plan}", plan.name)}
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                  </Link>
+
+                  {otherPlans.length > 0 && (
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <span className="text-xs text-muted-foreground">{t.admin.proAlsoIn}</span>
+                      {otherPlans.map((other) => (
+                        <Link
+                          key={other.id}
+                          href={
+                            isCustomPriced(other)
+                              ? PLANS_HREF
+                              : `/dashboard/subscription/checkout?plan=${other.id}&cycle=monthly`
+                          }
+                          className="rounded-full border border-border px-3 py-1 text-xs font-medium text-foreground! transition hover:bg-muted"
+                        >
+                          {other.name}
+                          {!isCustomPriced(other) && <span className="text-muted-foreground"> · {priceOf(other)}</span>}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+
+                  {!customPriced && (
+                    <Link href={PLANS_HREF} className="block text-center text-sm font-medium text-muted-foreground! underline-offset-4 hover:underline">
+                      {t.admin.proCompare}
+                    </Link>
+                  )}
+                </div>
+              ) : (
+                <p className="mt-6 rounded-xl bg-muted p-3 text-sm text-muted-foreground">
+                  {t.admin.proAskOwner.replace("{plan}", plan.name)}
+                </p>
+              )}
+            </div>
           </div>
         </div>
       )}
