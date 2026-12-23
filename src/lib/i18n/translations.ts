@@ -3752,6 +3752,11 @@ export const translations = {
       imgBrowse: "browse files",
       imgFormats: "PNG · JPG · WEBP",
       imgMaxCount: "Max 5 images",
+      imgMaxCountN: "Max {count} images",
+      imgLimitReachedTitle: "Image limit reached",
+      imgLimitReachedBody: "Your plan allows {count} images per product. Remove one to add another, or upgrade your plan.",
+      imgLimitUpgrade: "Upgrade plan",
+      imgPlanTrimmed: "Your plan allows {count} images per product, so the extra images were not added.",
       imgMaxSize: "3MB each",
       // Generate order link page
       genOrderTitle: "Quick Order Link",
@@ -8594,6 +8599,11 @@ export const translations = {
       imgBrowse: "ফাইল ব্রাউজ করুন",
       imgFormats: "PNG · JPG · WEBP",
       imgMaxCount: "সর্বোচ্চ ৫টি ছবি",
+      imgMaxCountN: "সর্বোচ্চ {count}টি ছবি",
+      imgLimitReachedTitle: "ছবির সীমা শেষ",
+      imgLimitReachedBody: "আপনার প্ল্যানে প্রতিটি পণ্যে {count}টি ছবি দেওয়া যায়। আরেকটি দিতে একটি সরিয়ে ফেলুন, অথবা প্ল্যান আপগ্রেড করুন।",
+      imgLimitUpgrade: "প্ল্যান আপগ্রেড করুন",
+      imgPlanTrimmed: "আপনার প্ল্যানে প্রতিটি পণ্যে {count}টি ছবি দেওয়া যায়, তাই অতিরিক্ত ছবি যোগ হয়নি।",
       imgMaxSize: "প্রতিটি ৩MB",
       // Generate order link page
       genOrderTitle: "দ্রুত অর্ডার লিংক",
