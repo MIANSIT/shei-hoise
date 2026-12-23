@@ -715,8 +715,8 @@ export const translations = {
       yearly: "Yearly",
       save: "Save",
       saveAmount: "Save {percent}%",
-      perMonth: "a month",
-      perYear: "a year",
+      perMonth: "/month",
+      perYear: "/year",
       noPlans: "Our plans could not be loaded. Message us and we will send them to you.",
     },
     landing: {
@@ -5492,8 +5492,8 @@ export const translations = {
       yearly: "বার্ষিক",
       save: "সাশ্রয়",
       saveAmount: "{percent}% সাশ্রয়",
-      perMonth: "প্রতি মাসে",
-      perYear: "প্রতি বছরে",
+      perMonth: "/মাস",
+      perYear: "/বছর",
       noPlans: "প্ল্যানগুলো দেখানো যাচ্ছে না। আমাদের মেসেজ দিন, আমরা পাঠিয়ে দেব।",
     },
     landing: {

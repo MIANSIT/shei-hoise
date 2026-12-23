@@ -81,6 +81,7 @@ export default function CTASection() {
           title='Request for Your Free Demo'
           subtitle='Fill out the form and one of our specialists will reach out to you shortly.'
           buttonText='Demo Request'
+          onSuccessClose={closeModal}
         />
       </Modal>
     </section>
