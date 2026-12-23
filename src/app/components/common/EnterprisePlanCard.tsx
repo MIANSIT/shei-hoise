@@ -38,7 +38,7 @@ export function EnterprisePlanCard({ isCurrent = false }: { isCurrent?: boolean 
         <p className="mt-1 text-sm text-muted-foreground">{t.plans.enterprisePriceNote}</p>
       </div>
       <div className="flex-1">
-        <PlanPoints points={t.plans.enterprisePoints} />
+        <PlanPoints points={t.plans.enterprisePoints} summary={t.plans.enterpriseIncludes} />
       </div>
       {/* antd resets link colours inside the dashboard, hence the "!" overrides. */}
       <a
