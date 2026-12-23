@@ -14,6 +14,7 @@ import { FacebookCatalogCard } from "@/app/components/admin/dashboard/store-sett
 import { GoogleTagCard } from "@/app/components/admin/dashboard/store-settings/storeCard/GoogleTagCard";
 import { ShippingFeesCard } from "@/app/components/admin/dashboard/store-settings/storeCard/ShippingFeesCard";
 import { PoliciesCard } from "@/app/components/admin/dashboard/store-settings/storeCard/PoliciesCard";
+import { PlanSwitchSection } from "@/app/components/admin/common/PlanSwitchSection";
 import { SheiSkeleton } from "@/app/components/ui/shei-skeleton";
 import { Store, Megaphone, Truck } from "lucide-react";
 
@@ -235,7 +236,9 @@ export default function StorePage() {
               />
             </div>
             <div id="invoice-options" className="scroll-mt-20">
-              <InvoiceOptionsCard />
+              <PlanSwitchSection featureKey="section_invoice_options" title={t.admin.invoiceOptionsTitle}>
+                <InvoiceOptionsCard />
+              </PlanSwitchSection>
             </div>
           </div>
           <div className="space-y-5">
@@ -251,7 +254,9 @@ export default function StorePage() {
               </div>
             )}
             <div id="whatsapp-chat" className="scroll-mt-20">
-              <WhatsAppChatCard />
+              <PlanSwitchSection featureKey="section_whatsapp_chat" title={t.admin.whatsappChatTitle}>
+                <WhatsAppChatCard />
+              </PlanSwitchSection>
             </div>
           </div>
         </div>
@@ -260,7 +265,9 @@ export default function StorePage() {
       <div role="tabpanel" id="panel-marketing" aria-labelledby="tab-marketing" hidden={tab !== "marketing"}>
         <div className="grid items-start gap-5 lg:grid-cols-2">
           <div id="google-analytics" className="scroll-mt-20">
-            <GoogleTagCard storeSlug={store.store_slug} />
+            <PlanSwitchSection featureKey="section_google_analytics" title={t.googleTag.title}>
+              <GoogleTagCard storeSlug={store.store_slug} />
+            </PlanSwitchSection>
           </div>
           <div className="space-y-5">
             {localSettings && (
@@ -275,7 +282,9 @@ export default function StorePage() {
               </div>
             )}
             <div id="facebook-catalog" className="scroll-mt-20">
-              <FacebookCatalogCard storeSlug={store.store_slug} />
+              <PlanSwitchSection featureKey="section_facebook_catalog" title={t.admin.storeMgmtCatalogTitle}>
+                <FacebookCatalogCard storeSlug={store.store_slug} />
+              </PlanSwitchSection>
             </div>
           </div>
         </div>
