@@ -3,10 +3,7 @@ import type { Metadata } from "next";
 import { supabase } from "@/lib/supabase";
 import { getStoreBySlugFull } from "@/lib/queries/stores/getStoreBySlugFull";
 import ShopClient from "../../shop/ShopClient";
-
-const baseUrl =
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
+import { storeUrl } from "@/lib/utils/storeUrl";
 
 interface CategoryPageProps {
   params: Promise<{ store_slug: string; category_slug: string }>;
@@ -39,7 +36,7 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
   const description =
     category.description?.trim() ||
     `Shop ${category.name} at ${store.store_name}. Browse the full ${category.name} collection online.`;
-  const url = `${baseUrl}/${store_slug}/category/${category_slug}`;
+  const url = await storeUrl(store_slug, `/category/${category_slug}`);
 
   return {
     title: category.name,

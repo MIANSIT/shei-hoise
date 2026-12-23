@@ -3,6 +3,7 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { generateReviewInviteToken } from "@/lib/utils/reviewInviteToken";
 import { getAuthorizedStoreId } from "@/lib/permissions/server";
+import { storeUrl } from "@/lib/utils/storeUrl";
 
 export type CreateReviewInviteLinkResult =
   | { success: true; url: string }
@@ -60,8 +61,7 @@ async function createReviewInviteLinkInternal(
   });
   if (insertError) throw new Error(insertError.message);
 
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
-  return `${baseUrl}/${store.store_slug}/review/${rawToken}`;
+  return await storeUrl(store.store_slug, `/review/${rawToken}`);
 }
 
 export async function createReviewInviteLink(

@@ -14,6 +14,7 @@ import {
   // UserCircle,
   // Store,
   CreditCard,
+  Globe,
   BarChart2,
   TrendingUp,
   BadgeCheck,
@@ -261,6 +262,7 @@ export const sideMenu: MenuItem[] = [
       { title: "Social Platform", labelKey: "menuSocialPlatform", href: "/dashboard/social-media", icon: Share2 },
       { title: "Shipping", labelKey: "menuShipping", href: "/dashboard/shipping-Management", icon: Truck },
       { title: "Payment Setup", labelKey: "menuPaymentSetup", href: "/dashboard/online-payment", icon: CreditCard, ownerOnly: true, requiredFeature: "online_payment" },
+      { title: "Own Domain", labelKey: "menuCustomDomain", href: "/dashboard/custom-domain", icon: Globe, ownerOnly: true, requiredFeature: "custom_domain" },
       // Both hidden unless the store's plan has staff_accounts. Staff & Roles is
       // owner-only; Activity Log is visible to staff given activity.view.
       { title: "Staff & Roles", labelKey: "menuStaffAndRoles", href: "/dashboard/staff", icon: Users, requiredFeature: "staff_accounts", ownerOnly: true },

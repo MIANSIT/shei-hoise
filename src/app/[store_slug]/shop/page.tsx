@@ -1,20 +1,17 @@
 import type { Metadata } from "next";
 import ShopClient from "./ShopClient";
 import { getStoreBySlugFull } from "@/lib/queries/stores/getStoreBySlugFull";
+import { storeUrl } from "@/lib/utils/storeUrl";
 
 interface ShopPageProps {
   params: Promise<{ store_slug: string }>;
 }
 
-const baseUrl =
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
-
 /** The shop is its own page, not a copy of the store home: own title and canonical. */
 export async function generateMetadata({ params }: ShopPageProps): Promise<Metadata> {
   const { store_slug } = await params;
   const store = await getStoreBySlugFull(store_slug);
-  const shopUrl = `${baseUrl}/${store_slug}/shop`;
+  const shopUrl = await storeUrl(store_slug, `/shop`);
   const storeName = store?.store_name ?? "Shop";
   const description = `Browse every product from ${storeName} and order online.`;
 

@@ -14,7 +14,7 @@ export interface WhatsNewUpdate {
   href: string;
 }
 
-export type WhatsNewId = "onlinePayment" | "googleTag" | "bulkDiscount" | "membershipNumber";
+export type WhatsNewId = "onlinePayment" | "googleTag" | "bulkDiscount" | "membershipNumber" | "customDomain";
 
 export const WHATS_NEW_UPDATES: readonly WhatsNewUpdate[] = [
   { id: "onlinePayment", releasedAt: "2026-12-18", requiredFeature: "online_payment", href: "/dashboard/online-payment" },
@@ -22,4 +22,5 @@ export const WHATS_NEW_UPDATES: readonly WhatsNewUpdate[] = [
   { id: "googleTag", releasedAt: "2026-12-19", href: "/dashboard/store-management#google-analytics" },
   { id: "bulkDiscount", releasedAt: "2026-12-20", href: "/dashboard/products" },
   { id: "membershipNumber", releasedAt: "2026-12-21", requiredFeature: "customer_membership", href: "/dashboard/memberships" },
+  { id: "customDomain", releasedAt: "2026-12-23", requiredFeature: "custom_domain", href: "/dashboard/custom-domain" },
 ];
