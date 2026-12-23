@@ -23,6 +23,8 @@ export default function PricingCard({ plan, yearly, currency }: PricingCardProps
   const copy = getPlanCopy(plan.slug, t);
   const isFree = isFreePlan(plan);
   const highlighted = plan.is_featured;
+  // A quiet gold edge so the plan is noticed without competing with the one "Most Popular" card.
+  const gold = plan.slug === "gold" && !highlighted;
   const showYearly = yearly && plan.price_yearly > 0;
   const price = showYearly ? plan.price_yearly : plan.price_monthly;
   const savePercent = showYearly ? Math.round((1 - plan.price_yearly / (plan.price_monthly * 12)) * 100) : 0;
@@ -36,7 +38,11 @@ export default function PricingCard({ plan, yearly, currency }: PricingCardProps
       viewport={{ once: true }}
       transition={{ duration: 0.6 }}
       className={`relative flex flex-col gap-5 rounded-2xl p-6 sm:p-8 ${
-        highlighted ? "bg-emerald-700 text-white shadow-2xl" : "border border-border bg-card shadow-sm"
+        highlighted
+          ? "bg-emerald-700 text-white shadow-2xl"
+          : gold
+            ? "border-2 border-amber-400/70 bg-linear-to-b from-amber-50/70 to-card shadow-lg shadow-amber-500/10 dark:from-amber-400/10"
+            : "border border-border bg-card shadow-sm"
       }`}
     >
       {highlighted && (
@@ -88,7 +94,7 @@ export default function PricingCard({ plan, yearly, currency }: PricingCardProps
         <Link
           href={isFree ? "/onboarding" : `/onboarding?plan=${plan.id}&cycle=${showYearly ? "yearly" : "monthly"}`}
           className={`inline-flex w-full items-center justify-center rounded-xl py-3 text-sm font-semibold transition-opacity hover:opacity-90 ${
-            highlighted ? "bg-white text-emerald-800" : "bg-emerald-700 text-white"
+            highlighted ? "bg-white text-emerald-800" : gold ? "bg-amber-500 text-white" : "bg-emerald-700 text-white"
           }`}
         >
           {isFree ? t.plans.startFree : t.plans.startPaid.replace("{plan}", plan.name)}
