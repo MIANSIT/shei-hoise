@@ -178,9 +178,9 @@ export default function StatsSection() {
   return (
     <section
       ref={scope as React.RefObject<HTMLElement>}
-      className="border-y border-chart-2/10 bg-muted/20 px-6 py-16 md:py-20"
+      className="border-y border-chart-2/10 bg-muted/20 px-4 py-12 md:px-8 md:py-16"
     >
-      <div className="container mx-auto max-w-5xl">
+      <div className="container mx-auto max-w-7xl">
         <div className="mx-auto mb-10 max-w-2xl text-center md:mb-14">
           <span
             data-stat-head

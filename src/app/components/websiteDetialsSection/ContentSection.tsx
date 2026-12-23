@@ -1,5 +1,6 @@
 // components/sections/ContentSection.tsx
 import React from "react";
+import { Check } from "lucide-react";
 import { Section } from "@/lib/types/content.types";
 
 interface ContentSectionProps {
@@ -14,42 +15,33 @@ const ContentSection: React.FC<ContentSectionProps> = ({
   showNumber = true,
 }) => {
   return (
-    <section className="mb-10 scroll-mt-20" id={section.id}>
-      <div className="flex items-start mb-6">
+    <section
+      id={section.id}
+      className="scroll-mt-24 rounded-3xl border border-border/70 bg-card p-6 shadow-sm transition-shadow duration-300 hover:shadow-lg hover:shadow-chart-2/5 md:p-8"
+    >
+      <div className="mb-4 flex items-center gap-4">
         {showNumber && (
-          <div className="shrink-0 w-10 h-10 bg-linear-to-r from-blue-500 to-purple-500 rounded-full flex items-center justify-center mr-4 mt-1">
-            <span className=" font-semibold text-sm">{index + 1}</span>
-          </div>
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-chart-2/10 text-sm font-bold text-chart-2 ring-1 ring-chart-2/25">
+            {String(index + 1).padStart(2, "0")}
+          </span>
         )}
-        <h2 className="text-2xl font-bold ">{section.title}</h2>
+        <h2 className="text-xl font-bold tracking-tight md:text-2xl">{section.title}</h2>
       </div>
 
-      <div className=" rounded-xl border  p-7 shadow-sm hover:shadow-md transition-shadow duration-300">
-        <p className="t leading-relaxed mb-4 text-lg">{section.content}</p>
+      <p className="mb-5 leading-relaxed text-muted-foreground">{section.content}</p>
 
-        {section.items && section.items.length > 0 && (
-          <ul className="space-y-3 mt-5">
-            {section.items.map((item, itemIndex) => (
-              <li key={itemIndex} className="flex items-start group">
-                <div className="shrink-0 w-6 h-6  rounded-full flex items-center justify-center mt-0.5 mr-4  transition-colors duration-200">
-                  <svg
-                    className="w-3 h-3 "
-                    fill="currentColor"
-                    viewBox="0 0 20 20"
-                  >
-                    <path
-                      fillRule="evenodd"
-                      d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                      clipRule="evenodd"
-                    />
-                  </svg>
-                </div>
-                <span className=" text-lg">{item}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      {section.items && section.items.length > 0 && (
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {section.items.map((item) => (
+            <li key={item} className="flex items-start gap-3 rounded-xl bg-muted/50 p-3.5">
+              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-chart-2/15 text-chart-2">
+                <Check className="h-3 w-3" strokeWidth={3} />
+              </span>
+              <span className="text-sm leading-relaxed">{item}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 };

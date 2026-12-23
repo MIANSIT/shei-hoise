@@ -6,16 +6,19 @@ interface SendWelcomeEmailParams {
   ownerName: string;
   storeName: string;
   storeSlug: string;
+  /** The plan the store started on, such as "Free". Null when it could not be read. */
+  planName: string | null;
   trialEndsAt: Date | null;
 }
 
 
 function buildPlainText(params: SendWelcomeEmailParams): string {
-  const { ownerName, storeName, trialEndsAt } = params;
+  const { ownerName, storeName, planName, trialEndsAt } = params;
   return [
     `Welcome to Shei Hoise, ${ownerName}!`,
     "",
     `Your store "${storeName}" is live and ready to go.`,
+    planName ? `Your plan: ${planName}.` : "",
     trialEndsAt
       ? `Your free trial runs until ${formatDate(trialEndsAt)}.`
       : "",
@@ -27,7 +30,7 @@ function buildPlainText(params: SendWelcomeEmailParams): string {
 }
 
 function buildEmailHTML(params: SendWelcomeEmailParams): string {
-  const { ownerName, storeName, trialEndsAt } = params;
+  const { ownerName, storeName, planName, trialEndsAt } = params;
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
   const dashboardUrl = `${baseUrl}/dashboard`;
 
@@ -58,6 +61,9 @@ function buildEmailHTML(params: SendWelcomeEmailParams): string {
               <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#374151;">
                 Your store <strong>${storeName}</strong> has been created successfully.
               </p>
+              ${planName ? `<p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#374151;">
+                Your plan: <strong>${planName}</strong>. You can upgrade any time from <strong>Subscription</strong> in your dashboard.
+              </p>` : ""}
               ${trialEndsAt ? `<p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#374151;">
                 You're on a free trial until <strong>${formatDate(trialEndsAt)}</strong>.
               </p>` : ""}
@@ -129,6 +135,7 @@ interface NewStoreNoticeParams {
   ownerEmail: string;
   storeName: string;
   storeSlug: string;
+  planName: string | null;
   trialEndsAt: Date | null;
 }
 
@@ -154,11 +161,12 @@ export async function sendNewStoreAdminNotice(
     return;
   }
 
-  const { ownerName, ownerEmail, storeName, storeSlug, trialEndsAt } = params;
+  const { ownerName, ownerEmail, storeName, storeSlug, planName, trialEndsAt } = params;
   const lines = [
     `Store: ${storeName} (${storeSlug})`,
     `Owner: ${ownerName}`,
     `Owner email: ${ownerEmail}`,
+    planName ? `Plan: ${planName}` : "",
     trialEndsAt ? `Trial ends: ${formatDate(trialEndsAt)}` : "",
   ].filter(Boolean);
 

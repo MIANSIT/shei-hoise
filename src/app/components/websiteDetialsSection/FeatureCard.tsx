@@ -8,14 +8,14 @@ interface FeatureCardProps {
 
 const FeatureCard: React.FC<FeatureCardProps> = ({ feature }) => {
   return (
-    <div className="bg-card rounded-xl border border-border p-7 shadow-sm hover:shadow-lg transition-all duration-300 group hover:border-primary/50">
-      <div className="w-14 h-14 bg-linear-to-br from-primary to-primary/80 rounded-xl flex items-center justify-center mb-5 group-hover:scale-110 transition-transform duration-300 shadow-md">
-        <div className="text-primary-foreground">{feature.icon}</div>
+    <div className="bg-card rounded-3xl border border-border/70 p-7 transition-all duration-300 group hover:-translate-y-1 hover:border-chart-2/50 hover:shadow-xl hover:shadow-chart-2/5">
+      <div className="w-14 h-14 bg-chart-2/10 ring-1 ring-chart-2/20 rounded-2xl flex items-center justify-center mb-5">
+        <div className="text-chart-2">{feature.icon}</div>
       </div>
-      <h3 className="text-xl font-bold text-card-foreground mb-3 group-hover:text-primary transition-colors duration-200">
+      <h3 className="text-xl font-bold text-card-foreground mb-3 transition-colors duration-200">
         {feature.title}
       </h3>
-      <p className="text-muted-foreground leading-relaxed text-lg">
+      <p className="text-muted-foreground leading-relaxed">
         {feature.description}
       </p>
     </div>

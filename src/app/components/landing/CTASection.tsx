@@ -43,32 +43,33 @@ export default function CTASection() {
     <section
       ref={scope as React.RefObject<HTMLElement>}
       id='request-demo'
-      className='py-16 md:py-20 px-6 bg-muted/50 border border-chart-2/20'
+      className='px-4 py-10 md:px-8 md:py-16'
     >
-      <div className='container mx-auto text-center'>
-        <h2 data-reveal className='text-3xl md:text-4xl font-bold mb-6'>
+      <div className='relative mx-auto max-w-7xl overflow-hidden rounded-3xl bg-linear-to-br from-emerald-600 via-emerald-700 to-emerald-900 px-6 py-14 text-center text-white shadow-2xl shadow-emerald-900/20 md:py-20'>
+        <div aria-hidden='true' className='pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-white/10 blur-3xl' />
+        <div aria-hidden='true' className='pointer-events-none absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-emerald-300/10 blur-3xl' />
+        <h2 data-reveal className='relative text-3xl md:text-5xl font-extrabold tracking-tight mb-5'>
           {t.landing.ctaTitle}
         </h2>
 
         <p
           data-reveal
-          className='text-lg md:text-xl text-muted-foreground mb-8 max-w-2xl mx-auto'
+          className='relative text-lg md:text-xl text-white/80 mb-8 max-w-2xl mx-auto'
         >
           {t.landing.ctaSubtitle}
         </p>
 
-        <div className='flex flex-col sm:flex-row gap-4 justify-center'>
+        <div className='relative flex flex-col sm:flex-row gap-4 justify-center'>
           <Button
             onClick={openModal}
-            variant='outline'
             size='lg'
-            className='border-chart-2 text-chart-2 hover:bg-chart-2/10 px-6 md:px-8 py-3 text-base md:text-lg'
+            className='rounded-full bg-white px-8 py-6 text-base text-emerald-800 shadow-lg hover:bg-white/90 md:text-lg'
           >
             {t.landing.guidedTour}
           </Button>
         </div>
 
-        <p className='mt-4 text-xs md:text-sm text-muted-foreground'>
+        <p className='relative mt-5 text-xs md:text-sm text-white/70'>
           {t.landing.ctaFine}
         </p>
       </div>
