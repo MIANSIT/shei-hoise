@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import type { EnterpriseLandingProps } from "@/enterprise/types";
+import { PawfectLanding } from "@/enterprise/pawfectbd/Landing";
 
 /**
  * Custom landing page per enterprise store, keyed by `store_slug`.
@@ -14,4 +15,5 @@ import type { EnterpriseLandingProps } from "@/enterprise/types";
  *   acme: AcmeLanding,
  */
 export const ENTERPRISE_LANDINGS: Readonly<Record<string, ComponentType<EnterpriseLandingProps>>> = {
+  pawfectbd: PawfectLanding,
 };
