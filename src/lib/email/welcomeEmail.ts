@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import { formatDate } from "@/lib/utils/formatDate";
+import { buildNoticeHtml, buildNoticeText, escapeHtml, type AdminNoticeParams } from "@/lib/email/adminNoticeTemplate";
 
 interface SendWelcomeEmailParams {
   toEmail: string;
@@ -51,7 +52,7 @@ function buildEmailHTML(params: SendWelcomeEmailParams): string {
           <tr>
             <td style="background:#16a34a;padding:24px 32px;">
               <p style="margin:0;font-size:13px;color:#bbf7d0;letter-spacing:.05em;text-transform:uppercase;">Shei Hoise</p>
-              <h1 style="margin:6px 0 0;font-size:22px;color:#ffffff;font-weight:700;">Welcome aboard, ${ownerName}!</h1>
+              <h1 style="margin:6px 0 0;font-size:22px;color:#ffffff;font-weight:700;">Welcome aboard, ${escapeHtml(ownerName)}!</h1>
             </td>
           </tr>
 
@@ -59,10 +60,10 @@ function buildEmailHTML(params: SendWelcomeEmailParams): string {
           <tr>
             <td style="padding:32px;">
               <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#374151;">
-                Your store <strong>${storeName}</strong> has been created successfully.
+                Your store <strong>${escapeHtml(storeName)}</strong> has been created successfully.
               </p>
               ${planName ? `<p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#374151;">
-                Your plan: <strong>${planName}</strong>. You can upgrade any time from <strong>Subscription</strong> in your dashboard.
+                Your plan: <strong>${escapeHtml(planName)}</strong>. You can upgrade any time from <strong>Subscription</strong> in your dashboard.
               </p>` : ""}
               ${trialEndsAt ? `<p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#374151;">
                 You're on a free trial until <strong>${formatDate(trialEndsAt)}</strong>.
@@ -139,13 +140,6 @@ interface NewStoreNoticeParams {
   trialEndsAt: Date | null;
 }
 
-const escapeHtml = (value: string): string =>
-  value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-
 /**
  * Tells the Shei Hoise team (the same Gmail account that sends our mail) that a
  * new store was created. Sent to ourselves, never to the store owner.
@@ -162,13 +156,20 @@ export async function sendNewStoreAdminNotice(
   }
 
   const { ownerName, ownerEmail, storeName, storeSlug, planName, trialEndsAt } = params;
-  const lines = [
-    `Store: ${storeName} (${storeSlug})`,
-    `Owner: ${ownerName}`,
-    `Owner email: ${ownerEmail}`,
-    planName ? `Plan: ${planName}` : "",
-    trialEndsAt ? `Trial ends: ${formatDate(trialEndsAt)}` : "",
-  ].filter(Boolean);
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+  const rows: AdminNoticeParams["rows"] = [
+    { label: "Store", value: `${storeName} (${storeSlug})`, href: `${baseUrl}/${storeSlug}` },
+    { label: "Owner", value: ownerName },
+    { label: "Owner email", value: ownerEmail, href: `mailto:${ownerEmail}` },
+    ...(planName ? [{ label: "Plan", value: planName }] : []),
+    ...(trialEndsAt ? [{ label: "Trial ends", value: formatDate(trialEndsAt) }] : []),
+  ];
+  const notice: AdminNoticeParams = {
+    badge: "New store",
+    title: `${storeName} just opened`,
+    rows,
+    action: { label: "Open the store", href: `${baseUrl}/${storeSlug}` },
+  };
 
   const transporter = nodemailer.createTransport({
     service: "gmail",
@@ -180,9 +181,7 @@ export async function sendNewStoreAdminNotice(
     to: user,
     replyTo: ownerEmail,
     subject: `New store created — ${storeName}`,
-    text: ["A new store was just created on Shei Hoise.", "", ...lines].join("\n"),
-    html: `<p>A new store was just created on Shei Hoise.</p><p>${lines
-      .map((line) => escapeHtml(line))
-      .join("<br />")}</p>`,
+    text: buildNoticeText(notice),
+    html: buildNoticeHtml(notice),
   });
 }
