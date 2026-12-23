@@ -32,7 +32,7 @@ function PillLabel({
   tooltip?: string;
 }) {
   return (
-    <span className="absolute -top-2.5 left-4 z-10 flex items-center gap-1 bg-card px-1.5 text-xs font-semibold text-chart-2">
+    <span className="mb-1.5 flex items-center gap-1 text-sm font-semibold text-foreground">
       {required && <span className="text-destructive">*</span>}
       {label}
       {tooltip && (
@@ -66,10 +66,10 @@ export function PillField({
       <PillLabel label={label} required={required} tooltip={tooltip} />
       <div
         className={cn(
-          "flex h-12 items-center gap-2 rounded-full border-2 bg-transparent px-4 transition-shadow focus-within:ring-[3px]",
+          "flex h-12 items-center gap-2 rounded-xl border bg-muted/50 px-4 transition-[border-color,box-shadow] focus-within:ring-[3px]",
           error
             ? "border-destructive focus-within:ring-destructive/20"
-            : "border-chart-2 focus-within:ring-chart-2/20",
+            : "border-transparent focus-within:border-chart-2 focus-within:ring-chart-2/20",
         )}
       >
         <input
@@ -87,10 +87,10 @@ export function PillField({
         {rightElement}
       </div>
       {error ? (
-        <p className="mt-1 ml-4 text-xs text-destructive">{error}</p>
+        <p className="mt-1 ml-1 text-xs text-destructive">{error}</p>
       ) : (
         maxLength && (
-          <p className="mt-1 mr-4 text-right text-[11px] text-muted-foreground">
+          <p className="mt-1 mr-1 text-right text-[11px] text-muted-foreground">
             {value.length}/{maxLength}
           </p>
         )
@@ -122,15 +122,15 @@ export function PillShell({
       <PillLabel label={label} required={required} tooltip={tooltip} />
       <div
         className={cn(
-          "flex h-12 items-center rounded-full border-2 bg-transparent transition-shadow focus-within:ring-[3px]",
+          "flex h-12 items-center rounded-xl border bg-muted/50 transition-[border-color,box-shadow] focus-within:ring-[3px]",
           error
             ? "border-destructive focus-within:ring-destructive/20"
-            : "border-chart-2 focus-within:ring-chart-2/20",
+            : "border-transparent focus-within:border-chart-2 focus-within:ring-chart-2/20",
         )}
       >
         {children}
       </div>
-      {error && <p className="mt-1 ml-4 text-xs text-destructive">{error}</p>}
+      {error && <p className="mt-1 ml-1 text-xs text-destructive">{error}</p>}
     </div>
   );
 }
@@ -167,10 +167,10 @@ export function PillTextArea({
       <PillLabel label={label} required={required} tooltip={tooltip} />
       <div
         className={cn(
-          "rounded-2xl border-2 bg-transparent px-4 py-3 transition-shadow focus-within:ring-[3px]",
+          "rounded-xl border bg-muted/50 px-4 py-3 transition-[border-color,box-shadow] focus-within:ring-[3px]",
           error
             ? "border-destructive focus-within:ring-destructive/20"
-            : "border-chart-2 focus-within:ring-chart-2/20",
+            : "border-transparent focus-within:border-chart-2 focus-within:ring-chart-2/20",
         )}
       >
         <textarea
@@ -183,7 +183,7 @@ export function PillTextArea({
           className="w-full resize-none bg-transparent text-base tracking-wide outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
         />
       </div>
-      {error && <p className="mt-1 ml-4 text-xs text-destructive">{error}</p>}
+      {error && <p className="mt-1 ml-1 text-xs text-destructive">{error}</p>}
     </div>
   );
 }

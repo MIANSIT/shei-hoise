@@ -488,28 +488,29 @@ export default function StoreCreateForm({
         {/* Brand panel — desktop/wide screens only, fills the space beside the form */}
         <aside
           data-enter='aside'
-          className='sticky top-6 hidden w-85 shrink-0 flex-col lg:order-first lg:flex'
+          className='relative hidden w-85 shrink-0 flex-col overflow-hidden rounded-3xl bg-linear-to-br from-emerald-600 via-emerald-700 to-emerald-900 p-8 text-white shadow-2xl shadow-emerald-900/20 lg:order-first lg:flex lg:self-stretch'
         >
-          <span className='text-xs font-bold uppercase tracking-widest text-chart-2'>
+          <div aria-hidden='true' className='pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full bg-white/10 blur-3xl' />
+          <span className='relative text-xs font-bold uppercase tracking-widest text-emerald-200'>
             {t.onboarding.sidebarEyebrow}
           </span>
-          <h2 className='mt-2 text-2xl font-semibold text-foreground'>
+          <h2 className='relative mt-2 text-2xl font-bold tracking-tight text-white'>
             {t.onboarding.sidebarHeadline}
           </h2>
-          <p className='mt-2 text-sm text-muted-foreground'>
+          <p className='relative mt-2 text-sm text-white/80'>
             {t.onboarding.sidebarSubtext}
           </p>
 
-          <ul className='mt-5 space-y-3'>
+          <ul className='relative mt-6 flex-1 space-y-3'>
             {sidebarBullets.map((bullet) => (
-              <li key={bullet} className='flex items-start gap-2 text-sm text-foreground'>
-                <CheckCircle2 className='mt-0.5 h-4 w-4 shrink-0 text-chart-2' />
+              <li key={bullet} className='flex items-start gap-2 text-sm text-white'>
+                <CheckCircle2 className='mt-0.5 h-4 w-4 shrink-0 text-emerald-300' />
                 <span>{bullet}</span>
               </li>
             ))}
           </ul>
 
-          <div className='mt-6 aspect-4/3 overflow-hidden rounded-3xl shadow-2xl shadow-chart-2/20 ring-1 ring-chart-2/15'>
+          <div className='relative mt-8 aspect-4/3 w-full overflow-hidden rounded-2xl ring-1 ring-white/20'>
             <AdminAuthIllustration />
           </div>
         </aside>

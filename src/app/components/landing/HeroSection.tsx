@@ -141,12 +141,18 @@ export default function HeroSection() {
     <>
       <section
         ref={scope as React.RefObject<HTMLElement>}
-        className="pt-10 md:pt-20 pb-16 px-3"
+        className="relative overflow-hidden pt-8 md:pt-12 pb-12 md:pb-16 px-4 md:px-8"
       >
-        <div className="container mx-auto grid lg:grid-cols-2 gap-12 items-center">
+        {/* Backdrop: two soft brand glows and a faint grid that fades out. Decoration only. */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
+          <div className="absolute -top-40 left-1/2 h-130 w-195 -translate-x-1/2 rounded-full bg-chart-2/15 blur-3xl" />
+          <div className="absolute top-40 -right-32 h-90 w-90 rounded-full bg-chart-3/10 blur-3xl" />
+          <div className="absolute inset-0 bg-[linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] bg-size-[48px_48px] opacity-40 mask-[radial-gradient(ellipse_at_top,black,transparent_70%)]" />
+        </div>
+        <div className="mx-auto grid max-w-7xl items-center gap-10 lg:grid-cols-[1fr_1.15fr] lg:gap-12">
 
           {/* LEFT — Copy */}
-          <div className="space-y-8">
+          <div className="space-y-6">
             {/* BADGE */}
             <div data-hero="badge">
               <span className="inline-flex items-center gap-2 bg-chart-2/10 text-chart-2 text-xs font-semibold px-4 py-1.5 rounded-full border border-chart-2/20">
@@ -156,7 +162,7 @@ export default function HeroSection() {
             </div>
 
             {/* HEADLINE */}
-            <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold leading-tight">
+            <h1 className="text-4xl md:text-5xl lg:text-6xl font-extrabold leading-[1.08] tracking-tight">
               {words(t.landing.headline1)}
               <br />
               <span className="text-chart-2">{words(t.landing.headline2)}</span>
@@ -165,7 +171,7 @@ export default function HeroSection() {
             {/* SUBTEXT */}
             <p
               data-hero="sub"
-              className="text-lg md:text-xl text-muted-foreground leading-relaxed max-w-lg"
+              className="text-lg md:text-xl text-muted-foreground leading-relaxed max-w-xl"
             >
               {t.landing.subtext}
             </p>
@@ -174,7 +180,7 @@ export default function HeroSection() {
             <div data-hero="cta" className="flex flex-col sm:flex-row gap-4">
               <MotionButton
                 size="lg"
-                className="w-full sm:w-auto bg-chart-2 hover:bg-chart-2/90 text-background px-8 py-4 text-base sm:text-lg flex items-center justify-center"
+                className="w-full sm:w-auto rounded-full bg-chart-2 hover:bg-chart-2/90 text-background px-8 py-6 text-base sm:text-lg flex items-center justify-center shadow-lg shadow-chart-2/30"
                 whileTap={{ scale: 0.96 }}
                 onClick={() => router.push("/onboarding")}
               >
@@ -185,7 +191,7 @@ export default function HeroSection() {
               <Button
                 variant="outline"
                 size="lg"
-                className="w-full sm:w-auto px-8 py-4 text-base sm:text-lg"
+                className="w-full sm:w-auto rounded-full px-8 py-6 text-base sm:text-lg bg-background/60 backdrop-blur"
                 onClick={() =>
                   document
                     .getElementById("features")
@@ -199,7 +205,7 @@ export default function HeroSection() {
             {/* TRUST BADGES */}
             <div
               data-hero="trust"
-              className="flex flex-wrap gap-4 text-sm text-muted-foreground"
+              className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground"
             >
               {trustBadges.map((text, idx) => (
                 <div key={idx} className="flex items-center gap-2">
@@ -210,7 +216,7 @@ export default function HeroSection() {
             </div>
 
             {/* STATS */}
-            <div data-hero="stats" className="flex gap-8 pt-4 border-t border-border">
+            <div data-hero="stats" className="flex gap-10 border-t border-border pt-5">
               {stats.map((stat) => (
                 <div key={stat.label}>
                   {/* data-count holds the authored string ("500+", "10k+") —
@@ -229,12 +235,26 @@ export default function HeroSection() {
           </div>
 
           {/* RIGHT — Professional Dashboard Mockup */}
-          <div data-hero-mock className="relative">
+          <div data-hero-mock className="relative w-full text-left">
             {/* Ambient glow */}
             <div className="absolute -inset-4 bg-linear-to-br from-chart-2/20 via-chart-3/10 to-transparent rounded-3xl blur-2xl pointer-events-none" />
 
+            {/* Floating figures around the preview. Same numbers as the mock, so they add no new claims. */}
+            <div className="absolute -left-16 top-24 z-10 hidden rounded-2xl border border-border/60 bg-background/90 px-4 py-3 text-left shadow-xl backdrop-blur lg:block">
+              <p className="text-[11px] text-muted-foreground">{t.landing.pnlNetProfit}</p>
+              <p className="text-lg font-bold text-chart-2">৳647</p>
+            </div>
+            <div className="absolute right-10 -bottom-10 z-10 hidden rounded-2xl border border-border/60 bg-background/90 px-4 py-3 text-left shadow-xl backdrop-blur lg:block">
+              <p className="text-[11px] text-muted-foreground">{t.landing.pipelineDelivered}</p>
+              <p className="text-lg font-bold">13</p>
+            </div>
+            <div className="absolute -left-14 bottom-28 z-10 hidden rounded-2xl border border-border/60 bg-background/90 px-4 py-3 text-left shadow-xl backdrop-blur lg:block">
+              <p className="text-[11px] text-muted-foreground">{t.landing.paymentCollected}</p>
+              <p className="text-lg font-bold text-chart-2">৳8,650</p>
+            </div>
+
             {/* App window frame */}
-            <div className="relative rounded-2xl border shadow-2xl bg-card overflow-hidden">
+            <div className="relative rounded-2xl border border-border/60 shadow-2xl ring-1 ring-black/5 bg-card/95 backdrop-blur overflow-hidden">
 
               {/* Browser chrome */}
               <div className="flex items-center gap-2 px-4 py-2.5 bg-muted/50 border-b">

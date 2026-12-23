@@ -13,9 +13,11 @@ type Status = "open" | "closingSoon" | "closed";
 
 interface BusinessHoursProps {
   businessHours: BusinessHour[];
+  /** Light text for use on a coloured panel. */
+  inverted?: boolean;
 }
 
-export default function BusinessHours({ businessHours }: BusinessHoursProps) {
+export default function BusinessHours({ businessHours, inverted = false }: BusinessHoursProps) {
   const [currentStatus, setCurrentStatus] = useState<Record<string, Status>>(
     {}
   );
@@ -73,24 +75,24 @@ export default function BusinessHours({ businessHours }: BusinessHoursProps) {
   const getColor = (status: Status) => {
     switch (status) {
       case "open":
-        return "text-green-500 dark:text-green-400";
+        return inverted ? "text-lime-300" : "text-green-500 dark:text-green-400";
       case "closingSoon":
-        return "text-yellow-500 dark:text-yellow-400";
+        return inverted ? "text-yellow-300" : "text-yellow-500 dark:text-yellow-400";
       case "closed":
-        return "text-red-500 dark:text-red-400";
+        return inverted ? "text-rose-300" : "text-red-500 dark:text-red-400";
     }
   };
 
   return (
-    <div className="rounded-2xl shadow-lg dark:shadow-none dark:border dark:border-zinc-700 p-6 bg-white dark:bg-zinc-800">
+    <div className={inverted ? "rounded-2xl bg-white/10 p-5 ring-1 ring-white/15" : "rounded-2xl border border-border/70 bg-card p-5"}>
       <h3 className="font-semibold text-lg mb-4 flex items-center gap-2">
-        <Clock className="w-6 h-6" /> Business Hours
+        <Clock className={`w-5 h-5 ${inverted ? "text-white" : "text-chart-2"}`} /> Business Hours
       </h3>
       <div className="space-y-2">
         {businessHours.map((item) => (
           <p
             key={item.day}
-            className="flex justify-between text-muted-foreground"
+            className={`flex justify-between ${inverted ? "text-white/80" : "text-muted-foreground"}`}
           >
             <span>{item.day}</span>
             <span

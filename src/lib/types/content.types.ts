@@ -23,6 +23,9 @@ export interface CTASectionProps {
   title: string;
   description: string;
   buttonText: string;
+  /** When set, the main button links here instead of opening the contact form. */
   buttonHref?: string;
+  /** Optional second action that opens the contact form, shown under the main button. */
+  secondaryText?: string;
   variant?: "primary" | "secondary";
 }

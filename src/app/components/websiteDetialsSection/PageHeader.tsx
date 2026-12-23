@@ -17,17 +17,18 @@ const PageHeader: React.FC<PageHeaderProps> = ({
   const containerClass = centered ? "text-center" : "text-left";
 
   return (
-    <div className={`mb-12 ${containerClass}`}>
+    <div className={`relative mb-8 ${containerClass}`}>
+      <div aria-hidden="true" className="pointer-events-none absolute -top-24 left-1/2 -z-10 h-64 w-xl -translate-x-1/2 rounded-full bg-chart-2/15 blur-3xl" />
       {subtitle && (
-        <div className="inline-flex items-center px-4 py-2 rounded-full  border border-blue-100 mb-6">
-          <span className=" text-sm font-medium">{subtitle}</span>
+        <div className="inline-flex items-center rounded-full border border-chart-2/25 bg-chart-2/10 px-4 py-1.5 text-chart-2 mb-6">
+          <span className="text-sm font-semibold">{subtitle}</span>
         </div>
       )}
-      <h1 className="text-4xl md:text-5xl font-bold  mb-6 leading-tight">
+      <h1 className="mx-auto max-w-3xl text-4xl md:text-6xl font-extrabold tracking-tight mb-4 leading-[1.1]">
         {title}
       </h1>
       {description && (
-        <p className="text-xl text-gray-400 max-w-3xl mx-auto leading-relaxed">
+        <p className="text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed">
           {description}
         </p>
       )}

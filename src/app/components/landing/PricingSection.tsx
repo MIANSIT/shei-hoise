@@ -7,6 +7,7 @@ import { useTranslation } from "@/lib/hook/useTranslation";
 import { getPublicPlans, type PublicPlan } from "@/lib/queries/subscription/getPublicPlans";
 import { CURRENCY_ICONS, Currency } from "@/lib/types/enums";
 import { isCustomPriced } from "@/lib/utils/customPricing";
+import { SectionEyebrow } from "./SectionEyebrow";
 
 function getCurrencySymbol(code: string): string {
   return CURRENCY_ICONS[code.trim() as Currency] ?? code;
@@ -32,9 +33,10 @@ export default function PricingSection() {
   ];
 
   return (
-    <section id="pricing" className="bg-muted/30 px-6 py-16 md:py-20">
+    <section id="pricing" className="bg-linear-to-b from-muted/40 via-muted/20 to-transparent px-4 py-14 md:px-8 md:py-20">
       <div className="container mx-auto mb-12 text-center">
-        <h2 className="mb-4 text-3xl font-bold md:text-4xl">{t.landing.pricingTitle}</h2>
+        <SectionEyebrow>{t.landing.pricingEyebrow}</SectionEyebrow>
+        <h2 className="mb-4 text-3xl font-extrabold tracking-tight md:text-5xl">{t.landing.pricingTitle}</h2>
         <p className="mx-auto max-w-2xl text-lg text-muted-foreground">{t.landing.pricingSubtitle}</p>
 
         {hasYearly && (
@@ -56,7 +58,7 @@ export default function PricingSection() {
         )}
       </div>
 
-      <div className="mx-auto grid max-w-6xl gap-6 md:grid-cols-2 lg:grid-cols-3">
+      <div className="mx-auto grid max-w-7xl gap-6 md:grid-cols-2 lg:grid-cols-3">
         {loading
           ? [0, 1, 2].map((i) => <div key={i} className="h-[32rem] animate-pulse rounded-2xl border border-border bg-card" />)
           : plans.map((plan) =>

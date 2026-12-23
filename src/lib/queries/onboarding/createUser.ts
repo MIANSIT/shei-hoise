@@ -19,17 +19,24 @@ import { sendNewStoreAdminNotice, sendWelcomeEmail } from "@/lib/email/welcomeEm
 
 const FREE_PLAN_SLUG = "free";
 
-/** Puts a new store on the Free plan: active from today, with no end date. Returns false when it could not. */
-async function assignFreePlan(storeId: string, userId: string): Promise<boolean> {
+/** The plan a new store started on, for the welcome email. */
+interface StartingPlan {
+  planName: string | null;
+  /** Set only when the store got a trial; null on the Free plan. */
+  trialEndsAt: Date | null;
+}
+
+/** Puts a new store on the Free plan: active from today, with no end date. Returns the plan name, or null when it could not. */
+async function assignFreePlan(storeId: string, userId: string): Promise<string | null> {
   const { data: plan } = await supabaseAdmin
     .from("subscription_plans")
-    .select("id, price_monthly, price_half_yearly, price_yearly")
+    .select("id, name, price_monthly, price_half_yearly, price_yearly")
     .eq("slug", FREE_PLAN_SLUG)
     .eq("is_active", true)
     .maybeSingle();
 
   // A priced plan is never given away, even if someone reuses the slug.
-  if (!plan || !isFreePlan(plan)) return false;
+  if (!plan || !isFreePlan(plan)) return null;
 
   const now = new Date().toISOString();
   const { error } = await supabaseAdmin.from("store_subscriptions").insert({
@@ -45,33 +52,34 @@ async function assignFreePlan(storeId: string, userId: string): Promise<boolean>
   });
 
   if (error) console.error("assignFreePlan failed:", error);
-  return !error;
+  return error ? null : plan.name;
 }
 
 /**
  * New stores start on Free. The default trial plan is only the fallback, because a store
  * with no subscription row at all gets full access to everything.
- * @returns the trial end date when the store got a trial, null on the Free plan
+ * @returns the plan name, and the trial end date when the store got a trial
  */
-async function assignStartingPlan(storeId: string, userId: string): Promise<Date | null> {
+async function assignStartingPlan(storeId: string, userId: string): Promise<StartingPlan> {
   try {
-    if (await assignFreePlan(storeId, userId)) return null;
+    const freeName = await assignFreePlan(storeId, userId);
+    if (freeName) return { planName: freeName, trialEndsAt: null };
   } catch (err) {
     console.error("assignFreePlan failed:", err);
   }
   return assignDefaultTrialPlan(storeId, userId);
 }
 
-async function assignDefaultTrialPlan(storeId: string, userId: string): Promise<Date | null> {
+async function assignDefaultTrialPlan(storeId: string, userId: string): Promise<StartingPlan> {
   try {
     const { data: plan } = await supabaseAdmin
       .from("subscription_plans")
-      .select("id, trial_days")
+      .select("id, name, trial_days")
       .eq("is_default_trial_plan", true)
       .eq("is_active", true)
       .maybeSingle();
 
-    if (!plan) return null;
+    if (!plan) return { planName: null, trialEndsAt: null };
 
     const now = new Date();
     const trialEndsAt = new Date(now);
@@ -87,10 +95,10 @@ async function assignDefaultTrialPlan(storeId: string, userId: string): Promise<
       current_period_end: trialEndsAt.toISOString(),
     });
 
-    return trialEndsAt;
+    return { planName: plan.name, trialEndsAt };
   } catch (err) {
     console.error("assignDefaultTrialPlan failed (non-fatal):", err);
-    return null;
+    return { planName: null, trialEndsAt: null };
   }
 }
 
@@ -132,7 +140,7 @@ export async function createUser(data: CreateUserType) {
       // Best-effort only — a store with no subscription row is treated as
       // unrestricted access everywhere else in the app, so a failure here
       // should never fail the whole signup.
-      const trialEndsAt = await assignStartingPlan(storeId!, userId!);
+      const { planName, trialEndsAt } = await assignStartingPlan(storeId!, userId!);
 
       // 5️⃣ Welcome email — best-effort, never fails the signup itself.
       // This is the one point everything (user, store, settings, trial) is
@@ -144,6 +152,7 @@ export async function createUser(data: CreateUserType) {
           ownerName: payload.first_name,
           storeName: payload.store.store_name,
           storeSlug: payload.store.store_slug,
+          planName,
           trialEndsAt,
         });
       } catch (emailErr) {
@@ -158,6 +167,7 @@ export async function createUser(data: CreateUserType) {
           ownerEmail: payload.email,
           storeName: payload.store.store_name,
           storeSlug: payload.store.store_slug,
+          planName,
           trialEndsAt,
         });
       } catch (noticeErr) {

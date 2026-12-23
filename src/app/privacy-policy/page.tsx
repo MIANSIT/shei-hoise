@@ -2,12 +2,13 @@
 import React from "react";
 import type { Metadata } from "next";
 import PageHeader from "@/app/components/websiteDetialsSection/PageHeader";
+import { LegalToc } from "@/app/components/websiteDetialsSection/LegalToc";
+import { LegalContact } from "@/app/components/websiteDetialsSection/LegalContact";
 import ContentSection from "@/app/components/websiteDetialsSection/ContentSection";
 import { Section } from "@/lib/types/content.types";
 import Header from "../components/common/Header";
 import Footer from "../components/common/Footer";
 import { CONTACT_INFO } from "@/lib/store/contact";
-import Link from "next/link";
 const privacySections: Section[] = [
   {
     id: "information-collection",
@@ -93,66 +94,23 @@ export default function PrivacyPolicy() {
   return (
     <div className="bg-background ">
       <Header />
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <PageHeader
           title="Privacy Policy"
           description="We are committed to protecting your privacy and being transparent about our data practices. This policy explains how we collect, use, and safeguard your information."
         />
 
-        <div className="bg-card rounded-2xl border border-border shadow-sm p-8 mb-8">
-          <div className="prose prose-lg max-w-none prose-headings:text-foreground prose-p:text-muted-foreground prose-strong:text-foreground prose-li:text-muted-foreground">
+        <div className="grid gap-8 lg:grid-cols-[18rem_1fr]">
+          <LegalToc sections={privacySections} label="On this page" />
+          <div className="space-y-6">
             {privacySections.map((section, index) => (
-              <ContentSection
-                key={section.id}
-                section={section}
-                index={index}
-              />
+              <ContentSection key={section.id} section={section} index={index} />
             ))}
-
-            <section className="mt-12 pt-8 border-t border-border">
-              <h3 className="text-2xl font-bold text-foreground mb-6">
-                Contact Our Privacy Team
-              </h3>
-              <div className="bg-muted rounded-xl p-6">
-                <p className="text-muted-foreground mb-4">
-                  If you have questions about this Privacy Policy or our data
-                  practices, please contact our privacy team:
-                </p>
-                <div className="space-y-2 text-muted-foreground">
-                  <p>
-                    📧 Email:{" "}
-                    <Link
-                      href={CONTACT_INFO.emailHref}
-                      className="font-semibold text-foreground hover:underline"
-                    >
-                      {CONTACT_INFO.email}
-                    </Link>
-                  </p>
-                  <p>
-                    📞 Phone:{" "}
-                    <Link
-                      href={CONTACT_INFO.phoneHref}
-                      className="font-semibold text-foreground hover:underline"
-                    >
-                      {CONTACT_INFO.phone}
-                    </Link>
-                  </p>
-                  <p>
-                    📍 Address:{" "}
-                    <strong className="text-foreground">
-                      {CONTACT_INFO.address}
-                    </strong>
-                  </p>
-
-                  <p>
-                    🕒 Response Time:{" "}
-                    <strong className="text-foreground">
-                   {  CONTACT_INFO.support.responseTime}
-                    </strong>
-                  </p>
-                </div>
-              </div>
-            </section>
+            <LegalContact
+              title="Contact Our Privacy Team"
+              description="If you have questions about this Privacy Policy or our data practices, please contact our privacy team."
+              extra={{ kind: "response", label: "Response time", value: CONTACT_INFO.support.responseTime }}
+            />
           </div>
         </div>
       </main>

@@ -93,7 +93,16 @@ export default function PricingCard({ plan, yearly, currency }: PricingCardProps
         >
           {isFree ? t.plans.startFree : t.plans.startPaid.replace("{plan}", plan.name)}
         </Link>
-        {!isFree && <p className={`text-center text-xs ${muted}`}>{t.plans.tryFreeFirst}</p>}
+        {!isFree && (
+          <Link
+            href="/onboarding"
+            className={`block text-center text-sm font-medium underline underline-offset-4 hover:opacity-80 ${
+              highlighted ? "text-white" : "text-emerald-700"
+            }`}
+          >
+            {t.plans.tryFreeFirst}
+          </Link>
+        )}
       </div>
     </m.div>
   );

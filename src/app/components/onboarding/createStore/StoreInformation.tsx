@@ -13,7 +13,7 @@ interface Props {
 
 function UploadLabel({ label, tooltip }: { label: string; tooltip: string }) {
   return (
-    <p className="mb-2 flex items-center gap-1 text-xs font-semibold text-chart-2">
+    <p className="mb-2 flex items-center gap-1 text-sm font-semibold text-foreground">
       {label}
       <span title={tooltip} className="text-muted-foreground cursor-help">
         <Info size={12} />
@@ -89,7 +89,7 @@ export default function StoreInformation({ control }: Props) {
           name="store.logo_url"
           control={control}
           render={({ field }) => (
-            <div className="flex flex-col items-center text-center">
+            <div className="flex flex-col items-start">
               <UploadLabel label={t.onboarding.storeLogo} tooltip={t.onboarding.storeLogoTip} />
               <UploadImage
                 field={field}
@@ -103,7 +103,7 @@ export default function StoreInformation({ control }: Props) {
           name="store.banner_url"
           control={control}
           render={({ field }) => (
-            <div className="flex flex-col items-center text-center">
+            <div className="flex flex-col items-start">
               <UploadLabel label={t.onboarding.storeBanner} tooltip={t.onboarding.storeBannerTip} />
               <UploadImage
                 field={field}

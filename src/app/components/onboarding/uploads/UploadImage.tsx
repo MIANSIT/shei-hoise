@@ -96,13 +96,14 @@ export default function UploadImage<T extends FieldValues>({
     <>
       <Upload
         listType="picture-card"
+        className="[&_.ant-upload-select]:rounded-2xl! [&_.ant-upload-select]:border-chart-2/40! [&_.ant-upload-select]:bg-chart-2/5! [&_.ant-upload-select:hover]:border-chart-2! [&_.ant-upload-select:hover]:bg-chart-2/10! [&_.ant-upload-list-item-container]:rounded-2xl"
         fileList={fileList}
         beforeUpload={handleBeforeUpload}
         onRemove={handleRemove}
         onPreview={handlePreview}
       >
         <div>
-          <PlusOutlined className="text-primary! text-xl" />
+          <PlusOutlined className="text-chart-2! text-xl" />
           <div style={{ marginTop: 8 }}>{label}</div>
         </div>
       </Upload>
