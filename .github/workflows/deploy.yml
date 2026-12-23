@@ -156,6 +156,8 @@ jobs:
 
           COMPOSE_FILES="-f docker/docker-compose.yml"
           [ "$USE_PROXY" = "true" ] && COMPOSE_FILES="$COMPOSE_FILES -f docker/docker-compose.proxy.yml"
+          # Shops on their own domain (docker/ENTERPRISE_SITES.md).
+          COMPOSE_FILES="$COMPOSE_FILES -f docker/docker-compose.enterprise.yml"
           COMPOSE="docker compose $COMPOSE_FILES --env-file docker/.env.prod"
 
           # fetch + reset instead of `git pull`: the box only mirrors main and
@@ -191,6 +193,26 @@ jobs:
             fi
             sleep 2
           done
+
+          # Shops on their own domain (docker/docker-compose.enterprise.yml).
+          # Same image as app, so it goes out with it: the storefront code is
+          # shared. Started only once it has been started by hand the first
+          # time (see docker/ENTERPRISE_SITES.md), so this step never brings
+          # up something nobody set up.
+          if [ -n "$(docker ps -aq -f name=^shei-hoise-enterprise$)" ]; then
+            echo "==> Restarting enterprise on the new image"
+            $COMPOSE up -d --no-build enterprise
+            attempt=0
+            until [ "$(docker inspect -f '{{.State.Health.Status}}' shei-hoise-enterprise 2>/dev/null)" = "healthy" ]; do
+              attempt=$((attempt+1))
+              if [ "$attempt" -ge 30 ]; then
+                echo "✗ enterprise did not become healthy within 60 seconds"
+                docker logs shei-hoise-enterprise 2>&1 | tail -50
+                exit 1
+              fi
+              sleep 2
+            done
+          fi
 
           echo "==> Reclaiming disk from old images"
           docker image prune -af --filter "until=168h" || true

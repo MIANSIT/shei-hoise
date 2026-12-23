@@ -21,6 +21,7 @@ import { getStoreWhatsApp } from "@/lib/queries/stores/getStoreWhatsApp";
 import { AnnouncementBar } from "@/app/components/common/AnnouncementBar";
 import { PayReminder } from "@/app/components/storefront/payment/PayReminder";
 import { safeJsonLd } from "@/lib/utils/safeJsonLd";
+import { storeUrl } from "@/lib/utils/storeUrl";
 
 const baseUrl =
   process.env.NEXT_PUBLIC_SITE_URL ||
@@ -38,7 +39,7 @@ export async function generateMetadata({
     return { title: "Store Not Found" };
   }
 
-  const storeUrl = `${baseUrl}/${store_slug}`;
+  const storeHomeUrl = await storeUrl(store_slug);
 
   // An offline store (taken down by admin, or subscription lapsed past grace)
   // renders the "temporarily unavailable" page with 200 OK — keep it out of
@@ -73,7 +74,7 @@ export async function generateMetadata({
     openGraph: {
       title,
       description,
-      url: storeUrl,
+      url: storeHomeUrl,
       siteName: store.store_name,
       images: store.banner_url
         ? [{ url: store.banner_url, alt: store.store_name }]
@@ -143,14 +144,14 @@ export default async function StoreLayout({
   // Organization structured data — tells Google this store is a distinct,
   // named seller (not just a page on Shei Hoise) so it can surface the store
   // itself for brand and category searches.
-  const storeUrl = `${baseUrl}/${store_slug}`;
+  const storeHomeUrl = await storeUrl(store_slug);
   const sameAs = socialLinks.map((link) => link.url);
 
   const storeJsonLd = {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: storeData.store_name,
-    url: storeUrl,
+    url: storeHomeUrl,
     logo: storeData.logo_url ?? undefined,
     image: storeData.banner_url ?? storeData.logo_url ?? undefined,
     description: storeData.seo_description ?? storeData.short_description ?? storeData.description ?? undefined,
