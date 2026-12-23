@@ -3,7 +3,7 @@ import HeroSection from "@/app/components/landing/HeroSection";
 import FeaturesSection from "@/app/components/landing/FeaturesSection";
 import StatsSection from "@/app/components/landing/StatsSection";
 import HowItWorksSection from "@/app/components/landing/HowItWorksSection";
-// import PricingSection from "@/app/components/landing/PricingSection";
+import PricingSection from "@/app/components/landing/PricingSection";
 import CTASection from "@/app/components/landing/CTASection";
 import { FaqSection } from "@/app/components/landing/FaqSection";
 import { getPublishedFaqs } from "@/lib/queries/faqs/getPublishedFaqs";
@@ -54,7 +54,7 @@ export default async function LandingPage() {
             is the next question they ask. */}
         <StatsSection />
         <HowItWorksSection />
-        {/* <PricingSection />   */}
+        <PricingSection />
         {/* <StoresSection /> */}
         <FaqSection faqs={faqs} />
         <CTASection />

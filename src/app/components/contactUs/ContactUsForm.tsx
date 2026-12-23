@@ -16,7 +16,12 @@ interface ContactUSFormProps {
   title?: string;
   subtitle?: string;
   buttonText?: string;
+  /** "split" is the wide, left-aligned version for the Contact page; "stack" is the narrow one for dialogs. */
+  layout?: "stack" | "split";
 }
+
+const FIELD =
+  "h-12 rounded-xl border-transparent bg-muted/50 text-base focus-visible:border-chart-2 focus-visible:ring-chart-2/25";
 
 const blockedEmailKeywords = [
   "example",
@@ -48,7 +53,9 @@ export default function ContactUSForm({
   title = "Request a Demo",
   subtitle = "Fill out the form below and we will get back to you shortly.",
   buttonText = "Request Demo",
+  layout = "stack",
 }: ContactUSFormProps) {
+  const split = layout === "split";
   const [form, setForm] = useState<ContactUSPayload>({
     full_name: "",
     email: "",
@@ -114,20 +121,36 @@ export default function ContactUSForm({
   };
 
   return (
-    <div className="w-full max-w-lg mx-auto">
+    <div className={split ? "w-full" : "w-full max-w-lg mx-auto"}>
       <SuccessModal open={successOpen} onClose={() => setSuccessOpen(false)} />
 
-      <h2 className="text-xl sm:text-2xl font-bold text-center mb-4 sm:mb-6">
+      <h2
+        className={
+          split
+            ? "mb-2 text-3xl font-extrabold tracking-tight"
+            : "text-xl sm:text-2xl font-bold text-center mb-4 sm:mb-6"
+        }
+      >
         {title}
       </h2>
-      <p className="text-center text-gray-500 mb-6 sm:mb-8 text-sm sm:text-base">
+      <p
+        className={
+          split
+            ? "mb-8 text-muted-foreground"
+            : "text-center text-gray-500 mb-6 sm:mb-8 text-sm sm:text-base"
+        }
+      >
         {subtitle}
       </p>
 
-      <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5">
+      <form
+        onSubmit={handleSubmit}
+        className={split ? "grid gap-5 sm:grid-cols-2" : "space-y-4 sm:space-y-5"}
+      >
         <div>
-          <label className="block font-medium text-sm mb-1">Full Name</label>
+          <label className="block font-semibold text-sm mb-1.5">Full Name</label>
           <Input
+            className={FIELD}
             name="full_name"
             value={form.full_name}
             onChange={handleChange}
@@ -139,8 +162,9 @@ export default function ContactUSForm({
         </div>
 
         <div>
-          <label className="block font-medium text-sm mb-1">Email</label>
+          <label className="block font-semibold text-sm mb-1.5">Email</label>
           <Input
+            className={FIELD}
             type="email"
             name="email"
             value={form.email}
@@ -153,8 +177,9 @@ export default function ContactUSForm({
         </div>
 
         <div>
-          <label className="block font-medium text-sm mb-1">Phone Number</label>
+          <label className="block font-semibold text-sm mb-1.5">Phone Number</label>
           <Input
+            className={FIELD}
             type="tel"
             name="phone_number"
             value={form.phone_number}
@@ -182,8 +207,9 @@ export default function ContactUSForm({
         </div>
 
         <div>
-          <label className="block font-medium text-sm mb-1">Company Name</label>
+          <label className="block font-semibold text-sm mb-1.5">Company Name</label>
           <Input
+            className={FIELD}
             name="company_name"
             value={form.company_name}
             onChange={handleChange}
@@ -194,9 +220,10 @@ export default function ContactUSForm({
           )}
         </div>
 
-        <div>
-          <label className="block font-medium text-sm mb-1">Message</label>
+        <div className="sm:col-span-2">
+          <label className="block font-semibold text-sm mb-1.5">Message</label>
           <Textarea
+            className="min-h-32 rounded-xl border-transparent bg-muted/50 text-base focus-visible:border-chart-2 focus-visible:ring-chart-2/25"
             name="message"
             value={form.message}
             onChange={handleChange}
@@ -207,7 +234,7 @@ export default function ContactUSForm({
         <Button
           type="submit"
           disabled={loading}
-          className="w-full h-12"
+          className="w-full h-12 rounded-xl text-base sm:col-span-2"
           variant="greenish"
         >
           {loading ? "Submitting..." : buttonText}

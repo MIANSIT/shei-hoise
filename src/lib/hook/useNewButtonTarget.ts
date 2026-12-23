@@ -2,6 +2,7 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 import { usePermissions } from "@/lib/context/PermissionsContext";
+import { useIsEssentialsPlan } from "@/lib/context/EssentialsPlanContext";
 import { useTranslation } from "@/lib/hook/useTranslation";
 
 export type NewButtonTarget = "order" | "quick-sale";
@@ -36,7 +37,8 @@ export function useNewButtonTarget() {
   const t = useTranslation();
   const { can, isOwner } = usePermissions();
   const canOrder = isOwner || can("orders.add");
-  const canQuickSale = isOwner || can("pos.view");
+  const isEssentials = useIsEssentialsPlan();
+  const canQuickSale = !isEssentials && (isOwner || can("pos.view"));
 
   const saved = useSyncExternalStore(subscribe, readSaved, (): NewButtonTarget => "order");
 

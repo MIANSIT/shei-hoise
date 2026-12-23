@@ -16,7 +16,7 @@ export default function DesktopHeader() {
 
   return (
     <>
-      <header className='hidden md:flex fixed top-0 left-0 w-full h-16 items-center justify-between px-8 z-50 bg-transparent backdrop-blur-md'>
+      <header className='hidden md:flex fixed top-0 left-0 w-full h-16 items-center justify-between px-8 z-50 border-b border-border/40 bg-background/70 backdrop-blur-xl'>
         {/* Left */}
         <div className='flex items-center gap-8'>
           <LogoTitle showTitle={false} />

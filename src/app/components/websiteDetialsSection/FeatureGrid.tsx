@@ -18,9 +18,9 @@ const FeatureGrid: React.FC<FeatureGridProps> = ({
     <section className="mb-16">
       {(title || description) && (
         <div className="text-center mb-12">
-          {title && <h2 className="text-3xl font-bold  mb-4">{title}</h2>}
+          {title && <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight mb-4">{title}</h2>}
           {description && (
-            <p className="text-xl  max-w-2xl mx-auto">{description}</p>
+            <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto">{description}</p>
           )}
         </div>
       )}

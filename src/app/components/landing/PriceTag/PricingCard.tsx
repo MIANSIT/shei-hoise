@@ -1,184 +1,107 @@
 "use client";
 
+import Link from "next/link";
 import { m } from "framer-motion";
-import { Button } from "@/components/ui/button";
-import { ArrowRight, CheckCircle, Gift } from "lucide-react";
-import PriceTag from "@/app/components/landing/PriceTag/PriceTag";
+import { CheckCircle } from "lucide-react";
+import { PlanPoints } from "@/app/components/common/PlanPoints";
 import { useTranslation } from "@/lib/hook/useTranslation";
+import { useLocalNum } from "@/lib/hook/useLocalNum";
+import { parseFeatures, parseLimits, type PublicPlan } from "@/lib/queries/subscription/getPublicPlans";
+import { isFreePlan } from "@/lib/utils/billingCycle";
+import { getPlanCopy } from "@/lib/utils/planCopy";
 
 interface PricingCardProps {
-  name: string;
-  description: string;
-  features: string[];
-  originalPrice: number;
-  discountedPrice: number;
-  months: number;
-  highlighted?: boolean;
-  badge?: string | null;
-  trialDays?: number;
-  currency?: string;
+  plan: PublicPlan;
+  yearly: boolean;
+  currency: string;
 }
 
-export default function PricingCard({
-  name,
-  description,
-  features,
-  originalPrice,
-  discountedPrice,
-  months,
-  highlighted,
-  badge,
-  trialDays = 0,
-  currency = "৳",
-}: PricingCardProps) {
+/** One plan on the landing page. Every plan starts at sign-up; Pro is then bought from the dashboard. */
+export default function PricingCard({ plan, yearly, currency }: PricingCardProps) {
   const t = useTranslation();
-  const badgeColor =
-    badge === "Best Value"
-      ? "bg-green-500"
-      : badge === "Most Popular"
-        ? "bg-chart-3"
-        : "bg-chart-3";
-
-  const hasTrialBtn = trialDays > 0;
+  const n = useLocalNum();
+  const copy = getPlanCopy(plan.slug, t);
+  const isFree = isFreePlan(plan);
+  const highlighted = plan.is_featured;
+  const showYearly = yearly && plan.price_yearly > 0;
+  const price = showYearly ? plan.price_yearly : plan.price_monthly;
+  const savePercent = showYearly ? Math.round((1 - plan.price_yearly / (plan.price_monthly * 12)) * 100) : 0;
+  const muted = highlighted ? "text-white/85" : "text-muted-foreground";
+  const features = copy ? [] : [...parseFeatures(plan.features), ...parseLimits(plan.limits)];
 
   return (
     <m.div
       initial={{ opacity: 0, y: 40 }}
       whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true }}
       transition={{ duration: 0.6 }}
-      whileHover={{ scale: 1.02 }}
-      className={`relative rounded-2xl p-6 md:p-8 ${
-        highlighted
-          ? "bg-chart-2 text-white shadow-2xl border-0"
-          : "bg-card border shadow-lg"
+      className={`relative flex flex-col gap-5 rounded-2xl p-6 sm:p-8 ${
+        highlighted ? "bg-emerald-700 text-white shadow-2xl" : "border border-border bg-card shadow-sm"
       }`}
     >
-      {badge && (
-        <div className="absolute -top-3 md:-top-4 left-1/2 transform -translate-x-1/2">
-          <span
-            className={`${badgeColor} text-white px-3 md:px-4 py-1 rounded-full text-xs md:text-sm font-medium whitespace-nowrap`}
-          >
-            {badge}
-          </span>
-        </div>
-      )}
-
-      <h3
-        className={`text-xl md:text-2xl font-bold mb-2 ${
-          highlighted ? "text-white" : ""
-        }`}
-      >
-        {name}
-      </h3>
-      <p
-        className={`mb-4 md:mb-6 text-sm md:text-base ${
-          highlighted ? "text-white/80" : "text-muted-foreground"
-        }`}
-      >
-        {description}
-      </p>
-
-      <PriceTag
-        originalPrice={originalPrice}
-        discountedPrice={discountedPrice}
-        months={months}
-        highlighted={highlighted}
-        currency={currency}
-      />
-
-      {/* Free Trial Banner — only shown when trial_days > 0 */}
-      {trialDays > 0 && (
-        <m.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          whileInView={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.4, delay: 0.2 }}
-          className={`flex items-center gap-3 px-4 py-3 rounded-xl mb-5 md:mb-6 ${
-            highlighted
-              ? "bg-white/15 border border-white/25"
-              : "bg-emerald-50 border border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-800"
-          }`}
-        >
-          <div
-            className={`flex items-center justify-center w-8 h-8 rounded-full shrink-0 ${
-              highlighted ? "bg-white/25" : "bg-emerald-100 dark:bg-emerald-900"
-            }`}
-          >
-            <Gift
-              className={`w-4 h-4 ${
-                highlighted
-                  ? "text-white"
-                  : "text-emerald-600 dark:text-emerald-400"
-              }`}
-            />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p
-              className={`text-sm font-bold leading-none mb-1 ${
-                highlighted
-                  ? "text-white"
-                  : "text-emerald-700 dark:text-emerald-300"
-              }`}
-            >
-              {trialDays} days FREE
-            </p>
-            <p
-              className={`text-xs leading-none ${
-                highlighted
-                  ? "text-white/65"
-                  : "text-emerald-600/80 dark:text-emerald-500"
-              }`}
-            >
-              then your plan starts · cancel anytime
-            </p>
-          </div>
-          <ArrowRight
-            className={`w-4 h-4 shrink-0 ${
-              highlighted ? "text-white/60" : "text-emerald-400"
-            }`}
-          />
-        </m.div>
-      )}
-
-      {features.length > 0 && (
-        <ul className="space-y-2 md:space-y-3 mb-6 md:mb-8">
-          {features.map((feature) => (
-            <li key={feature} className="flex items-start gap-2 md:gap-3">
-              <CheckCircle
-                className={`w-4 h-4 md:w-5 md:h-5 mt-0.5 shrink-0 ${
-                  highlighted ? "text-white" : "text-chart-2"
-                }`}
-              />
-              <span
-                className={`text-sm md:text-base ${
-                  highlighted ? "text-white/90" : ""
-                }`}
-              >
-                {feature}
-              </span>
-            </li>
-          ))}
-        </ul>
+      {highlighted && (
+        <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-foreground px-4 py-1 text-xs font-semibold text-background">
+          {t.landing.mostPopular}
+        </span>
       )}
 
       <div>
-        <Button
-          className={`w-full ${
-            highlighted
-              ? "bg-white text-chart-2 hover:bg-white/90"
-              : "bg-chart-2 hover:bg-chart-2/90 text-white"
+        <h3 className="text-xl font-bold">{plan.name}</h3>
+        <p className={`mt-1 text-sm ${muted}`}>{copy?.tagline ?? plan.description}</p>
+      </div>
+
+      <div>
+        <p className="flex flex-wrap items-baseline gap-x-2">
+          <span className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+            {currency}{n(price.toLocaleString("en-BD"))}
+          </span>
+          <span className={`text-sm ${muted}`}>
+            {isFree ? t.admin.subFreeForever : showYearly ? t.plans.perYear : t.plans.perMonth}
+          </span>
+        </p>
+        {savePercent > 0 && (
+          <p className={`mt-1 text-sm font-medium ${highlighted ? "text-white" : "text-emerald-600"}`}>
+            {n(t.plans.saveAmount.replace("{percent}", String(savePercent)))}
+          </p>
+        )}
+      </div>
+
+      <div className="flex-1">
+        {copy ? (
+          <PlanPoints points={copy.points} inverted={highlighted} summary={copy.includes} />
+        ) : (
+          <ul className="space-y-2.5 text-left text-sm">
+            {features.map((feature) => (
+              <li key={feature} className="flex items-start gap-2.5">
+                <CheckCircle
+                  className={`mt-0.5 h-4 w-4 shrink-0 ${highlighted ? "text-white" : "text-emerald-500"}`}
+                  aria-hidden="true"
+                />
+                <span className={highlighted ? "text-white" : "text-foreground"}>{feature}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <Link
+          href={isFree ? "/onboarding" : `/onboarding?plan=${plan.id}&cycle=${showYearly ? "yearly" : "monthly"}`}
+          className={`inline-flex w-full items-center justify-center rounded-xl py-3 text-sm font-semibold transition-opacity hover:opacity-90 ${
+            highlighted ? "bg-white text-emerald-800" : "bg-emerald-700 text-white"
           }`}
-          size="lg"
         >
-          {hasTrialBtn ? t.landing.startFreeTrial : "Get Started"}
-        </Button>
-        {hasTrialBtn && (
-          <p
-            className={`text-center text-xs mt-2 ${
-              highlighted ? "text-white/55" : "text-muted-foreground"
+          {isFree ? t.plans.startFree : t.plans.startPaid.replace("{plan}", plan.name)}
+        </Link>
+        {!isFree && (
+          <Link
+            href="/onboarding"
+            className={`block text-center text-sm font-medium underline underline-offset-4 hover:opacity-80 ${
+              highlighted ? "text-white" : "text-emerald-700"
             }`}
           >
-            {t.landing.noPayment}
-          </p>
+            {t.plans.tryFreeFirst}
+          </Link>
         )}
       </div>
     </m.div>

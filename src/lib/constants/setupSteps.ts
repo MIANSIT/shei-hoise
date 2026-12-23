@@ -7,16 +7,24 @@ type Translations = ReturnType<typeof useTranslation>;
 // CompleteSetupWizard.tsx) and the dashboard banner that nudges toward it
 // (src/app/components/admin/common/SetupChecklistBanner.tsx), so the two
 // never drift out of sync on what the steps are or what they're called.
+// Required steps come first; the rest are optional and can be done later.
 export const SETUP_STEP_IDS = [
   "identity",
+  "shipping",
   "description",
   "settings",
   "social",
-  "shipping",
   "policies",
 ] as const;
 
 export type SetupStepId = (typeof SETUP_STEP_IDS)[number];
+
+/** The only steps a new shop must finish: its name and link, and the delivery charge orders use. */
+export const REQUIRED_SETUP_STEP_IDS: readonly SetupStepId[] = ["identity", "shipping"];
+
+export function isRequiredSetupStep(id: SetupStepId): boolean {
+  return REQUIRED_SETUP_STEP_IDS.includes(id);
+}
 
 export function getSetupStepTitle(t: Translations, id: SetupStepId): string {
   switch (id) {

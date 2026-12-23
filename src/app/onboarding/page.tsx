@@ -15,6 +15,23 @@ import Footer from "@/app/components/common/Footer";
 import { DomainErrorCode } from "@/lib/errors/domainErrors";
 import { useTranslation } from "@/lib/hook/useTranslation";
 import { supabase } from "@/lib/supabase";
+import { isPlanBillingCycle } from "@/lib/utils/billingCycle";
+
+const PLAN_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Where a new owner goes first: the checkout for the paid plan they clicked on the landing page
+ * (`?plan=<id>&cycle=<cycle>`), or the shop setup when they chose Free. Read at submit time from the address bar.
+ * The shop is already on Free, so skipping the checkout loses nothing.
+ */
+function getFirstDestination(): string {
+  const params = new URLSearchParams(window.location.search);
+  const planId = params.get("plan");
+  if (!planId || !PLAN_ID_PATTERN.test(planId)) return "/dashboard/complete-setup";
+  const cycleParam = params.get("cycle");
+  const cycle = isPlanBillingCycle(cycleParam) ? cycleParam : "monthly";
+  return `/dashboard/subscription/checkout?plan=${planId}&cycle=${cycle}&welcome=1`;
+}
 
 export default function StoreCreatePage() {
   const [loading, setLoading] = useState(false);
@@ -51,7 +68,7 @@ export default function StoreCreatePage() {
 
       setCreatedStore({
         name: payload.store.store_name ?? "",
-        destination: signInError ? "/admin-login" : "/dashboard/complete-setup",
+        destination: signInError ? "/admin-login" : getFirstDestination(),
       });
     } catch (err: unknown) {
       console.error(err);
@@ -81,7 +98,8 @@ export default function StoreCreatePage() {
       <main className="relative flex-1 overflow-y-auto bg-linear-to-b from-chart-2/4 via-background to-background">
         {/* Decorative fintech gradient wash */}
         <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div className="absolute -top-24 -left-24 h-72 w-72 rounded-full bg-chart-2/10 blur-3xl" />
+          <div className="absolute -top-40 left-1/2 h-96 w-3xl -translate-x-1/2 rounded-full bg-chart-2/15 blur-3xl" />
+          <div className="absolute inset-0 bg-[linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] bg-size-[48px_48px] opacity-30 mask-[radial-gradient(ellipse_at_top,black,transparent_65%)]" />
           <div className="absolute -bottom-24 -right-24 h-72 w-72 rounded-full bg-badge/10 blur-3xl" />
         </div>
 

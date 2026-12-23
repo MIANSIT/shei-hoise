@@ -31,20 +31,17 @@ counter animates only its numeric part so `+`, `k` and Bengali numerals survive.
 
 ## Verified metrics
 
-Measured on the live database **17 August 2026**:
+Measured on the live database **21 December 2026**:
 
 | Figure | Verified value |
 |---|---|
-| Stores | 13 |
-| Products | 250 |
-| Orders | 1,711 |
-| Auth users | 118 |
+| Stores opened | 18 |
+| Products | 1,019 |
+| Orders | 9,313 |
 
-The landing page currently claims **`10k+` orders** (`landing.stat2Value`),
-roughly 6× the measured figure. **Do not repeat that number in new copy, ads,
-decks or outreach** until someone reconciles it — an inflated claim on a page
-you are buying traffic to is a trust problem you cannot buy back. Quote a
-measured figure or none.
+The landing page quotes these rounded down (`landing.stat1Value`,
+`stat2Value`, `statProductsValue`) with the month in `landing.statsAsOf`.
+Update the figures and the month together, and never round up.
 
 When quoting scale, say when it was measured. If a task needs a current number,
 count it rather than reusing one from a doc.
@@ -74,3 +71,16 @@ actually arrive. Second is **profit visibility** (TP price + expenses + COD
 reconciliation produce a real net figure). The storefront gets attention; the
 operations keep merchants paying. Lead with the money they are losing, not with
 the feature list, and never with price.
+
+## The three plans
+
+Free, Pro and Enterprise. Their text is in the `plans` group of
+`translations.ts`, picked by plan slug in `src/lib/utils/planCopy.ts`.
+
+- Every selling point is a pair: **the problem the owner has**, then **how the
+  plan solves it**. Not a bare feature name.
+- Only claim what the plan's flags and limits really include. The text does not
+  follow the admin panel by itself, so change both together.
+- Enterprise shows "Custom price" and a WhatsApp button, never a number. It is the
+  plan with "Price set per store" on in the admin panel (`isCustomPriced`); its
+  text is `EnterprisePlanCard`, not the plan's description.

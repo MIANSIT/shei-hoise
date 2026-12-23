@@ -5,6 +5,7 @@ import { useTranslation } from "@/lib/hook/useTranslation";
 import { useLanguageStore } from "@/lib/store/languageStore";
 import type { Faq } from "@/lib/types/faq";
 import { safeJsonLd } from "@/lib/utils/safeJsonLd";
+import { SectionEyebrow } from "./SectionEyebrow";
 
 interface FaqSectionProps {
   faqs: readonly Faq[];
@@ -38,13 +39,14 @@ export function FaqSection({ faqs }: FaqSectionProps) {
   };
 
   return (
-    <section className="py-8 md:py-10 px-6">
+    <section className="py-14 md:py-20 px-4 md:px-8">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(faqJsonLd) }}
       />
-      <div className="container mx-auto text-center mb-5 md:mb-6">
-        <h2 className="text-2xl md:text-3xl font-bold mb-2">{t.landing.faqTitle}</h2>
+      <div className="container mx-auto text-center mb-8 md:mb-10">
+        <SectionEyebrow>{t.landing.faqEyebrow}</SectionEyebrow>
+        <h2 className="text-3xl md:text-5xl font-extrabold tracking-tight mb-3">{t.landing.faqTitle}</h2>
         <p className="text-base md:text-lg text-muted-foreground max-w-2xl mx-auto">
           {t.landing.faqSubtitle}
         </p>
@@ -52,13 +54,13 @@ export function FaqSection({ faqs }: FaqSectionProps) {
 
       {/* Two independent stacks (not one grid), so opening an answer only
           moves the boxes below it in its own column. On a phone they stack. */}
-      <div className="mx-auto grid max-w-5xl grid-cols-1 items-start gap-x-4 gap-y-2 md:grid-cols-2">
+      <div className="mx-auto grid max-w-[76rem] grid-cols-1 items-start gap-x-4 gap-y-3 md:grid-cols-2">
         {[firstColumn, secondColumn].map((column, index) => (
-          <div key={index} className="space-y-2">
+          <div key={index} className="space-y-3">
             {column.map((faq) => (
               <details
                 key={faq.id}
-                className="group rounded-xl border border-border bg-card px-4 py-3 shadow-sm"
+                className="group rounded-2xl border border-border/70 bg-card px-5 py-4 transition-colors hover:border-chart-2/40 open:border-chart-2/40 open:shadow-md open:shadow-chart-2/5"
               >
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-left [&::-webkit-details-marker]:hidden">
                   <h3 className="text-sm md:text-base font-semibold">

@@ -13,6 +13,7 @@ import {
 } from "@/lib/queries/stores/getStoreBySlugWithLogo";
 import { useTranslation } from "@/lib/hook/useTranslation";
 import { usePermissions } from "@/lib/context/PermissionsContext";
+import { useIsEssentialsPlan } from "@/lib/context/EssentialsPlanContext";
 import { useLogout } from "@/lib/hook/useLogout";
 import {
   getStoreSubscription,
@@ -25,6 +26,7 @@ export default function SidebarProfile() {
   const notify = useSheiNotification();
   const t = useTranslation();
   const { access, isOwner } = usePermissions();
+  const isEssentials = useIsEssentialsPlan();
   const { logout: handleLogout, loading: logoutLoading } = useLogout();
   const [store, setStore] = useState<StoreWithLogo | null>(null);
   const [storeLoading, setStoreLoading] = useState(false);
@@ -98,13 +100,13 @@ export default function SidebarProfile() {
           onClick: () => router.push("/dashboard/subscription"),
           className: "!py-2",
         },
-        {
+        ...(isEssentials ? [] : [{
           key: "store-management",
           icon: <Store className="w-4 h-4" />,
           label: <span className="text-sm font-medium">{t.admin.storeManagement}</span>,
           onClick: () => router.push("/dashboard/store-management"),
           className: "!py-2",
-        },
+        }]),
       ]
     : [];
 

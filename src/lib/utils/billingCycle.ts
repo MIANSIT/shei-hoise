@@ -40,6 +40,14 @@ export function planPriceForCycle(plan: PlanPrices, cycle: PlanBillingCycle): nu
 }
 
 /**
+ * A plan that costs nothing on every cycle: it starts without a checkout and never expires.
+ * @returns true when no billing cycle has a price
+ */
+export function isFreePlan(plan: PlanPrices): boolean {
+  return PLAN_BILLING_CYCLES.every((cycle) => planPriceForCycle(plan, cycle) === 0);
+}
+
+/**
  * End of the billing period that starts at `start`.
  * @returns a new Date `CYCLE_MONTHS[cycle]` months after `start`
  */

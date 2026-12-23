@@ -19,6 +19,7 @@ import type { CustomerHistoryEntry } from "@/lib/types/orders/customerHistory";
 import { getCustomerPaymentsSummaryByOrderIds } from "@/lib/queries/customers/getCustomerPaymentsSummaryByOrderIds";
 import { OrderStatus, PaymentStatus } from "@/lib/types/enums";
 import { usePermissions } from "@/lib/context/PermissionsContext";
+import { useIsEssentialsPlan } from "@/lib/context/EssentialsPlanContext";
 import { useLocalNum } from "@/lib/hook/useLocalNum";
 import { useBranches } from "@/lib/context/BranchContext";
 import type { GetStoreOrdersOptions } from "@/lib/queries/orders/getStoreOrders";
@@ -42,6 +43,7 @@ const MainOrders: React.FC = () => {
   const t = useTranslation();
   const n = useLocalNum();
   const { can } = usePermissions();
+  const isEssentials = useIsEssentialsPlan();
   const { user, loading: userLoading } = useCurrentUser();
 
   const [search, setSearch] = useUrlSync<string>("search", "", undefined, 500);
@@ -431,7 +433,7 @@ const MainOrders: React.FC = () => {
               </Button>
             </Link>
           )}
-          {can("pos.add") && (
+          {can("pos.add") && !isEssentials && (
             <Link href="/dashboard/orders/quick-sale">
               <Button icon={<Zap size={15} />}>{t.admin.menuQuickSale}</Button>
             </Link>

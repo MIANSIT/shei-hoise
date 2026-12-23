@@ -2,6 +2,7 @@
 
 import { useTranslation } from "@/lib/hook/useTranslation";
 import { useGsapScope } from "@/lib/gsap/useGsapScope";
+import { SectionEyebrow } from "./SectionEyebrow";
 
 export default function HowItWorksSection() {
   const t = useTranslation();
@@ -76,10 +77,11 @@ export default function HowItWorksSection() {
   return (
     <section
       ref={scope as React.RefObject<HTMLElement>}
-      className="py-16 md:py-20 px-6"
+      className="py-14 md:py-20 px-4 md:px-8"
     >
-      <div className="container mx-auto text-center mb-12 md:mb-16">
-        <h2 data-reveal className="text-3xl md:text-4xl font-bold mb-4">
+      <div className="container mx-auto text-center mb-10 md:mb-12">
+        <SectionEyebrow reveal>{t.landing.howEyebrow}</SectionEyebrow>
+        <h2 data-reveal className="text-3xl md:text-5xl font-extrabold tracking-tight mb-4">
           {t.landing.howTitle}
         </h2>
         <p
@@ -90,26 +92,27 @@ export default function HowItWorksSection() {
         </p>
       </div>
 
-      <div data-steps-grid className="relative max-w-4xl mx-auto">
+      <div data-steps-grid className="relative max-w-7xl mx-auto">
         {/* The line the sequence is drawn along. Desktop only: stacked on
             mobile the three steps are already visibly ordered, and a
             horizontal rule behind them would just be noise. */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute left-[16.6%] right-[16.6%] top-8 hidden h-0.5 bg-chart-2/30 md:block"
+          className="pointer-events-none absolute left-[16.6%] right-[16.6%] top-16 hidden h-0.5 bg-chart-2/30 md:block"
         >
           <div data-step-line className="h-full w-full bg-chart-2" />
         </div>
 
         <div className="relative grid gap-8 md:grid-cols-3">
         {steps.map((step, index) => (
-          <div key={step.title} data-step-card className="text-center">
+          <div key={step.title} data-step-card className="relative overflow-hidden rounded-3xl border border-border/70 bg-linear-to-b from-card to-muted/30 p-8 text-center">
+            <span aria-hidden="true" className="pointer-events-none absolute -top-3 right-5 text-7xl font-black leading-none text-chart-2/10">{index + 1}</span>
             {/* The emoji replaces the step number visually, so the ordinal
                 moves to screen-reader-only text — the sequence still has to be
                 announced, and an emoji alone does not convey "first". The
                 solid green fill is gone too: a multicolour glyph on a solid
                 brand colour muddies both. */}
-            <div className="relative z-1 mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full border border-chart-2/25 bg-card text-3xl leading-none shadow-sm ring-4 ring-chart-2/10">
+            <div className="relative z-1 mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-chart-2/25 bg-card text-3xl leading-none shadow-md ring-8 ring-chart-2/10">
               <span className="sr-only">
                 {t.landing.stepCounterLabel} {index + 1}:
               </span>
