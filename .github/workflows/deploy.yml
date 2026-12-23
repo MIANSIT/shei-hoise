@@ -156,9 +156,10 @@ jobs:
 
           COMPOSE_FILES="-f docker/docker-compose.yml"
           [ "$USE_PROXY" = "true" ] && COMPOSE_FILES="$COMPOSE_FILES -f docker/docker-compose.proxy.yml"
-          # Shops on their own domain (docker/ENTERPRISE_SITES.md).
-          COMPOSE_FILES="$COMPOSE_FILES -f docker/docker-compose.enterprise.yml"
           COMPOSE="docker compose $COMPOSE_FILES --env-file docker/.env.prod"
+          # The enterprise overlay is used only for the enterprise step below, so
+          # a problem in it can never stop `app` from deploying.
+          COMPOSE_ENTERPRISE="docker compose $COMPOSE_FILES -f docker/docker-compose.enterprise.yml --env-file docker/.env.prod"
 
           # fetch + reset instead of `git pull`: the box only mirrors main and
           # never carries its own commits, and a pull fails with "divergent
@@ -201,7 +202,7 @@ jobs:
           # up something nobody set up.
           if [ -n "$(docker ps -aq -f name=^shei-hoise-enterprise$)" ]; then
             echo "==> Restarting enterprise on the new image"
-            $COMPOSE up -d --no-build enterprise
+            $COMPOSE_ENTERPRISE up -d --no-build enterprise
             attempt=0
             until [ "$(docker inspect -f '{{.State.Health.Status}}' shei-hoise-enterprise 2>/dev/null)" = "healthy" ]; do
               attempt=$((attempt+1))

@@ -18,6 +18,8 @@ interface ContactUSFormProps {
   buttonText?: string;
   /** "split" is the wide, left-aligned version for the Contact page; "stack" is the narrow one for dialogs. */
   layout?: "stack" | "split";
+  /** Called when the visitor closes the "message sent" dialog, so a pop-up holding this form can close too. */
+  onSuccessClose?: () => void;
 }
 
 const FIELD =
@@ -54,6 +56,7 @@ export default function ContactUSForm({
   subtitle = "Fill out the form below and we will get back to you shortly.",
   buttonText = "Request Demo",
   layout = "stack",
+  onSuccessClose,
 }: ContactUSFormProps) {
   const split = layout === "split";
   const [form, setForm] = useState<ContactUSPayload>({
@@ -122,7 +125,13 @@ export default function ContactUSForm({
 
   return (
     <div className={split ? "w-full" : "w-full max-w-lg mx-auto"}>
-      <SuccessModal open={successOpen} onClose={() => setSuccessOpen(false)} />
+      <SuccessModal
+        open={successOpen}
+        onClose={() => {
+          setSuccessOpen(false);
+          onSuccessClose?.();
+        }}
+      />
 
       <h2
         className={

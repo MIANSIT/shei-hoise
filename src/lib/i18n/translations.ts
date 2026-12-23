@@ -131,6 +131,14 @@ export const translations = {
         notSetUp: "Own domains are not switched on for our server yet. Contact Shei Hoise support.",
       },
       wwwMissing: "www.{domain} does not point to us yet. Add the CNAME record for www so both addresses open your shop.",
+      help: {
+        title: "Prefer us to do it?",
+        body: "Message us on WhatsApp and we will walk you through it on a call, or check your records with you. Never send us the password of your domain account: a screen share or screenshots are enough.",
+        button: "Get help on WhatsApp",
+        connectedLink: "Questions about your domain? Message us on WhatsApp",
+        greeting: "Hello Shei Hoise, I need help connecting my own domain. Shop: {shop}. Domain: {domain}. Status: {status}",
+        noDomain: "not saved yet",
+      },
       afterConnect: "Once connected, visitors to sheihoise.com/{slug} are sent to your domain, and Google is told your domain is the main address. The first visit can take up to a minute while the secure (https) certificate is made.",
       errors: {
         not_in_plan: "Own domain is part of the Enterprise plan.",
@@ -776,8 +784,8 @@ export const translations = {
       yearly: "Yearly",
       save: "Save",
       saveAmount: "Save {percent}%",
-      perMonth: "a month",
-      perYear: "a year",
+      perMonth: "/month",
+      perYear: "/year",
       noPlans: "Our plans could not be loaded. Message us and we will send them to you.",
     },
     landing: {
@@ -4978,6 +4986,14 @@ export const translations = {
         notSetUp: "আমাদের সার্ভারে নিজের ডোমেইন এখনো চালু হয়নি। Shei Hoise সাপোর্টে যোগাযোগ করুন।",
       },
       wwwMissing: "www.{domain} এখনো আমাদের সার্ভারে আসছে না। www-এর CNAME রেকর্ড যোগ করুন, তাহলে দুটি ঠিকানাতেই দোকান খুলবে।",
+      help: {
+        title: "আমরা করে দেব?",
+        body: "হোয়াটসঅ্যাপে মেসেজ দিন, আমরা কলে ধাপে ধাপে দেখিয়ে দেব, অথবা আপনার সাথে রেকর্ডগুলো মিলিয়ে দেখব। ডোমেইন অ্যাকাউন্টের পাসওয়ার্ড কখনো আমাদের পাঠাবেন না: স্ক্রিন শেয়ার বা স্ক্রিনশটই যথেষ্ট।",
+        button: "হোয়াটসঅ্যাপে সাহায্য নিন",
+        connectedLink: "ডোমেইন নিয়ে প্রশ্ন আছে? হোয়াটসঅ্যাপে মেসেজ দিন",
+        greeting: "হ্যালো সেই হইছে, আমার নিজের ডোমেইন কানেক্ট করতে সাহায্য দরকার। দোকান: {shop}। ডোমেইন: {domain}। অবস্থা: {status}",
+        noDomain: "এখনো সেভ করা হয়নি",
+      },
       afterConnect: "কানেক্ট হলে sheihoise.com/{slug}-এ আসা ক্রেতাদের আপনার ডোমেইনে পাঠানো হবে, আর গুগলকে জানানো হবে আপনার ডোমেইনই মূল ঠিকানা। নিরাপদ (https) সার্টিফিকেট তৈরি হতে প্রথমবার খুলতে এক মিনিট পর্যন্ত লাগতে পারে।",
       errors: {
         not_in_plan: "নিজের ডোমেইন এন্টারপ্রাইজ প্ল্যানের অংশ।",
@@ -5615,8 +5631,8 @@ export const translations = {
       yearly: "বার্ষিক",
       save: "সাশ্রয়",
       saveAmount: "{percent}% সাশ্রয়",
-      perMonth: "প্রতি মাসে",
-      perYear: "প্রতি বছরে",
+      perMonth: "/মাস",
+      perYear: "/বছর",
       noPlans: "প্ল্যানগুলো দেখানো যাচ্ছে না। আমাদের মেসেজ দিন, আমরা পাঠিয়ে দেব।",
     },
     landing: {

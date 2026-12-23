@@ -28,8 +28,13 @@ export interface DomainIndex {
 const TTL_MS = 60_000;
 const EMPTY: DomainIndex = { bySlug: new Map(), byDomain: new Map() };
 
-let cached: { at: number; promise: Promise<DomainIndex> } | null = null;
+/** When the in-memory copy was last refreshed; null until the first load finishes. */
+let loadedAt: number | null = null;
 let lastGood: DomainIndex = EMPTY;
+/** The refresh running now, so concurrent requests share one. */
+let inFlight: Promise<DomainIndex> | null = null;
+/** An owner changed a domain while a refresh was running: that one may have read the old rows. */
+let rerun = false;
 
 async function isLive(domain: string, serverIp: string | null): Promise<boolean> {
   if (!serverIp) return false;
@@ -71,20 +76,42 @@ async function build(): Promise<DomainIndex> {
   return { bySlug, byDomain };
 }
 
-/** All shops with their own domain on a plan that includes it. */
-export function getDomainIndex(): Promise<DomainIndex> {
-  if (cached && Date.now() - cached.at < TTL_MS) return cached.promise;
-  const promise = build()
-    .then((index) => {
-      lastGood = index;
-      return index;
-    })
-    .catch(() => lastGood);
-  cached = { at: Date.now(), promise };
-  return promise;
+function refresh(): Promise<DomainIndex> {
+  if (!inFlight) {
+    inFlight = build()
+      .then((index) => {
+        lastGood = index;
+        return index;
+      })
+      .catch(() => lastGood)
+      .finally(() => {
+        loadedAt = Date.now();
+        inFlight = null;
+        if (rerun) {
+          rerun = false;
+          void refresh();
+        }
+      });
+  }
+  return inFlight;
 }
 
-/** Forget the cached copy in this process, after an owner saves or checks a domain. */
+/**
+ * All shops with their own domain on a plan that includes it.
+ *
+ * Only the very first call in a process waits for the database. After that it
+ * answers at once from memory and, when the copy is over a minute old, starts
+ * a refresh in the background: proxy.ts calls this on every storefront
+ * request, so a slow database or DNS answer must never hold a shopper up.
+ */
+export function getDomainIndex(): Promise<DomainIndex> {
+  if (loadedAt === null) return refresh();
+  if (Date.now() - loadedAt >= TTL_MS) void refresh();
+  return Promise.resolve(lastGood);
+}
+
+/** Refresh the in-memory copy in this process now, after an owner saves or checks a domain. */
 export function invalidateDomainIndex(): void {
-  cached = null;
+  if (inFlight) rerun = true;
+  else void refresh();
 }

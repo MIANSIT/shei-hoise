@@ -38,31 +38,43 @@ within a minute. Nothing has to be undone by hand.
 
 ## One-time setup on the VPS
 
-Do these in order, at a quiet time.
+Do these in order, at a quiet time. **`SERVER_PUBLIC_IP` comes last on
+purpose**: it is the switch. While it is unset, no domain is ever live, so
+nothing redirects away from sheihoise.com and Caddy approves no certificate.
+Set it before the enterprise container and Caddy are ready, and a shop whose
+DNS already points here would be redirected to a domain that cannot serve yet.
 
 1. **Apply the migration** `supabase/migrations/20261231400000_store_custom_domain.sql`
    (Studio SQL editor or psql, see the `db-migration` skill). The code reads
    the column in its own query and treats a missing column as "no domains",
    so deploying first does not break anything; it just does nothing.
-2. **Set `SERVER_PUBLIC_IP`** in `docker/.env.prod` to the server's public
-   IPv4 (today `165.99.219.4`; check with `dig +short sheihoise.com`).
-3. **Deploy** (push to `main`), so the app has the new code and the env value.
-   The deploy recreates `app`, which picks up `SERVER_PUBLIC_IP`.
-4. **Start the enterprise container** the first time by hand. After this,
+2. **Deploy** (merge to `main`). With `SERVER_PUBLIC_IP` unset, owners can
+   already save a domain and see the DNS guide; nothing goes live.
+3. **Start the enterprise container** the first time by hand. After this,
    every deploy restarts it:
    ```bash
    cd /root/shei-hoise
    C="docker compose -f docker/docker-compose.yml -f docker/docker-compose.proxy.yml -f docker/docker-compose.enterprise.yml --env-file docker/.env.prod"
    $C up -d --no-build enterprise
+   docker ps --format '{{.Names}} {{.Status}}' | grep enterprise   # wait for (healthy)
    ```
-5. **Recreate Caddy** so it loads the new Caddyfile (a few seconds without
+4. **Recreate Caddy** so it loads the new Caddyfile (a few seconds without
    HTTPS for every site). The Caddyfile is a single-file bind mount, and
    `git reset` replaces the file, so a `caddy reload` would still see the old
    one:
    ```bash
    $C up -d --no-build --force-recreate caddy
    docker logs --tail 30 shei-hoise-caddy
+   curl -sS -o /dev/null -w "%{http_code}\n" https://sheihoise.com/   # 200
    ```
+5. **Switch it on.** Set `SERVER_PUBLIC_IP` in `docker/.env.prod` to the
+   server's public IPv4 (today `165.99.219.4`; check with
+   `dig +short sheihoise.com`), then recreate both containers so they read it:
+   ```bash
+   $C up -d --no-build app enterprise
+   ```
+   To switch own domains off again at any time, empty the value and run the
+   same command: every shop goes back to sheihoise.com/<slug> within a minute.
 
 ## Adding a shop
 

@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { CheckCircle2, AlertTriangle, ExternalLink, Loader2, RefreshCw } from "lucide-react";
+import { CheckCircle2, AlertTriangle, ExternalLink, Loader2, MessageCircle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/lib/hook/useTranslation";
 import { useCurrentUser } from "@/lib/hook/useCurrentUser";
+import { CONTACT_INFO } from "@/lib/store/contact";
+import { buildWhatsAppUrl } from "@/lib/utils/whatsappLink";
 import { getCustomDomainState, removeCustomDomain, saveCustomDomain } from "@/lib/queries/customDomain/actions";
 import type { CustomDomainError, CustomDomainState, DomainStatus } from "@/lib/customDomain/types";
 import { DnsGuide } from "./DnsGuide";
@@ -115,6 +117,21 @@ export function CustomDomainSettings() {
   const connected = state.status === "connected";
   const changed = input.trim() !== (state.domain ?? "");
 
+  // Support sees the shop, the domain and what DNS says before they reply.
+  const statusForHelp = !state.domain
+    ? w.help.noDomain
+    : state.status
+      ? statusText(state.status, state, w)
+      : w.status.notSetUp;
+  const helpUrl = buildWhatsAppUrl({
+    phone: CONTACT_INFO.phone,
+    greeting: fill(w.help.greeting, {
+      shop: storeSlug ?? "",
+      domain: state.domain ?? w.help.noDomain,
+      status: statusForHelp,
+    }),
+  });
+
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">
       <div>
@@ -195,6 +212,33 @@ export function CustomDomainSettings() {
         <DnsGuide domain={state.domain} serverIp={state.serverIp} />
       ) : (
         <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{w.status.notSetUp}</p>
+      )}
+
+      {connected ? (
+        <a
+          href={helpUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground underline hover:text-foreground"
+        >
+          <MessageCircle className="h-4 w-4" aria-hidden="true" />
+          {w.help.connectedLink}
+        </a>
+      ) : (
+        <section className="rounded-xl border border-border bg-card p-5 space-y-3" aria-labelledby="domain-help-title">
+          <h2 id="domain-help-title" className="text-base font-semibold">{w.help.title}</h2>
+          <p className="text-sm text-muted-foreground">{w.help.body}</p>
+          <a
+            href={helpUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+          >
+            <MessageCircle className="h-4 w-4" aria-hidden="true" />
+            {w.help.button}
+          </a>
+          <p className="text-xs text-muted-foreground">{CONTACT_INFO.phone}</p>
+        </section>
       )}
 
       <p className="text-xs text-muted-foreground">{fill(w.afterConnect, { slug: storeSlug ?? "" })}</p>

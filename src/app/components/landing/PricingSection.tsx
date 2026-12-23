@@ -13,6 +13,18 @@ function getCurrencySymbol(code: string): string {
   return CURRENCY_ICONS[code.trim() as Currency] ?? code;
 }
 
+/**
+ * Columns follow the number of plans, so a fourth plan never wraps onto a row of its own:
+ * 1 plan is centred, 2 sit side by side, 3 fill the row, 4 use four columns on wide screens.
+ * (Full class names on purpose: Tailwind only keeps classes it can read.)
+ */
+function gridClass(count: number): string {
+  if (count <= 1) return "max-w-md";
+  if (count === 2) return "max-w-3xl md:grid-cols-2";
+  if (count === 3) return "max-w-7xl md:grid-cols-2 lg:grid-cols-3";
+  return "max-w-[88rem] md:grid-cols-2 xl:grid-cols-4";
+}
+
 export default function PricingSection() {
   const t = useTranslation();
   const [plans, setPlans] = useState<PublicPlan[]>([]);
@@ -58,7 +70,7 @@ export default function PricingSection() {
         )}
       </div>
 
-      <div className="mx-auto grid max-w-7xl gap-6 md:grid-cols-2 lg:grid-cols-3">
+      <div className={`mx-auto grid gap-6 ${gridClass(plans.length)}`}>
         {loading
           ? [0, 1, 2].map((i) => <div key={i} className="h-[32rem] animate-pulse rounded-2xl border border-border bg-card" />)
           : plans.map((plan) =>
