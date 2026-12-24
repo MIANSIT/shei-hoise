@@ -1,7 +1,21 @@
+import { useState } from "react";
 import { Trash2, Eye, EyeOff, Clock } from "lucide-react";
 import { ShippingOption } from "@/lib/queries/deliveryCost/getShippingFees";
 import { useTranslation } from "@/lib/hook/useTranslation";
 import { useLocalNum } from "@/lib/hook/useLocalNum";
+
+/** Common delivery zones and speeds an owner can pick (couriers are set up under Courier, not here); the name is stored as plain text, so anything else is typed as a custom name. */
+const PRESET_METHODS: readonly string[] = [
+  "Inside Dhaka",
+  "Outside Dhaka",
+  "Dhaka Suburbs",
+  "Standard Delivery",
+  "Express Delivery",
+  "Free Delivery",
+  "Store Pickup",
+];
+
+const CUSTOM_VALUE = "__custom__";
 
 interface ShippingOptionItemProps {
   option: ShippingOption;
@@ -27,6 +41,20 @@ export function ShippingOptionItem({
   const t = useTranslation();
   const n = useLocalNum();
   const isVisible = option.customer_view !== false;
+  const [custom, setCustom] = useState(
+    () => option.name.trim() !== "" && !PRESET_METHODS.includes(option.name),
+  );
+  const selectValue = custom ? CUSTOM_VALUE : option.name;
+
+  const handleSelect = (value: string) => {
+    if (value === CUSTOM_VALUE) {
+      setCustom(true);
+      if (PRESET_METHODS.includes(option.name)) onUpdate(index, "name", "");
+      return;
+    }
+    setCustom(false);
+    onUpdate(index, "name", value);
+  };
 
   if (isEditing) {
     return (
@@ -38,14 +66,33 @@ export function ShippingOptionItem({
             <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide">
               {t.admin.shippingMethodName} <span className="text-red-400">*</span>
             </label>
-            <input
-              type="text"
-              value={option.name}
-              onChange={(e) => onUpdate(index, "name", e.target.value)}
-              className="w-full px-3.5 py-2.5 text-sm text-foreground border border-border rounded-lg bg-slate-50/50 dark:bg-slate-700/50 placeholder-slate-300 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 dark:focus:border-blue-500 transition-all"
-              placeholder={t.admin.shippingMethodPlaceholder}
+            <select
+              value={selectValue}
+              onChange={(e) => handleSelect(e.target.value)}
+              className="w-full px-3.5 py-2.5 text-sm text-foreground border border-border rounded-lg bg-slate-50/50 dark:bg-slate-700/50 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 dark:focus:border-blue-500 transition-all"
               required
-            />
+            >
+              <option value="" disabled>
+                {t.admin.shippingMethodSelect}
+              </option>
+              {PRESET_METHODS.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+              <option value={CUSTOM_VALUE}>{t.admin.shippingMethodCustom}</option>
+            </select>
+            {custom && (
+              <input
+                type="text"
+                value={option.name}
+                onChange={(e) => onUpdate(index, "name", e.target.value)}
+                aria-label={t.admin.shippingMethodCustomLabel}
+                className="mt-2 w-full px-3.5 py-2.5 text-sm text-foreground border border-border rounded-lg bg-slate-50/50 dark:bg-slate-700/50 placeholder-slate-300 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 dark:focus:border-blue-500 transition-all"
+                placeholder={t.admin.shippingMethodPlaceholder}
+                autoFocus
+              />
+            )}
           </div>
 
           {/* Price */}

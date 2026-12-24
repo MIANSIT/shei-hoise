@@ -5,7 +5,9 @@ import Image from "next/image";
 import { Upload, Modal } from "antd";
 import type { UploadFile, UploadProps } from "antd/es/upload";
 import { FrontendImage } from "@/lib/types/frontendImage";
-import { Eye, Trash2, GripVertical, Star } from "lucide-react";
+import { Eye, Trash2, GripVertical, Star, Lock } from "lucide-react";
+import Link from "next/link";
+import { useTranslation } from "@/lib/hook/useTranslation";
 import { fileToBase64 } from "@/lib/utils/fileToBase64";
 import { useSheiNotification } from "@/lib/hook/useSheiNotification";
 
@@ -31,6 +33,10 @@ interface PicturesWallUploaderProps {
   images: FrontendImage[];
   setImages: (files: FrontendImage[]) => void;
   error?: string;
+  /** How many photos this product may have. */
+  maxImages?: number;
+  /** True when maxImages comes from the plan, so reaching it shows an upgrade message instead of just hiding the button. */
+  limitedByPlan?: boolean;
 }
 
 interface SortableItemProps {
@@ -148,7 +154,10 @@ const PicturesWallUploader: React.FC<PicturesWallUploaderProps> = ({
   images,
   setImages,
   error,
+  maxImages = 5,
+  limitedByPlan = false,
 }) => {
+  const t = useTranslation();
   const [fileList, setFileList] = useState<UploadFile[]>([]);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewImage, setPreviewImage] = useState("");
@@ -187,7 +196,10 @@ const PicturesWallUploader: React.FC<PicturesWallUploaderProps> = ({
   };
 
   const handleChange: UploadProps["onChange"] = ({ fileList: newFileList }) => {
-    const limited = newFileList.slice(0, 5);
+    const limited = newFileList.slice(0, maxImages);
+    if (newFileList.length > limited.length) {
+      notify.error(t.admin.imgPlanTrimmed.replace("{count}", String(maxImages)));
+    }
     // Convert new files to base64 so they survive page refreshes
     void (async () => {
       const processed = await Promise.all(
@@ -256,7 +268,7 @@ const PicturesWallUploader: React.FC<PicturesWallUploaderProps> = ({
               ))}
 
               {/* Add more slot */}
-              {fileList.length < 5 && (
+              {fileList.length < maxImages && (
                 <Upload
                   action={undefined}
                   showUploadList={false}
@@ -274,6 +286,26 @@ const PicturesWallUploader: React.FC<PicturesWallUploaderProps> = ({
                     <span className="text-[11px] font-medium">Add More</span>
                   </button>
                 </Upload>
+              )}
+
+              {/* The plan's limit is reached: the add button is locked, with the reason and a way to upgrade. */}
+              {limitedByPlan && fileList.length >= maxImages && (
+                <div
+                  role="status"
+                  className="flex min-h-28 max-w-xs flex-1 flex-col justify-center gap-1.5 rounded-xl border-2 border-dashed border-amber-300 bg-amber-50 px-4 py-3 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
+                >
+                  <span className="flex items-center gap-2 text-sm font-semibold">
+                    <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {t.admin.imgLimitReachedTitle} ({fileList.length}/{maxImages})
+                  </span>
+                  <span className="text-xs leading-snug">{t.admin.imgLimitReachedBody.replace("{count}", String(maxImages))}</span>
+                  <Link
+                    href="/dashboard/subscription/plans"
+                    className="w-fit text-xs font-bold text-amber-900 underline underline-offset-2 hover:text-amber-950 dark:text-amber-200"
+                  >
+                    {t.admin.imgLimitUpgrade} →
+                  </Link>
+                </div>
               )}
             </div>
           )}
@@ -299,7 +331,7 @@ const PicturesWallUploader: React.FC<PicturesWallUploaderProps> = ({
                     Drop images here or click to browse
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    PNG, JPG, WEBP · Max 5 images · 3MB each
+                    PNG, JPG, WEBP · {t.admin.imgMaxCountN.replace("{count}", String(maxImages))} · 3MB each
                   </p>
                 </div>
               </div>

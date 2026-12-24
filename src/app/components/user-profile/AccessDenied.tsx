@@ -1,12 +1,4 @@
 import { storeBase, storeHome } from "@/lib/utils/storePath";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Lock, Home, LogIn, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
@@ -95,77 +87,52 @@ export function AccessDenied({
     return t.admin.accessDeniedSignup;
   };
 
+  const linkBase =
+    "inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-opacity hover:opacity-90";
+
+  // No full-screen wrapper or fixed greys: inside a store this sits between the store's own header
+  // and footer and follows its colours; inside the dashboard it follows the dashboard theme.
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
-      <Card className="w-full max-w-md shadow-lg">
-        <CardHeader className="text-center">
-          <div className="flex justify-center mb-4">
-            <div className="rounded-full bg-red-100 p-3">
-              <Lock className="w-8 h-8 text-red-600" />
-            </div>
+    <div className="flex min-h-[60vh] items-center justify-center p-4">
+      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 text-center shadow-sm sm:p-8">
+        <div className="mb-4 flex justify-center">
+          <div className="rounded-2xl bg-primary/10 p-3.5">
+            <Lock className="h-7 w-7 text-primary" />
           </div>
-          <CardTitle className="text-2xl font-bold text-gray-900">
-            {resolvedTitle}
-          </CardTitle>
-          <CardDescription className="text-gray-600 mt-2">
-            {resolvedMessage}
-          </CardDescription>
-          
-        </CardHeader>
-        
-        <CardContent className="space-y-4">
-          <div className="flex flex-col gap-3 justify-center">
-            {showHomeButton && (
-              <Button
-                asChild
-                variant="outline"
-                className="flex items-center gap-2"
-              >
-                <Link href={storeHomeUrl}>
-                  <Home className="w-4 h-4" />
-                  {t.admin.accessDeniedGoBackToStore}
-                </Link>
-              </Button>
-            )}
-            
-            {showLoginButton && (
-              <Button
-                asChild
-                
-                variant={isLoginActive ? "greenish" : "greenish"}
-              >
-                <Link href={loginUrl}>
-                  <LogIn className="w-4 h-4" />
-                  {getLoginButtonText()}
-                </Link>
-              </Button>
-            )}
-            
-            {showSignupButton && (
-              <Button
-                asChild
-                className={`flex items-center gap-2 ${
-                  isSignupActive ? "bg-green-600" : "bg-green-500 hover:bg-green-600"
-                }`}
-                variant={isSignupActive ? "default" : "default"}
-              >
-                <Link href={signupUrl}>
-                  <UserPlus className="w-4 h-4" />
-                  {getSignupButtonText()}
-                </Link>
-              </Button>
-            )}
-          </div>
-          
-          {/* Help text */}
-          <div className="text-center text-sm text-gray-500 mt-4">
-            <p>
-              {t.admin.accessDeniedHelpText}{" "}
-              {storeSlug && t.admin.accessDeniedStoreSpecific}
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+        </div>
+        <h1 className="text-xl font-semibold text-card-foreground">{resolvedTitle}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{resolvedMessage}</p>
+
+        <div className="mt-6 flex flex-col gap-3">
+          {showLoginButton && (
+            <Link href={loginUrl} className={`${linkBase} bg-primary text-primary-foreground`}>
+              <LogIn className="h-4 w-4" />
+              {getLoginButtonText()}
+            </Link>
+          )}
+
+          {showSignupButton && (
+            <Link href={signupUrl} className={`${linkBase} bg-primary text-primary-foreground`}>
+              <UserPlus className="h-4 w-4" />
+              {getSignupButtonText()}
+            </Link>
+          )}
+
+          {showHomeButton && (
+            <Link
+              href={storeHomeUrl}
+              className={`${linkBase} border border-border bg-transparent text-card-foreground hover:bg-muted`}
+            >
+              <Home className="h-4 w-4" />
+              {t.admin.accessDeniedGoBackToStore}
+            </Link>
+          )}
+        </div>
+
+        <p className="mt-5 text-xs text-muted-foreground">
+          {t.admin.accessDeniedHelpText} {storeSlug && t.admin.accessDeniedStoreSpecific}
+        </p>
+      </div>
     </div>
   );
 }
