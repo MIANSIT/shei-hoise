@@ -23,6 +23,7 @@ import AssignMembershipModal, { type AssignValues } from "./AssignMembershipModa
 import LevelFormModal, { type CategoryOption } from "./LevelFormModal";
 import LevelsTab from "./LevelsTab";
 import MembersTab from "./MembersTab";
+import MembershipStats from "./MembershipStats";
 import CardDesignTab from "./CardDesignTab";
 import { getGmailComposeDraft } from "@/lib/queries/membership/membershipDesign";
 
@@ -282,26 +283,26 @@ export default function MembershipsPage() {
   };
 
   const tabClass = (active: boolean) =>
-    `px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
-      active ? "bg-indigo-600 text-white" : "bg-card text-muted-foreground border border-border hover:text-foreground"
+    `px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
+      active ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
     }`;
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="bg-card border-b border-border px-4 sm:px-8 py-4 sm:py-5">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-linear-to-br from-amber-400 to-orange-500 flex items-center justify-center shrink-0">
-            <Crown size={18} color="white" strokeWidth={2} />
+      <div className="px-4 sm:px-8 pt-6 pb-2">
+        <div className="flex items-center gap-4 min-w-0">
+          <div className="w-12 h-12 rounded-2xl bg-linear-to-br from-amber-400 to-orange-500 flex items-center justify-center shrink-0 shadow-lg shadow-orange-500/20">
+            <Crown size={22} color="white" strokeWidth={2} />
           </div>
           <div className="min-w-0">
-            <h1 className="text-lg sm:text-xl font-bold text-foreground m-0 tracking-tight leading-tight">{t.admin.mbTitle}</h1>
-            <p className="text-xs text-muted-foreground m-0">{t.admin.mbSub}</p>
+            <h1 className="text-xl sm:text-2xl font-bold text-foreground m-0 tracking-tight leading-tight">{t.admin.mbTitle}</h1>
+            <p className="text-sm text-muted-foreground m-0 mt-0.5">{t.admin.mbSub}</p>
           </div>
         </div>
       </div>
 
-      <div className="px-4 sm:px-8 py-6 space-y-5">
-        <div className="flex flex-wrap gap-2" role="tablist">
+      <div className="px-4 sm:px-8 py-5 space-y-5">
+        <div className="inline-flex gap-1 rounded-xl bg-muted p-1" role="tablist">
           <button type="button" role="tab" aria-selected={tab === "members"} onClick={() => setTab("members")} className={tabClass(tab === "members")}>
             {t.admin.mbTabMembers}
           </button>
@@ -312,6 +313,8 @@ export default function MembershipsPage() {
             {t.admin.mbTabCard}
           </button>
         </div>
+
+        {tab === "members" && !loading && members.length > 0 && <MembershipStats members={members} plans={plans} />}
 
         {tab === "card" ? (
           storeId ? <CardDesignTab storeId={storeId} canEdit={can("memberships.edit")} /> : null
