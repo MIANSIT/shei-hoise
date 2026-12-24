@@ -1,4 +1,5 @@
 "use client";
+import { storeBase } from "@/lib/utils/storePath";
 
 import { X } from "lucide-react";
 import { useEffect, useSyncExternalStore } from "react";
@@ -58,12 +59,12 @@ export default function CartBottomBar({ isOpen, onClose }: CartBottomBarProps) {
 
   const handleCheckout = () => {
     onClose(); // Close the cart drawer first
-    router.push(`/${store_slug}/checkout`);
+    router.push(`${storeBase(store_slug)}/checkout`);
   };
 
   const handleContinueShopping = () => {
     onClose();
-    router.push(`/${store_slug}/shop`);
+    router.push(`${storeBase(store_slug)}/shop`);
   };
 
   // Handle quantity changes in cart

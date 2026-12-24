@@ -1,4 +1,5 @@
 "use client";
+import { storeBase } from "@/lib/utils/storePath";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -98,7 +99,7 @@ export function CouponStrip({ coupons, storeSlug }: CouponStripProps) {
         )}
 
         <Link
-          href={`/${storeSlug}/coupons`}
+          href={`${storeBase(storeSlug)}/coupons`}
           className="text-primary hover:text-primary-hover underline underline-offset-2 shrink-0"
         >
           <span className="hidden sm:inline">{t.home.couponViewOffers}</span>

@@ -1,4 +1,5 @@
 "use client";
+import { storeBase } from "@/lib/utils/storePath";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -40,7 +41,7 @@ export function PayReminder({ storeSlug }: { storeSlug: string }) {
 
   if (items.length === 0 || onPayPage) return null;
 
-  const payHref = (item: OpenPayment) => `/${storeSlug}/pay/${item.token}`;
+  const payHref = (item: OpenPayment) => `${storeBase(storeSlug)}/pay/${item.token}`;
   const barClass = "fixed bottom-20 left-3 right-3 z-40 mx-auto max-w-md rounded-xl border border-amber-300 bg-amber-50 shadow-lg";
   const payButton = "shrink-0 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground";
 

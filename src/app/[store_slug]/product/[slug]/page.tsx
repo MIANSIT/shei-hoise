@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
+import { storeBase, storeHome } from "@/lib/utils/storePath";
 import { useParams, useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -114,7 +115,7 @@ const Breadcrumb = ({
 }) => (
   <nav className="hidden md:flex items-center gap-2 text-xs text-gray-400 dark:text-gray-500 font-medium">
     <a
-      href={`/${store}`}
+      href={storeHome(store)}
       className="hover:text-gray-900 dark:hover:text-gray-100 transition-colors"
     >
       Shop
@@ -670,7 +671,7 @@ export default function ProductPage() {
         currency: storeSettings?.currency ?? "BDT",
         num_items: quantity,
       }, store_slug);
-      router.push(`/${store_slug}/checkout`);
+      router.push(`${storeBase(store_slug)}/checkout`);
     } catch {
       toastError(t.cart.checkoutFailed);
       setIsBuyingNow(false);
@@ -706,7 +707,7 @@ export default function ProductPage() {
           {t.product.productNotFound}
         </p>
         <a
-          href={`/${store_slug}/shop`}
+          href={`${storeBase(store_slug)}/shop`}
           className="text-xs font-semibold text-gray-900 dark:text-gray-100 underline underline-offset-4"
         >
           {t.product.backToShop}
@@ -787,7 +788,7 @@ export default function ProductPage() {
             {/* Brand (plan feature "brands") — links to the shop filtered by it */}
             {brand && (
               <Link
-                href={`/${store_slug}/shop?brand=${encodeURIComponent(brand.slug)}`}
+                href={`${storeBase(store_slug)}/shop?brand=${encodeURIComponent(brand.slug)}`}
                 className="mb-3 inline-flex items-center gap-2 rounded-full border border-gray-200 dark:border-gray-700 px-3 py-1 text-[12px] font-semibold text-gray-600 dark:text-gray-300 hover:border-primary transition-colors"
               >
                 {brand.logo_url && (

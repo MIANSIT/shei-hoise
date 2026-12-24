@@ -1,6 +1,7 @@
+import { storeBase, storeHome } from "@/lib/utils/storePath";
 import { Lock, Home, LogIn, UserPlus } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { useParams, usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useTranslation } from "@/lib/hook/useTranslation";
 
@@ -23,6 +24,7 @@ export function AccessDenied({
   const resolvedTitle = title ?? t.admin.accessDeniedTitle;
   const resolvedMessage = message ?? t.admin.accessDeniedDefaultMsg;
   const pathname = usePathname();
+  const params = useParams<{ store_slug?: string }>();
   const [isHydrated, setIsHydrated] = useState(false);
 
   // Handle hydration to avoid hydration mismatches
@@ -36,6 +38,9 @@ export function AccessDenied({
   // Extract store slug from pathname (first segment after /)
   const getStoreSlug = () => {
     if (!isHydrated) return null;
+
+    // The route knows the store, also on its own domain where the address bar has no slug.
+    if (params?.store_slug) return params.store_slug;
 
     // Remove leading slash and split by slashes
     const pathSegments = pathname.replace(/^\//, "").split("/");
@@ -58,15 +63,15 @@ export function AccessDenied({
 
   // Create URLs with store slug
   const storeSlug = getStoreSlug();
-  const storeHomeUrl = storeSlug ? `/${storeSlug}` : "/";
+  const storeHomeUrl = storeSlug ? `${storeHome(storeSlug)}` : "/";
   
   // Store-specific auth URLs
   const loginUrl = storeSlug 
-    ? `/${storeSlug}/login?redirect=${encodeURIComponent(pathname)}`
+    ? `${storeBase(storeSlug)}/login?redirect=${encodeURIComponent(pathname)}`
     : `/login?redirect=${encodeURIComponent(pathname)}`;
   
   const signupUrl = storeSlug 
-    ? `/${storeSlug}/signup?redirect=${encodeURIComponent(pathname)}`
+    ? `${storeBase(storeSlug)}/signup?redirect=${encodeURIComponent(pathname)}`
     : `/signup?redirect=${encodeURIComponent(pathname)}`;
 
   // Get button text based on current page

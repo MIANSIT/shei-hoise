@@ -1,4 +1,5 @@
 "use client";
+import { storeBase } from "@/lib/utils/storePath";
 
 import React, { useEffect, useState, useRef } from "react";
 import Link from "next/link";
@@ -129,7 +130,7 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
           {storeData.short_description ? ` – ${storeData.short_description}` : ""}
         </h1>
       )}
-      {heroSlides.length > 0 && <HeroSlider slides={heroSlides} storeName={storeName} />}
+      {heroSlides.length > 0 && <HeroSlider slides={heroSlides} storeName={storeName} storeSlug={store_slug} />}
 
       {heroSlides.length === 0 && (
       <>
@@ -195,7 +196,7 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
                 className="shrink-0"
               >
                 <HoverPrefetchLink
-                  href={`/${store_slug}/shop`}
+                  href={`${storeBase(store_slug)}/shop`}
                   className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-1.5 sm:py-2.5 rounded-full font-bold text-xs sm:text-sm bg-white text-stone-900 shadow-lg hover:bg-stone-50 dark:bg-gray-900/90 dark:text-white dark:backdrop-blur-sm dark:hover:bg-gray-800 active:scale-95 transition-all duration-200"
                 >
                   <ShoppingBag className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
@@ -276,7 +277,7 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
               className="mt-7 sm:mt-9"
             >
               <HoverPrefetchLink
-                href={`/${store_slug}/shop`}
+                href={`${storeBase(store_slug)}/shop`}
                 className="inline-flex items-center gap-2 px-6 sm:px-8 py-3 sm:py-3.5 rounded-full font-bold text-sm sm:text-base bg-primary text-primary-foreground shadow-lg hover:bg-primary-hover active:scale-95 transition-all duration-200"
               >
                 <ShoppingBag className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
@@ -302,7 +303,7 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
             <SectionHeader
               eyebrow={t.home.browseCollection}
               title={t.home.shopByCategory}
-              href={`/${store_slug}/shop`}
+              href={`${storeBase(store_slug)}/shop`}
               ctaLabel={t.home.viewAll}
             />
 
@@ -362,7 +363,7 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
             <SectionHeader
               eyebrow={t.home.bundleEyebrow}
               title={t.home.bundleDeals}
-              href={`/${store_slug}/shop?type=bundles`}
+              href={`${storeBase(store_slug)}/shop?type=bundles`}
               ctaLabel={t.home.seeAll}
               badge={
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-800/40 text-[10px] sm:text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
@@ -408,7 +409,7 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
         </section>
       )}
 
-      <PromoBannerSplit banners={promoBanners} storeName={storeName} />
+      <PromoBannerSplit banners={promoBanners} storeName={storeName} storeSlug={store_slug} />
 
       {/* ══════════════════════════════════════════
           BEST SELLERS — top sellers of the last 90 days. Absent for a store
@@ -420,7 +421,7 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
             <SectionHeader
               eyebrow={t.home.bestSellersEyebrow}
               title={t.home.bestSellers}
-              href={`/${store_slug}/shop`}
+              href={`${storeBase(store_slug)}/shop`}
               ctaLabel={t.home.seeAll}
             />
 
@@ -467,7 +468,7 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
           <SectionHeader
             eyebrow={isFeaturedSection ? t.home.handPicked : t.home.explore}
             title={isFeaturedSection ? t.home.featuredPicks : t.home.ourCollection}
-            href={`/${store_slug}/shop`}
+            href={`${storeBase(store_slug)}/shop`}
             ctaLabel={t.home.seeAll}
             badge={
               isFeaturedSection ? (
@@ -523,7 +524,7 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
                 {[t.home.showingPrefix, n(featuredProducts.length) + t.home.showingSuffix].filter(s => s.trim()).join(" ")}
               </p>
               <HoverPrefetchLink
-                href={`/${store_slug}/shop`}
+                href={`${storeBase(store_slug)}/shop`}
                 className="inline-flex items-center gap-2.5 px-8 py-3.5 rounded-full border-2 border-border text-muted-foreground font-bold text-sm hover:border-primary-hover hover:bg-primary-hover hover:text-primary-foreground active:scale-95 transition-all duration-200 group"
               >
                 {t.home.browseAll}
@@ -544,7 +545,7 @@ export default function StoreHomeClient({ storeSlug: store_slug, data }: StoreHo
             <SectionHeader
               eyebrow={t.home.browseCollection}
               title={t.home.shopByBrand}
-              href={`/${store_slug}/shop`}
+              href={`${storeBase(store_slug)}/shop`}
               ctaLabel={t.home.viewAll}
             />
 
@@ -636,7 +637,7 @@ function StoreRatingBadge({
   const n = useLocalNum();
   return (
     <Link
-      href={`/${store_slug}/reviews`}
+      href={`${storeBase(store_slug)}/reviews`}
       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/96 dark:bg-gray-900/90 backdrop-blur-sm shadow-sm text-stone-900 dark:text-white hover:bg-white dark:hover:bg-gray-800 active:scale-95 transition-all duration-150 ${className}`}
     >
       <StarRating value={average} size="sm" />
@@ -792,7 +793,7 @@ function WideDealCard({
   const n = useLocalNum();
   const inStock = isProductInStock(product);
   const imageUrl = product.images?.[0] ?? product.primary_image?.image_url ?? null;
-  const href = `/${store_slug}/product/${product.slug}`;
+  const href = `${storeBase(store_slug)}/product/${product.slug}`;
 
   const needsConfiguration =
     (product.variants?.length ?? 0) > 0 ||
@@ -1142,7 +1143,7 @@ function CategoryAvatar({ category, store_slug, index }: CategoryAvatarProps) {
       className="shrink-0 w-28 sm:w-36"
     >
       <HoverPrefetchLink
-        href={`/${store_slug}/category/${encodeURIComponent(category.slug)}`}
+        href={`${storeBase(store_slug)}/category/${encodeURIComponent(category.slug)}`}
         className="group block rounded-2xl border border-border bg-card p-2 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-primary hover:shadow-md"
       >
         <div className="relative h-24 w-full overflow-hidden rounded-xl bg-muted sm:h-32">
@@ -1242,7 +1243,7 @@ function ProductCard({
       className={`group relative flex flex-col rounded-2xl overflow-hidden bg-white dark:bg-gray-900 border border-stone-100 dark:border-gray-800 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 ${className}`}
     >
       <HoverPrefetchLink
-        href={`/${store_slug}/product/${product.slug}`}
+        href={`${storeBase(store_slug)}/product/${product.slug}`}
         className={`relative block overflow-hidden bg-stone-50 dark:bg-gray-800 shrink-0 ${imageClassName}`}
       >
         <ProductImage
@@ -1321,7 +1322,7 @@ function ProductCard({
       {!isHero && (
         <div className="flex items-start justify-between gap-2 px-3.5 py-3">
           <div className="flex-1 min-w-0">
-            <HoverPrefetchLink href={`/${store_slug}/product/${product.slug}`}>
+            <HoverPrefetchLink href={`${storeBase(store_slug)}/product/${product.slug}`}>
               <p className="text-[13px] font-semibold text-stone-800 dark:text-gray-100 line-clamp-2 leading-snug hover:text-stone-600 dark:hover:text-gray-300 transition-colors duration-150">
                 {product.name}
               </p>
@@ -1347,7 +1348,7 @@ function ProductCard({
           {/* Mobile add button */}
           {needsConfiguration ? (
             <HoverPrefetchLink
-              href={`/${store_slug}/product/${product.slug}`}
+              href={`${storeBase(store_slug)}/product/${product.slug}`}
               aria-label={`${t.card.viewOptions} — ${product.name}`}
               className="sm:hidden shrink-0 flex items-center justify-center w-8 h-8 rounded-full bg-primary text-primary-foreground active:scale-90 transition-all duration-150 shadow-sm"
             >
@@ -1373,7 +1374,7 @@ function ProductCard({
       {isHero && (
         needsConfiguration ? (
           <HoverPrefetchLink
-            href={`/${store_slug}/product/${product.slug}`}
+            href={`${storeBase(store_slug)}/product/${product.slug}`}
             aria-label={`${t.card.viewOptions} — ${product.name}`}
             className="sm:hidden absolute bottom-4 right-4 z-20 flex items-center justify-center w-10 h-10 rounded-full bg-white text-stone-900 shadow-lg active:scale-90 transition-all duration-150"
           >

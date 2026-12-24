@@ -1,4 +1,5 @@
 "use client";
+import { storeBase, storeLink } from "@/lib/utils/storePath";
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import Image from "next/image";
@@ -152,7 +153,7 @@ export function PawfectLanding({ storeSlug, data }: EnterpriseLandingProps) {
           <div className={WRAP}>
             {/* The store's own slides, unchanged (images, text, button positions, countdown), now in a card. */}
             <div className="overflow-hidden rounded-[20px] sm:rounded-3xl">
-              <HeroSlider slides={heroSlides} storeName={storeName} />
+              <HeroSlider slides={heroSlides} storeName={storeName} storeSlug={storeSlug} />
             </div>
           </div>
         </section>
@@ -179,7 +180,7 @@ export function PawfectLanding({ storeSlug, data }: EnterpriseLandingProps) {
         <section className="py-6 sm:py-8">
           <div className={WRAP}>
             <SectionHead eyebrow={t.storeLanding.offersEyebrow} title={t.storeLanding.specialOffers} />
-            <PromoCards banners={promoBanners.slice(0, 2)} storeName={storeName} />
+            <PromoCards banners={promoBanners.slice(0, 2)} storeName={storeName} storeSlug={storeSlug} />
           </div>
         </section>
       )}
@@ -191,7 +192,7 @@ export function PawfectLanding({ storeSlug, data }: EnterpriseLandingProps) {
               eyebrow={t.home.bundleEyebrow}
               title={t.home.bundleDeals}
               sub={t.storeLanding.bundleSub}
-              href={`/${storeSlug}/shop?type=bundles`}
+              href={`${storeBase(storeSlug)}/shop?type=bundles`}
               cta={t.home.seeAll}
               badge={bundleTotal}
             />
@@ -206,7 +207,7 @@ export function PawfectLanding({ storeSlug, data }: EnterpriseLandingProps) {
             <SectionHead
               eyebrow={t.home.browseCollection}
               title={t.home.shopByBrand}
-              href={`/${storeSlug}/shop`}
+              href={`${storeBase(storeSlug)}/shop`}
               cta={t.home.viewAll}
             />
             <BrandStrip brands={brands} storeSlug={storeSlug} />
@@ -302,7 +303,7 @@ function OfferBar({ coupons, storeSlug }: { coupons: Coupon[]; storeSlug: string
             </button>
           </m.span>
         </AnimatePresence>
-        <Link href={`/${storeSlug}/coupons`} className="hidden shrink-0 underline underline-offset-2 opacity-80 sm:inline">
+        <Link href={`${storeBase(storeSlug)}/coupons`} className="hidden shrink-0 underline underline-offset-2 opacity-80 sm:inline">
           {t.home.couponViewOffers}
         </Link>
       </div>
@@ -375,7 +376,7 @@ function Hero(props: HeroProps) {
         <m.div initial={{ y: 12 }} animate={{ y: 0 }} transition={{ duration: 0.4 }}>
           {rating.total > 0 ? (
             <Link
-              href={`/${storeSlug}/reviews`}
+              href={`${storeBase(storeSlug)}/reviews`}
               className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-[13px] font-bold text-primary"
             >
               <StarRating value={rating.average} size="sm" />
@@ -395,13 +396,13 @@ function Hero(props: HeroProps) {
           {saleEnd && <Countdown endsAt={saleEnd} label={t.home.endsIn} className={visual ? "" : "justify-center"} />}
           <div className={`mt-5 flex flex-wrap gap-2.5 ${visual ? "" : "justify-center"}`}>
             <HoverPrefetchLink
-              href={hasFlash ? "#flash" : `/${storeSlug}/shop`}
+              href={hasFlash ? "#flash" : `${storeBase(storeSlug)}/shop`}
               className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-linear-to-r from-primary to-primary-hover px-6 font-bold text-primary-foreground shadow-[0_8px_22px_-8px_var(--primary)] transition-transform active:scale-95 sm:flex-none"
             >
               {t.storeLanding.shopNow} <ArrowRight className="h-4 w-4" />
             </HoverPrefetchLink>
             <HoverPrefetchLink
-              href={`/${storeSlug}/shop`}
+              href={`${storeBase(storeSlug)}/shop`}
               className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full border-[1.5px] border-border bg-card px-6 font-bold text-card-foreground transition-transform active:scale-95 sm:flex-none"
             >
               <ShoppingBag className="h-4 w-4" />
@@ -507,7 +508,7 @@ function StoryCategories({ categories, storeSlug }: { categories: Category[]; st
       {categories.map((c, i) => (
         <HoverPrefetchLink
           key={c.id}
-          href={`/${storeSlug}/category/${encodeURIComponent(c.slug)}`}
+          href={`${storeBase(storeSlug)}/category/${encodeURIComponent(c.slug)}`}
           className="group w-17 shrink-0 text-center sm:w-20"
         >
           <span
@@ -603,7 +604,7 @@ function PickedGrid({ storeSlug, featured, isFeaturedSection, bestSellers, curre
         <SectionHead
           title={t.storeLanding.pickedForYou}
           sub={isFeaturedSection ? t.home.handPicked : t.home.explore}
-          href={`/${storeSlug}/shop`}
+          href={`${storeBase(storeSlug)}/shop`}
           cta={t.home.seeAll}
         />
         {tabs.length > 1 && (
@@ -642,7 +643,7 @@ function PickedGrid({ storeSlug, featured, isFeaturedSection, bestSellers, curre
         </div>
         <div className="mt-7 flex justify-center sm:mt-10">
           <HoverPrefetchLink
-            href={`/${storeSlug}/shop`}
+            href={`${storeBase(storeSlug)}/shop`}
             className="group inline-flex min-h-12 items-center gap-2 rounded-full border-[1.5px] border-border bg-card px-7 text-sm font-bold transition-colors hover:border-primary hover:text-primary"
           >
             {t.home.browseAll}
@@ -660,7 +661,7 @@ function PickedGrid({ storeSlug, featured, isFeaturedSection, bestSellers, curre
  * The owner's promo banners (first two), as colour cards: text on the left,
  * the banner picture on the right. A banner with no text shows the picture alone.
  */
-function PromoCards({ banners, storeName }: { banners: Data["promoBanners"]; storeName: string }) {
+function PromoCards({ banners, storeName, storeSlug }: { banners: Data["promoBanners"]; storeName: string; storeSlug: string }) {
   return (
     <div className={`grid gap-3 sm:gap-4 ${banners.length === 2 ? "lg:grid-cols-2" : ""}`}>
       {banners.map((b, i) => {
@@ -673,7 +674,7 @@ function PromoCards({ banners, storeName }: { banners: Data["promoBanners"]; sto
               <Image src={b.image_url} alt={alt} fill sizes={sizes} className="object-cover" />
             </div>
           );
-          return b.button_link ? <Link key={b.id} href={b.button_link}>{img}</Link> : <div key={b.id}>{img}</div>;
+          return b.button_link ? <Link key={b.id} href={storeLink(storeSlug, b.button_link)}>{img}</Link> : <div key={b.id}>{img}</div>;
         }
         return (
           <div
@@ -687,7 +688,7 @@ function PromoCards({ banners, storeName }: { banners: Data["promoBanners"]; sto
               {b.headline && <h3 className="text-[19px] font-bold leading-snug sm:text-[22px]">{b.headline}</h3>}
               {b.button_text && b.button_link && (
                 <Link
-                  href={b.button_link}
+                  href={storeLink(storeSlug, b.button_link)}
                   className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white px-4.5 py-2.5 text-sm font-bold text-stone-900 shadow-[0_10px_26px_-10px_rgba(0,0,0,0.4)] transition-transform active:scale-95"
                 >
                   {b.button_text} →

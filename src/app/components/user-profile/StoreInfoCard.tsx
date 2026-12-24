@@ -1,4 +1,5 @@
 "use client";
+import { storeHome } from "@/lib/utils/storePath";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Store, ExternalLink } from "lucide-react";
@@ -45,7 +46,7 @@ export function StoreInfoCard({ storeSlug, storeName }: StoreInfoCardProps) {
                   {storeSlug}
                 </div>
                 <Link
-                  href={`/${storeSlug}`}
+                  href={`${storeHome(storeSlug)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                 >

@@ -1,4 +1,5 @@
 "use client";
+import { storeBase } from "@/lib/utils/storePath";
 
 import { useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
@@ -70,7 +71,7 @@ function CartBarInner({ storeSlug, currency, freeShippingThreshold, count }: Sti
         )}
       </div>
       <Link
-        href={`/${storeSlug}/checkout`}
+        href={`${storeBase(storeSlug)}/checkout`}
         className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-linear-to-r from-primary to-primary-hover px-4 text-sm font-bold text-primary-foreground transition-transform active:scale-95"
       >
         {t.storeLanding.checkout} →

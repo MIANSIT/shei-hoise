@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // app/[store_slug]/login/LoginForm.tsx - PRODUCTION READY PHONE-FIRST
 "use client";
+import { storeBase, storeHome } from "@/lib/utils/storePath";
 
 import { useState, useEffect } from "react";
 import { signUpCustomer } from "@/lib/queries/customerAuth/signUpCustomer";
@@ -43,7 +44,7 @@ export function LoginForm() {
   
   const getRedirectUrl = () => {
     if (redirectParam) return redirectParam;
-    return `/${storeSlug}`;
+    return `${storeHome(storeSlug)}`;
   };
   
   const redirectTo = getRedirectUrl();
@@ -168,7 +169,7 @@ export function LoginForm() {
           // Phone not found - treat as new user
           info(t.auth.noAccountWithPhone);
           setTimeout(() => {
-            router.push(`/${storeSlug}/signup?phone=${encodeURIComponent(cleanedPhone)}`);
+            router.push(`${storeBase(storeSlug)}/signup?phone=${encodeURIComponent(cleanedPhone)}`);
           }, 1000);
         }
       } else {
@@ -189,7 +190,7 @@ export function LoginForm() {
         } else {
           info(t.auth.noAccountWithEmail);
           setTimeout(() => {
-            router.push(`/${storeSlug}/signup?email=${encodeURIComponent(inputValue)}`);
+            router.push(`${storeBase(storeSlug)}/signup?email=${encodeURIComponent(inputValue)}`);
           }, 1000);
         }
       }
@@ -379,7 +380,7 @@ export function LoginForm() {
     // Keep the page they came from, so a new customer is also sent back after signing up.
     if (redirectParam) queryParams.set("redirect", redirectParam);
 
-    router.push(`/${storeSlug}/signup?${queryParams.toString()}`);
+    router.push(`${storeBase(storeSlug)}/signup?${queryParams.toString()}`);
   };
 
   // Reset to initial step

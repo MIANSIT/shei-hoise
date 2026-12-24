@@ -1,3 +1,4 @@
+import { storeBase } from "@/lib/utils/storePath";
 // src/app/[store_slug]/about-us/page.tsx
 import Image from "next/image";
 import Link from "next/link";
@@ -171,7 +172,7 @@ export default async function AboutPage({ params }: AboutPageProps) {
               )}
 
               <Link
-                href={`/${store_slug}/shop`}
+                href={`${storeBase(store_slug)}/shop`}
                 className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-bold shadow-sm hover:bg-gray-700 dark:hover:bg-gray-100 active:scale-95 transition-all duration-200 w-full sm:w-auto"
               >
                 <ShoppingBag className="h-4 w-4" />
@@ -186,7 +187,7 @@ export default async function AboutPage({ params }: AboutPageProps) {
         {!hasContact && !hasSocial && (
           <div className="flex justify-center">
             <Link
-              href={`/${store_slug}/shop`}
+              href={`${storeBase(store_slug)}/shop`}
               className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-bold shadow-sm hover:bg-gray-700 dark:hover:bg-gray-100 active:scale-95 transition-all duration-200"
             >
               <ShoppingBag className="h-4 w-4" />

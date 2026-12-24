@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { fetchAllPaged } from "@/lib/queries/utils/fetchAllPaged";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getSubscriptionAccessState } from "@/lib/utils/subscriptionAccess";
+import { getDomainIndex } from "@/lib/customDomain/domainIndex";
 
 function getSitemapClient() {
   // Always server-only. Prefer SUPABASE_INTERNAL_URL when set — see the
@@ -144,8 +145,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const sub of subscriptions) {
     if (!latestSubscription.has(sub.store_id)) latestSubscription.set(sub.store_id, sub);
   }
+  // A store on its own live domain is listed in that domain's sitemap
+  // (src/app/[store_slug]/sitemap.xml) instead: its sheihoise.com URLs only
+  // redirect there, and a sitemap may not list another host's URLs.
+  const domains = await getDomainIndex();
   const listedStores = stores.filter(
-    (store) => getSubscriptionAccessState(latestSubscription.get(store.id) ?? null).state !== "locked",
+    (store) =>
+      getSubscriptionAccessState(latestSubscription.get(store.id) ?? null).state !== "locked" &&
+      !domains.bySlug.get(store.store_slug)?.live,
   );
   const listedSlugs = new Set(listedStores.map((store) => store.store_slug));
 

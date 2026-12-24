@@ -1,4 +1,5 @@
 "use client";
+import { storeBase } from "@/lib/utils/storePath";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -61,7 +62,7 @@ export function CustomerReviewsTeaser({
             {t.storeReviews.title}
           </h2>
           <Link
-            href={`/${storeSlug}/reviews`}
+            href={`${storeBase(storeSlug)}/reviews`}
             className="shrink-0 text-xs sm:text-sm font-bold text-muted-foreground hover:text-foreground transition-colors"
           >
             {t.home.viewAll}

@@ -1,4 +1,5 @@
 "use client";
+import { storeBase } from "@/lib/utils/storePath";
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -570,7 +571,7 @@ export default function UnifiedCheckoutLayout({
                                 ))
                               )}
                               <Link
-                                href={`/${storeSlug}/coupons`}
+                                href={`${storeBase(storeSlug)}/coupons`}
                                 target='_blank'
                                 className='block px-3 py-2.5 text-center text-xs font-semibold text-primary hover:underline border-t border-border sticky bottom-0 bg-popover'
                               >
