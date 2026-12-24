@@ -22,8 +22,9 @@ import { usePermissions } from "@/lib/context/PermissionsContext";
 import { routeRequirement } from "@/lib/permissions/routes";
 import { useIsEssentialsPlan, usePlanFeatureFlags } from "@/lib/context/EssentialsPlanContext";
 import { hasOrderLinkPage } from "@/lib/utils/essentialsPlan";
-import { planFeatureFlags, useProPlan } from "@/lib/hook/useProPlan";
-import { isLockedLink, planUnlocks } from "@/lib/utils/lockedFeatures";
+import { planFeatureFlags, usePublicPlans } from "@/lib/hook/useProPlan";
+import { findUnlockingPlans, isLockedLink, planUnlocks } from "@/lib/utils/lockedFeatures";
+import type { PublicPlan } from "@/lib/queries/subscription/getPublicPlans";
 
 interface SidebarMenuProps {
   themeMode: "light" | "dark";
@@ -35,7 +36,61 @@ interface SidebarMenuProps {
 /** Adds a lock to the links a Free shop can see but not open. */
 interface ResolvedMenuItem extends MenuItem {
   locked?: boolean;
+  /** Set when the same group appears in more than one plan section, so each needs its own key. */
+  menuKey?: string;
   children?: ResolvedMenuItem[];
+}
+
+/** One block of the sidebar: what the shop can open, or what one higher plan would unlock. */
+interface MenuSection {
+  /** null for the open links, and for locked links while the plan list is still loading. */
+  plan: PublicPlan | null;
+  items: ResolvedMenuItem[];
+}
+
+/**
+ * Orders a Free shop's menu by plan: its open links first, then the locked ones under the
+ * cheapest plan that opens them (Gold before Pro). A group is repeated in each section
+ * where it has links.
+ */
+function sectionByPlan(menu: ResolvedMenuItem[], plans: readonly PublicPlan[]): MenuSection[] {
+  const open: ResolvedMenuItem[] = [];
+  const locked = new Map<string, MenuSection & { rank: number }>();
+
+  const sectionFor = (group: MenuItem, item: ResolvedMenuItem) => {
+    const plan = item.href ? findUnlockingPlans(plans, { group, item }, item.href)[0] ?? null : null;
+    const id = plan?.id ?? "other";
+    let section = locked.get(id);
+    if (!section) {
+      // Custom-priced plans have no monthly price to rank by, so they and unknown ones go last.
+      section = { plan, items: [], rank: plan && plan.price_monthly > 0 ? plan.price_monthly : Number.MAX_SAFE_INTEGER };
+      locked.set(id, section);
+    }
+    return { id, section };
+  };
+
+  for (const item of menu) {
+    if (!item.children) {
+      if (item.locked) sectionFor(item, item).section.items.push(item);
+      else open.push(item);
+      continue;
+    }
+    const openChildren = item.children.filter((child) => !child.locked);
+    if (openChildren.length > 0) open.push({ ...item, children: openChildren, locked: false });
+
+    const byPlan = new Map<string, { section: MenuSection; children: ResolvedMenuItem[] }>();
+    for (const child of item.children.filter((c) => c.locked)) {
+      const { id, section } = sectionFor(item, child);
+      const entry = byPlan.get(id) ?? { section, children: [] };
+      entry.children.push(child);
+      byPlan.set(id, entry);
+    }
+    byPlan.forEach(({ section, children }, id) =>
+      section.items.push({ ...item, menuKey: `${id}:${item.title}`, children, locked: true }),
+    );
+  }
+
+  return [{ plan: null, items: open }, ...[...locked.values()].sort((a, b) => a.rank - b.rank)];
 }
 
 type AntdMenuItem = Required<MenuProps>["items"][number];
@@ -90,7 +145,7 @@ function mapMenuItem(
     });
 
     return {
-      key: item.title,
+      key: item.menuKey ?? item.title,
       icon,
       label: renderLabel(item, labelFor(item), lockedLabel),
       children,
@@ -116,7 +171,8 @@ export default function SidebarMenu({
   const { can, isOwner, loading: permissionsLoading } = usePermissions();
   const isEssentials = useIsEssentialsPlan();
   const ownFeatures = usePlanFeatureFlags();
-  const { plan: proPlan } = useProPlan(isEssentials);
+  const { plans } = usePublicPlans(isEssentials);
+  const proPlan = useMemo(() => plans.find((plan) => plan.slug === "pro") ?? null, [plans]);
 
   const [couriers, setCouriers] = useState<DeliveryCourier[]>([]);
   const [subscription, setSubscription] = useState<StoreSubscription | null>(null);
@@ -159,7 +215,7 @@ export default function SidebarMenu({
   // Staff additionally only see links their role allows (see
   // src/lib/permissions/routes.ts); a group left with no links is dropped.
   // StaffAccessGuard in the dashboard layout is what actually blocks a page.
-  const resolvedMenu = useMemo<ResolvedMenuItem[]>(() => {
+  const sections = useMemo<MenuSection[]>(() => {
     if (permissionsLoading) return [];
 
     const proFeatures = planFeatureFlags(proPlan);
@@ -192,7 +248,7 @@ export default function SidebarMenu({
       return { ...item, children, locked: children.every((child) => child.locked) };
     };
 
-    return sideMenu
+    const menu = sideMenu
       .filter((item) => hasRequiredFeatures(item))
       .filter((item) => !item.hideWhenSetupComplete || (!setupCompleted && isOwner))
       .filter(isAllowed)
@@ -227,7 +283,11 @@ export default function SidebarMenu({
       })
       .filter((item) => !item.children || item.children.length > 0)
       .map(withLocks);
-  }, [couriers, subscription, setupCompleted, permissionsLoading, isOwner, can, isEssentials, proPlan, ownFeatures]);
+
+    return isEssentials ? sectionByPlan(menu, plans) : [{ plan: null, items: menu }];
+  }, [couriers, subscription, setupCompleted, permissionsLoading, isOwner, can, isEssentials, plans, proPlan, ownFeatures]);
+
+  const resolvedMenu = useMemo(() => sections.flatMap((section) => section.items), [sections]);
 
   // Courier children come from the DB (Pathao, Steadfast, custom names);
   // the two built-in ones get their translated card titles.
@@ -240,16 +300,21 @@ export default function SidebarMenu({
     item.labelKey ? t.admin[item.labelKey] : courierLabels[item.title] ?? item.title;
 
   const items = useMemo(
-    () => resolvedMenu.map((i) => mapMenuItem(i, labelFor, t.admin.menuLockedPro, storeSlug, onMobileMenuClick)),
+    () =>
+      sections.flatMap(({ plan, items: sectionItems }): AntdMenuItem[] => {
+        const lockedLabel = t.admin.menuLockedPlan.replace("{plan}", plan?.name ?? "Pro");
+        const mapped = sectionItems.map((i) => mapMenuItem(i, labelFor, lockedLabel, storeSlug, onMobileMenuClick));
+        return plan ? [{ type: "group", key: `plan:${plan.id}`, label: <span className="font-bold text-foreground">{plan.name}</span>, children: mapped }] : mapped;
+      }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [resolvedMenu, storeSlug, onMobileMenuClick, t],
+    [sections, storeSlug, onMobileMenuClick, t],
   );
 
   const defaultOpenKeys = useMemo(() => {
     const keys: string[] = [];
     resolvedMenu.forEach((menu) => {
       if (menu.children?.some((child) => child.href === pathname)) {
-        keys.push(menu.title);
+        keys.push(menu.menuKey ?? menu.title);
       }
     });
     return keys;

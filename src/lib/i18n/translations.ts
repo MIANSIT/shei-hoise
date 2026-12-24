@@ -2660,7 +2660,7 @@ export const translations = {
       setupPromptHint: "{done} of {total} steps done — the rest are still using defaults.",
       setupPromptDismiss: "Dismiss",
       // Feature locked (plan doesn't include this feature)
-      menuLockedPro: "Locked, comes with Pro",
+      menuLockedPlan: "Locked, comes with {plan}",
       proLockedTitle: "{feature} comes with {plan}",
       proPerMonth: "a month",
       proCta: "Get {plan} for {price} a month",
@@ -7547,7 +7547,7 @@ export const translations = {
       setupPromptHint: "{total} টির মধ্যে {done} টি ধাপ সম্পন্ন — বাকিগুলো এখনও ডিফল্টে আছে।",
       setupPromptDismiss: "বাতিল করুন",
       // Feature locked (plan doesn't include this feature)
-      menuLockedPro: "লক করা, Pro প্ল্যানে পাবেন",
+      menuLockedPlan: "লক করা, {plan} প্ল্যানে পাবেন",
       proLockedTitle: "{feature} পাবেন {plan} প্ল্যানে",
       proPerMonth: "প্রতি মাসে",
       proCta: "মাসে {price} দিয়ে {plan} নিন",

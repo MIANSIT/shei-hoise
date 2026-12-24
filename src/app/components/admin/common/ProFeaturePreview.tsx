@@ -9,8 +9,7 @@ import { planFeatureFlags, usePublicPlans } from "@/lib/hook/useProPlan";
 import type { PublicPlan } from "@/lib/queries/subscription/getPublicPlans";
 import { getPlanCopy } from "@/lib/utils/planCopy";
 import { isCustomPriced } from "@/lib/utils/customPricing";
-import { ESSENTIALS_FEATURE, isEssentialsRoute } from "@/lib/utils/essentialsPlan";
-import { findLockedPage, planUnlocks, type LockedPage } from "@/lib/utils/lockedFeatures";
+import { findLockedPage, findUnlockingPlans } from "@/lib/utils/lockedFeatures";
 import { usePlanFeatureFlags } from "@/lib/context/EssentialsPlanContext";
 import FeatureLocked from "./FeatureLocked";
 
@@ -59,24 +58,6 @@ function BlurredBackdrop() {
       </div>
     </div>
   );
-}
-
-/** @returns true when this plan opens the page: a full plan has every page its features allow, a Free-style plan only those it switches on */
-function planOpensPage(plan: PublicPlan, page: LockedPage, pathname: string): boolean {
-  const flags = planFeatureFlags(plan);
-  if (flags[ESSENTIALS_FEATURE] === true) return isEssentialsRoute(pathname, flags);
-  return planUnlocks(page.group, flags) && planUnlocks(page.item, flags);
-}
-
-/** @returns every paid plan that opens the page, cheapest first; a plan priced per shop (Enterprise) comes last */
-function findUnlockingPlans(plans: readonly PublicPlan[], page: LockedPage, pathname: string): PublicPlan[] {
-  return plans
-    .filter((plan) => plan.is_public && (isCustomPriced(plan) || plan.price_monthly > 0))
-    .filter((plan) => planOpensPage(plan, page, pathname))
-    .sort((a, b) => {
-      const custom = Number(isCustomPriced(a)) - Number(isCustomPriced(b));
-      return custom !== 0 ? custom : a.price_monthly - b.price_monthly;
-    });
 }
 
 const MAX_OTHER_PLANS = 3;
