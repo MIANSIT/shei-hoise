@@ -1,4 +1,5 @@
 "use client";
+import { storeHome } from "@/lib/utils/storePath";
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
@@ -95,7 +96,7 @@ export default function StoresSection() {
             whileHover={{ scale: 1.05, y: -5 }}
           >
             <Link
-              href={`/${store.store_slug}`}
+              href={`${storeHome(store.store_slug)}`}
               className="relative flex flex-col items-center bg-linear-to-br from-white/30 to-white/10 backdrop-blur-md rounded-xl shadow-xl p-6"
             >
               {store.logo_url ? (

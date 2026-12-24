@@ -1,4 +1,5 @@
 "use client";
+import { storeBase } from "@/lib/utils/storePath";
 
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -77,7 +78,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
       const backToLoginHref =
         body?.redirectType === "admin"
           ? "/admin-login"
-          : `/${body?.storeSlug}/login`;
+          : `${storeBase(body?.storeSlug)}/login`;
 
       setTimeout(() => {
         router.push(backToLoginHref);

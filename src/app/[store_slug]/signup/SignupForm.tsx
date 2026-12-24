@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // app/[store_slug]/signup/SignupForm.tsx
 "use client";
+import { storeBase, storeHome } from "@/lib/utils/storePath";
 
 import { useState, useEffect } from "react";
 import { useRouter, useSearchParams, useParams } from "next/navigation";
@@ -39,8 +40,8 @@ export function SignupForm() {
   
   const getRedirectUrl = () => {
     if (redirectParam) return redirectParam;
-    if (fromCheckout) return `/${storeSlug}/checkout`;
-    return `/${storeSlug}`;
+    if (fromCheckout) return `${storeBase(storeSlug)}/checkout`;
+    return `${storeHome(storeSlug)}`;
   };
   
   const redirectTo = getRedirectUrl();
@@ -351,7 +352,7 @@ export function SignupForm() {
             <Button
               type="button"
               onClick={() => {
-                router.push(`/${storeSlug}/login`);
+                router.push(`${storeBase(storeSlug)}/login`);
               }}
               variant="outline"
               className="w-full text-base"

@@ -1,5 +1,6 @@
 // components/orders/CustomerOrderCard.tsx
 "use client";
+import { storeHome } from "@/lib/utils/storePath";
 
 import { StoreOrder } from "../../../lib/types/order";
 import {
@@ -107,7 +108,7 @@ export default function OrdersCard({ orders, onViewInvoice, payLinks = {}, check
 
   // Get store URL
   const getStoreUrl = (storeSlug: string) => {
-    return `/${storeSlug}`;
+    return `${storeHome(storeSlug)}`;
   };
 
   return (

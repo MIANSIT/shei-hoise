@@ -1,4 +1,5 @@
 "use client";
+import { storeBase } from "@/lib/utils/storePath";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -38,7 +39,7 @@ export function OrderPayNow({ storeSlug }: { storeSlug: string }) {
     setMissing(false);
     const token = await findPaymentToken(storeSlug, orderNumber, phone).catch(() => null);
     if (token) {
-      router.push(`/${storeSlug}/pay/${token}`);
+      router.push(`${storeBase(storeSlug)}/pay/${token}`);
       return;
     }
     setMissing(true);
@@ -52,7 +53,7 @@ export function OrderPayNow({ storeSlug }: { storeSlug: string }) {
           <span className="text-sm font-medium text-amber-900">
             #{order.orderNumber} · ৳{n(order.amount)}
           </span>
-          <Link href={`/${storeSlug}/pay/${order.token}`} className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground">
+          <Link href={`${storeBase(storeSlug)}/pay/${order.token}`} className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground">
             {t.onlinePay.reminderPay}
           </Link>
         </div>

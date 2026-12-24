@@ -1,4 +1,5 @@
 "use client";
+import { storeBase } from "@/lib/utils/storePath";
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -45,7 +46,7 @@ interface BrandTileProps {
 function BrandTile({ brand, storeSlug, index, duplicate = false }: BrandTileProps) {
   return (
     <Link
-      href={`/${storeSlug}/shop?brand=${encodeURIComponent(brand.slug)}`}
+      href={`${storeBase(storeSlug)}/shop?brand=${encodeURIComponent(brand.slug)}`}
       aria-hidden={duplicate || undefined}
       tabIndex={duplicate ? -1 : undefined}
       className="group flex w-28 shrink-0 flex-col items-center gap-2 rounded-2xl border border-border bg-card p-3 text-center transition-all duration-300 hover:-translate-y-0.5 hover:border-primary hover:shadow-md sm:w-32"

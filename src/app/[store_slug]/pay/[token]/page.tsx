@@ -1,3 +1,4 @@
+import { storeHome } from "@/lib/utils/storePath";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PayOrderView } from "@/app/components/storefront/payment/PayOrderView";
@@ -33,7 +34,7 @@ export default async function PayPage({ params }: { params: Promise<{ store_slug
       <div className="mx-auto max-w-md px-4 py-32 text-center space-y-3">
         <p className="font-semibold">This payment link does not work.</p>
         <p className="text-sm text-muted-foreground">এই পেমেন্ট লিংকটি কাজ করছে না।</p>
-        <Link href={`/${store_slug}`} className="text-sm font-bold text-primary underline">
+        <Link href={`${storeHome(store_slug)}`} className="text-sm font-bold text-primary underline">
           Back to shop
         </Link>
       </div>

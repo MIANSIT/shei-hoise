@@ -1,12 +1,13 @@
 "use client";
 
 import { Empty, Popconfirm } from "antd";
-import { Crown, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Crown, Pencil, Plus, RefreshCw, Sparkles, Trash2, Users } from "lucide-react";
 import { useTranslation } from "@/lib/hook/useTranslation";
 import { useLocalNum } from "@/lib/hook/useLocalNum";
 import { useUserCurrencyIcon } from "@/lib/hook/currecncyStore/useUserCurrencyIcon";
 import type { MembershipPlan } from "@/lib/queries/membership/membershipTypes";
 import type { CategoryOption } from "./LevelFormModal";
+import { levelColor } from "./levelColors";
 
 interface LevelsTabProps {
   plans: readonly MembershipPlan[];
@@ -76,79 +77,106 @@ export default function LevelsTab({
           <p className="text-xs text-muted-foreground m-0">{t.admin.mbEmptyLevelsSub}</p>
         </Empty>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {plans.map((plan) => (
-            <div key={plan.id} className="rounded-2xl border border-border bg-card p-5 flex flex-col gap-4 min-w-0">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-950/40 flex items-center justify-center shrink-0">
-                    <Crown size={16} className="text-amber-600 dark:text-amber-400" aria-hidden="true" />
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="text-base font-bold text-foreground m-0 truncate">{plan.name}</h3>
-                    <p className="text-xs text-muted-foreground m-0">{t.admin.mbMembersCount.replace("{n}", n(plan.memberCount))}</p>
-                  </div>
-                </div>
-                {!plan.isActive && (
-                  <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground shrink-0">
-                    {t.admin.mbInactive}
-                  </span>
-                )}
-              </div>
-
-              {plan.minSpend !== null && (
-                <p className="m-0 text-xs font-medium text-indigo-700 dark:text-indigo-300">
-                  {t.admin.mbAutoLine.replace("{amount}", `${symbol}${n(Math.round(plan.minSpend).toLocaleString())}`)}
-                </p>
-              )}
-
-              <ul className="m-0 p-0 list-none flex flex-col gap-2">
-                {plan.benefits.map((benefit, index) => (
-                  <li key={index} className="flex items-start justify-between gap-3 rounded-xl bg-muted/60 px-3 py-2">
-                    <div className="min-w-0">
-                      <div className="text-sm font-medium text-foreground wrap-break-word">{benefit.label}</div>
-                      <div className="text-xs text-muted-foreground wrap-break-word">{coverage(benefit.categoryIds)}</div>
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+          {plans.map((plan, index) => {
+            const color = levelColor(index);
+            const topDiscount = plan.benefits.reduce((max, b) => Math.max(max, b.discountPercent), 0);
+            return (
+              <div
+                key={plan.id}
+                className={`group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition-shadow hover:shadow-md ${
+                  plan.isActive ? "" : "opacity-70"
+                }`}
+              >
+                <div className={`h-1.5 ${color.solid}`} aria-hidden="true" />
+                <div className="flex flex-1 flex-col gap-4 p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${color.pill}`}>
+                        <Crown size={20} aria-hidden="true" />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="m-0 truncate text-lg font-bold leading-tight text-foreground">{plan.name}</h3>
+                        <p className="m-0 mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <Users size={12} aria-hidden="true" />
+                          {t.admin.mbMembersCount.replace("{n}", n(plan.memberCount))}
+                        </p>
+                      </div>
                     </div>
-                    <span className="text-sm font-bold tabular-nums text-amber-700 dark:text-amber-400 whitespace-nowrap">
-                      {n(benefit.discountPercent)}%
-                    </span>
-                  </li>
-                ))}
-              </ul>
+                    {plan.isActive ? (
+                      topDiscount > 0 && (
+                        <span className={`shrink-0 rounded-full px-3 py-1 text-sm font-bold tabular-nums ${color.pill}`}>
+                          {n(topDiscount)}%
+                        </span>
+                      )
+                    ) : (
+                      <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
+                        {t.admin.mbInactive}
+                      </span>
+                    )}
+                  </div>
 
-              {(canEdit || canDelete) && (
-                <div className="flex items-center justify-end gap-1 mt-auto">
-                  {canEdit && (
-                    <button
-                      type="button"
-                      onClick={() => onEdit(plan)}
-                      aria-label={t.admin.mbEdit}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
-                    >
-                      <Pencil size={15} aria-hidden="true" />
-                    </button>
+                  {plan.minSpend !== null && (
+                    <p className="m-0 flex items-start gap-2 rounded-xl bg-indigo-50 px-3 py-2 text-xs font-medium text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300">
+                      <Sparkles size={14} className="mt-px shrink-0" aria-hidden="true" />
+                      {t.admin.mbAutoLine.replace("{amount}", `${symbol}${n(Math.round(plan.minSpend).toLocaleString())}`)}
+                    </p>
                   )}
-                  {canDelete && (
-                    <Popconfirm
-                      title={t.admin.mbDeleteLevelConfirm}
-                      okText={t.admin.mbDelete}
-                      cancelText={t.admin.mbCancel}
-                      okButtonProps={{ danger: true }}
-                      onConfirm={() => onDelete(plan)}
-                    >
+
+                  <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                    {plan.benefits.map((benefit, benefitIndex) => (
+                      <li
+                        key={benefitIndex}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-border/70 px-3 py-2.5"
+                      >
+                        <div className="min-w-0">
+                          <div className="wrap-break-word text-sm font-medium text-foreground">{benefit.label}</div>
+                          <div className="wrap-break-word text-xs text-muted-foreground">{coverage(benefit.categoryIds)}</div>
+                        </div>
+                        <span className={`shrink-0 rounded-lg px-2 py-1 text-sm font-bold tabular-nums ${color.pill}`}>
+                          {n(benefit.discountPercent)}%
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                {(canEdit || canDelete) && (
+                  <div className="flex items-center justify-end gap-1 border-t border-border bg-muted/30 px-3 py-2">
+                    {canEdit && (
                       <button
                         type="button"
-                        aria-label={t.admin.mbDelete}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-rose-600"
+                        onClick={() => onEdit(plan)}
+                        aria-label={t.admin.mbEdit}
+                        title={t.admin.mbEdit}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
                       >
-                        <Trash2 size={15} aria-hidden="true" />
+                        <Pencil size={15} aria-hidden="true" />
                       </button>
-                    </Popconfirm>
-                  )}
-                </div>
-              )}
-            </div>
-          ))}
+                    )}
+                    {canDelete && (
+                      <Popconfirm
+                        title={t.admin.mbDeleteLevelConfirm}
+                        okText={t.admin.mbDelete}
+                        cancelText={t.admin.mbCancel}
+                        okButtonProps={{ danger: true }}
+                        onConfirm={() => onDelete(plan)}
+                      >
+                        <button
+                          type="button"
+                          aria-label={t.admin.mbDelete}
+                          title={t.admin.mbDelete}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-rose-600"
+                        >
+                          <Trash2 size={15} aria-hidden="true" />
+                        </button>
+                      </Popconfirm>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

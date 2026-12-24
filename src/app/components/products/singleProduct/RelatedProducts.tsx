@@ -1,4 +1,5 @@
 "use client";
+import { storeBase } from "@/lib/utils/storePath";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -128,7 +129,7 @@ export function RelatedProducts({ storeSlug, storeId, currentProductId, category
           {t.shop.youMayAlsoLike}
         </h2>
         <Link
-          href={sameCategoryCount > 0 ? `/${storeSlug}/category/${categorySlug}` : `/${storeSlug}/shop`}
+          href={sameCategoryCount > 0 ? `${storeBase(storeSlug)}/category/${categorySlug}` : `${storeBase(storeSlug)}/shop`}
           className="shrink-0 text-sm font-semibold text-primary hover:underline"
         >
           {t.shop.viewAll}

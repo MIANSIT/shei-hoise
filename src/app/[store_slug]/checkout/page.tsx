@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // app/[store_slug]/checkout/page.tsx - SIMPLIFIED PHONE-ONLY CHECKOUT
 "use client";
+import { storeBase } from "@/lib/utils/storePath";
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -263,7 +264,7 @@ export default function CheckoutPage() {
       hasAttemptedCheckout.current
     ) {
       const redirectTimer = setTimeout(() => {
-        router.push(`/${store_slug}/order-status`);
+        router.push(`${storeBase(store_slug)}/order-status`);
       }, 2000);
 
       return () => clearTimeout(redirectTimer);
@@ -800,7 +801,7 @@ export default function CheckoutPage() {
         if (result.payToken) {
           setOpeningPayment(true);
           rememberPayment(store_slug, result.payToken);
-          router.replace(`/${store_slug}/pay/${result.payToken}`);
+          router.replace(`${storeBase(store_slug)}/pay/${result.payToken}`);
           return;
         }
 
@@ -911,7 +912,7 @@ export default function CheckoutPage() {
           <p className="text-lg font-semibold text-foreground">{t.cart.cartEmpty}</p>
           <p className="text-sm text-muted-foreground mt-2">{t.cart.addProductsPrompt}</p>
           <button
-            onClick={() => router.push(`/${store_slug}/shop`)}
+            onClick={() => router.push(`${storeBase(store_slug)}/shop`)}
             className="mt-6 inline-flex items-center gap-2 px-6 py-3 rounded-full font-bold text-sm bg-primary text-primary-foreground hover:bg-primary-hover active:scale-95 transition-all duration-200"
           >
             {t.cart.continueShoppingAt} {store_slug}
@@ -987,7 +988,7 @@ export default function CheckoutPage() {
                 clearAccountCreationFlags();
                 clearFormData();
               }, 1000);
-              router.push(`/${store_slug}/order-status`);
+              router.push(`${storeBase(store_slug)}/order-status`);
             }}
             orderData={invoiceData}
             showCloseButton={true}

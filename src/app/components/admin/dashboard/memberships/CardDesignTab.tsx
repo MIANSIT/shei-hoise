@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Checkbox, Input, Select, Spin, Switch } from "antd";
-import { ImageUp, Mail, Sparkles } from "lucide-react";
+import { CreditCard, ImageUp, Mail, Sparkles } from "lucide-react";
 import { useTranslation } from "@/lib/hook/useTranslation";
 import { useSheiNotification } from "@/lib/hook/useSheiNotification";
 import {
@@ -36,6 +36,39 @@ interface CardDesignTabProps {
 }
 
 const MIN_BOX = 20;
+
+/** One side of the tab: a header with an icon tile, then the body. */
+function Panel({
+  icon,
+  tone,
+  title,
+  hint,
+  children,
+}: {
+  icon: React.ReactNode;
+  tone: string;
+  title: string;
+  hint: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+      <div className="flex items-start gap-3 border-b border-border px-5 py-4">
+        <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tone}`}>{icon}</div>
+        <div className="min-w-0">
+          <h2 className="m-0 text-base font-bold text-foreground">{title}</h2>
+          <p className="m-0 mt-0.5 text-xs text-muted-foreground">{hint}</p>
+        </div>
+      </div>
+      <div className="space-y-5 p-5">{children}</div>
+    </section>
+  );
+}
+
+const primaryButton =
+  "inline-flex items-center justify-center gap-1.5 rounded-xl h-10 px-5 bg-indigo-600 text-sm font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 transition-colors disabled:opacity-60";
+const secondaryButton =
+  "inline-flex items-center justify-center gap-1.5 rounded-xl h-10 px-4 border border-border bg-card text-sm font-semibold text-foreground hover:bg-muted transition-colors disabled:opacity-60";
 
 /** Where the two boxes start on a fresh picture: roughly where a card usually has a name and an ID. */
 function defaultSlots(d: Dims): Slots {
@@ -382,11 +415,12 @@ export default function CardDesignTab({ storeId, canEdit }: CardDesignTabProps) 
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
-      <section className="rounded-2xl border border-border bg-card p-5 space-y-4 min-w-0">
-        <div>
-          <h2 className="m-0 text-base font-bold text-foreground">{t.admin.mbCardTitle}</h2>
-          <p className="m-0 mt-1 text-xs text-muted-foreground">{t.admin.mbCardHint}</p>
-        </div>
+      <Panel
+        icon={<CreditCard size={20} aria-hidden="true" />}
+        tone="bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-300"
+        title={t.admin.mbCardTitle}
+        hint={t.admin.mbCardHint}
+      >
 
         {canEdit && (
           <div className="flex flex-wrap items-center gap-3">
@@ -404,7 +438,7 @@ export default function CardDesignTab({ storeId, canEdit }: CardDesignTabProps) 
             <button
               type="button"
               onClick={() => fileInput.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-xl h-9 px-3.5 border border-border bg-card text-sm font-semibold text-foreground hover:bg-muted transition-colors"
+              className={secondaryButton}
             >
               <ImageUp size={15} aria-hidden="true" />
               {imageSrc ? t.admin.mbCardReplace : t.admin.mbCardChoose}
@@ -437,10 +471,15 @@ export default function CardDesignTab({ storeId, canEdit }: CardDesignTabProps) 
                 {(["name", "number"] as SlotKey[]).map((key) => (
                   <div
                     key={key}
-                    className={`rounded-xl border p-3 space-y-2 ${key === active ? "border-indigo-400" : "border-border"}`}
+                    className={`rounded-xl border p-4 space-y-3 transition-colors ${
+                      key === active ? "border-indigo-400 bg-indigo-50/40 dark:bg-indigo-950/20" : "border-border"
+                    }`}
                     onFocusCapture={() => setActive(key)}
                   >
-                    <div className="text-sm font-bold text-foreground">{slotLabels[key]}</div>
+                    <div className="flex items-center gap-2 text-sm font-bold text-foreground">
+                      <span className={`h-2.5 w-2.5 rounded-full ${key === active ? "bg-indigo-500" : "bg-rose-500"}`} aria-hidden="true" />
+                      {slotLabels[key]}
+                    </div>
                     <div>
                       <label htmlFor={`mb-font-${key}`} className={labelClass}>{t.admin.mbCardFont}</label>
                       <Select
@@ -461,7 +500,7 @@ export default function CardDesignTab({ storeId, canEdit }: CardDesignTabProps) 
                           value={slots[key].color}
                           onChange={(e) => patchActive(key, { color: e.target.value })}
                           disabled={!canEdit}
-                          className="mt-1 h-8 w-full cursor-pointer rounded border border-border bg-transparent"
+                          className="mt-1 h-9 w-full cursor-pointer rounded-lg border border-border bg-transparent p-0.5"
                         />
                       </div>
                       <div>
@@ -487,7 +526,7 @@ export default function CardDesignTab({ storeId, canEdit }: CardDesignTabProps) 
                   type="button"
                   onClick={saveCard}
                   disabled={savingCard}
-                  className="inline-flex items-center gap-1.5 rounded-xl h-9 px-3.5 bg-indigo-600 text-sm font-semibold text-white hover:bg-indigo-700 transition-colors disabled:opacity-60"
+                  className={primaryButton}
                 >
                   {savingCard && <Spin size="small" />}
                   {t.admin.mbCardSave}
@@ -498,7 +537,7 @@ export default function CardDesignTab({ storeId, canEdit }: CardDesignTabProps) 
                   type="button"
                   onClick={showSample}
                   disabled={sampling}
-                  className="inline-flex items-center gap-1.5 rounded-xl h-9 px-3.5 border border-border bg-card text-sm font-semibold text-foreground hover:bg-muted transition-colors disabled:opacity-60"
+                  className={secondaryButton}
                 >
                   <Sparkles size={14} aria-hidden="true" />
                   {t.admin.mbCardSample}
@@ -515,21 +554,27 @@ export default function CardDesignTab({ storeId, canEdit }: CardDesignTabProps) 
             )}
           </>
         ) : (
-          <p className="m-0 rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+          <button
+            type="button"
+            disabled={!canEdit}
+            onClick={() => fileInput.current?.click()}
+            className="flex w-full flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-border bg-muted/30 p-10 text-center text-sm text-muted-foreground transition-colors hover:border-indigo-400 hover:bg-indigo-50/40 disabled:cursor-default disabled:hover:border-border disabled:hover:bg-muted/30"
+          >
+            <ImageUp size={28} aria-hidden="true" />
             {t.admin.mbCardNoPicture}
-          </p>
+          </button>
         )}
-      </section>
+      </Panel>
 
-      <section className="rounded-2xl border border-border bg-card p-5 space-y-4 min-w-0">
-        <div>
-          <h2 className="m-0 text-base font-bold text-foreground">{t.admin.mbEmailSectionTitle}</h2>
-          <p className="m-0 mt-1 text-xs text-muted-foreground">{t.admin.mbEmailSectionHint}</p>
-        </div>
-
-        <label className="flex items-center gap-2 text-sm text-foreground">
-          <Switch checked={emailEnabled} onChange={setEmailEnabled} disabled={!canEdit} aria-label={t.admin.mbEmailOn} />
+      <Panel
+        icon={<Mail size={20} aria-hidden="true" />}
+        tone="bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-300"
+        title={t.admin.mbEmailSectionTitle}
+        hint={t.admin.mbEmailSectionHint}
+      >
+        <label className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 px-4 py-3 text-sm font-medium text-foreground">
           {t.admin.mbEmailOn}
+          <Switch checked={emailEnabled} onChange={setEmailEnabled} disabled={!canEdit} aria-label={t.admin.mbEmailOn} />
         </label>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -563,7 +608,7 @@ export default function CardDesignTab({ storeId, canEdit }: CardDesignTabProps) 
                 value={brand[key]}
                 onChange={(e) => setBrand((prev) => ({ ...prev, [key]: e.target.value }))}
                 disabled={!canEdit}
-                className="mt-1 h-8 w-full cursor-pointer rounded border border-border bg-transparent"
+                className="mt-1 h-10 w-full cursor-pointer rounded-lg border border-border bg-transparent p-0.5"
               />
             </div>
           ))}
@@ -575,13 +620,13 @@ export default function CardDesignTab({ storeId, canEdit }: CardDesignTabProps) 
               type="button"
               onClick={saveEmail}
               disabled={savingEmail}
-              className="inline-flex items-center gap-1.5 rounded-xl h-9 px-3.5 bg-indigo-600 text-sm font-semibold text-white hover:bg-indigo-700 transition-colors disabled:opacity-60"
+              className={primaryButton}
             >
               {savingEmail && <Spin size="small" />}
               {t.admin.mbEmailSaveBtn}
             </button>
 
-            <div className="rounded-xl border border-border p-3 space-y-2">
+            <div className="space-y-2 rounded-xl border border-dashed border-border bg-muted/30 p-4">
               <div className="text-sm font-bold text-foreground">{t.admin.mbTestTitle}</div>
               <div className="flex gap-2">
                 <Input
@@ -595,7 +640,7 @@ export default function CardDesignTab({ storeId, canEdit }: CardDesignTabProps) 
                   type="button"
                   onClick={sendTest}
                   disabled={testing || !testEmail.trim()}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl h-8 px-3 border border-border bg-card text-sm font-semibold text-foreground hover:bg-muted transition-colors disabled:opacity-60"
+                  className={`${secondaryButton} shrink-0`}
                 >
                   {testing ? <Spin size="small" /> : <Mail size={14} aria-hidden="true" />}
                   {t.admin.mbTestSend}
@@ -604,7 +649,7 @@ export default function CardDesignTab({ storeId, canEdit }: CardDesignTabProps) 
             </div>
           </>
         )}
-      </section>
+      </Panel>
     </div>
   );
 }

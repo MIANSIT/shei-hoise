@@ -1,4 +1,5 @@
 "use client";
+import { storeBase } from "@/lib/utils/storePath";
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -22,8 +23,8 @@ export default function ReviewInvitePage() {
     if (authLoading || !token || !store_slug) return;
 
     if (!session) {
-      const redirectTo = `/${store_slug}/review/${token}`;
-      router.replace(`/${store_slug}/signup?redirect=${encodeURIComponent(redirectTo)}`);
+      const redirectTo = `${storeBase(store_slug)}/review/${token}`;
+      router.replace(`${storeBase(store_slug)}/signup?redirect=${encodeURIComponent(redirectTo)}`);
       return;
     }
 
@@ -32,14 +33,14 @@ export default function ReviewInvitePage() {
         if (result.reason === "unauthorized") {
           // Session existed a moment ago but isn't valid server-side —
           // send them through signup/login again rather than dead-end.
-          const redirectTo = `/${store_slug}/review/${token}`;
-          router.replace(`/${store_slug}/signup?redirect=${encodeURIComponent(redirectTo)}`);
+          const redirectTo = `${storeBase(store_slug)}/review/${token}`;
+          router.replace(`${storeBase(store_slug)}/signup?redirect=${encodeURIComponent(redirectTo)}`);
           return;
         }
         setErrorReason(result.reason);
         return;
       }
-      router.replace(`/${store_slug}/product/${result.productSlug}`);
+      router.replace(`${storeBase(store_slug)}/product/${result.productSlug}`);
     });
   }, [authLoading, session, token, store_slug, router]);
 
