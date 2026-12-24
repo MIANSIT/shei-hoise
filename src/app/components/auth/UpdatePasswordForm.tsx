@@ -1,4 +1,5 @@
 "use client";
+import { storeBase } from "@/lib/utils/storePath";
 
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -58,12 +59,12 @@ export function UpdatePasswordForm({
   const [isCheckingSession, setIsCheckingSession] = useState(true);
 
   const backToLoginHref =
-    type === "admin" ? "/admin-login" : `/${storeSlug}/login`;
+    type === "admin" ? "/admin-login" : `${storeBase(storeSlug)}/login`;
 
   const forgotPasswordHref =
     type === "admin"
       ? "/admin-login/forgot-password"
-      : `/${storeSlug}/forgot-password`;
+      : `${storeBase(storeSlug)}/forgot-password`;
 
   useEffect(() => {
     // Immediately check for an existing session.

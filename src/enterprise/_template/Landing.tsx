@@ -1,4 +1,5 @@
 "use client";
+import { storeBase } from "@/lib/utils/storePath";
 
 import Image from "next/image";
 import { HoverPrefetchLink } from "@/app/components/common/HoverPrefetchLink";
@@ -12,7 +13,7 @@ import type { EnterpriseLandingProps } from "@/enterprise/types";
  *
  * It renders inside the store layout, so the store header, footer, theme,
  * pixels and WhatsApp button are already there. Link with the slug prefix
- * (`/${storeSlug}/shop`): it works on sheihoise.com and on the store's own
+ * (`${storeBase(storeSlug)}/shop`): it works on sheihoise.com and on the store's own
  * domain.
  */
 export function TemplateLanding({ storeSlug, data }: EnterpriseLandingProps) {
@@ -41,7 +42,7 @@ export function TemplateLanding({ storeSlug, data }: EnterpriseLandingProps) {
             </p>
           )}
           <HoverPrefetchLink
-            href={`/${storeSlug}/shop`}
+            href={`${storeBase(storeSlug)}/shop`}
             className="mt-10 inline-flex rounded-full bg-primary px-8 py-3 font-semibold text-primary-foreground"
           >
             {t.home.shopAll}
@@ -56,7 +57,7 @@ export function TemplateLanding({ storeSlug, data }: EnterpriseLandingProps) {
             {categories.slice(0, 8).map((category) => (
               <HoverPrefetchLink
                 key={category.id}
-                href={`/${storeSlug}/category/${encodeURIComponent(category.slug)}`}
+                href={`${storeBase(storeSlug)}/category/${encodeURIComponent(category.slug)}`}
                 className="rounded-2xl border p-6 text-center font-medium hover:bg-muted"
               >
                 {category.name}

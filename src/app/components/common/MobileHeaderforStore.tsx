@@ -1,4 +1,5 @@
 "use client";
+import { storeBase, storeHome } from "@/lib/utils/storePath";
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
@@ -95,9 +96,9 @@ export default function MobileHeader({
   }, [pathname]);
 
   const navLinks: NavLink[] = [
-    { name: t.nav.home, path: `/${storeSlug}` },
-    { name: t.nav.shop, path: `/${storeSlug}/shop` },
-    { name: t.nav.generateOrder, path: `/${storeSlug}/generate-orders-link` },
+    { name: t.nav.home, path: `${storeHome(storeSlug)}` },
+    { name: t.nav.shop, path: `${storeBase(storeSlug)}/shop` },
+    { name: t.nav.generateOrder, path: `${storeBase(storeSlug)}/generate-orders-link` },
   ];
 
   // AuthLinks for mobile menu
@@ -106,11 +107,11 @@ export default function MobileHeader({
       ? [
           {
             name: t.nav.login,
-            path: `/${storeSlug}/login?redirect=/${storeSlug}`,
+            path: `${storeBase(storeSlug)}/login?redirect=${storeHome(storeSlug)}`,
           },
           {
             name: t.nav.signup,
-            path: `/${storeSlug}/signup?redirect=/${storeSlug}`,
+            path: `${storeBase(storeSlug)}/signup?redirect=${storeHome(storeSlug)}`,
             isHighlighted: true,
           },
         ]
@@ -226,9 +227,9 @@ export default function MobileHeader({
                   {isLoggedIn && (
                     <li>
                       <Link
-                        href={`/${storeSlug}/order-status`}
+                        href={`${storeBase(storeSlug)}/order-status`}
                         className={`block py-2 px-3 rounded-md transition-colors duration-200 text-left text-sm ${
-                          pathname === `/${storeSlug}/order-status`
+                          pathname === `${storeBase(storeSlug)}/order-status`
                             ? "bg-accent text-accent-foreground"
                             : "text-foreground hover:bg-accent"
                         } ${!menuOpen ? "pointer-events-none" : ""}`}

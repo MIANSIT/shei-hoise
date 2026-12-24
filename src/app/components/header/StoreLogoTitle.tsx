@@ -1,3 +1,4 @@
+import { storeHome } from "@/lib/utils/storePath";
 import Link from "next/link";
 import Image from "next/image";
 
@@ -19,7 +20,7 @@ export default function StoreLogoTitle({
 
   return (
     <Link
-      href={`/${storeSlug}`}
+      href={`${storeHome(storeSlug)}`}
       className="flex items-center gap-2 min-w-0 hover:text-gray-400"
     >
       {logoUrl ? (

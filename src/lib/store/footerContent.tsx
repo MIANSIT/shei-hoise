@@ -1,3 +1,4 @@
+import { storeBase } from "@/lib/utils/storePath";
 export const footerContent = {
   brand: {
     name: "Shei Hoise ",
@@ -41,8 +42,8 @@ export const footerContent = {
     // { label: "Sitemap", href: "#" },
   ],
   bottomLinksStore: (store_slug: string) => [
-    { label: "Privacy & Policy", href: `/${store_slug}/privacy-policy` },
-    { label: "Terms & Condition", href: `/${store_slug}/terms-and-conditions` },
+    { label: "Privacy & Policy", href: `${storeBase(store_slug)}/privacy-policy` },
+    { label: "Terms & Condition", href: `${storeBase(store_slug)}/terms-and-conditions` },
     // { label: "Cookies", href: "#" },
     // { label: "Sitemap", href: "#" },
   ],

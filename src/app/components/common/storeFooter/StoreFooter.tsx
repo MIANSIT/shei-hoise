@@ -1,4 +1,5 @@
 "use client";
+import { storeHome } from "@/lib/utils/storePath";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -162,7 +163,7 @@ export default function StoreFooter({
               <div>
                 {storeName && (
                   <Link
-                    href={`/${storeSlug}`}
+                    href={`${storeHome(storeSlug)}`}
                     className="text-xl font-bold text-footer-foreground hover:text-primary transition-colors"
                   >
                     {storeName}
@@ -294,7 +295,7 @@ export default function StoreFooter({
               <div>
                 {storeName && (
                   <Link
-                    href={`/${storeSlug}`}
+                    href={`${storeHome(storeSlug)}`}
                     className="text-xl font-bold text-footer-foreground hover:text-primary transition-colors"
                   >
                     {storeName}

@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
+import { storeBase } from "@/lib/utils/storePath";
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { LoginFormType } from "@/lib/utils/formSchema";
@@ -76,7 +77,7 @@ export function LoginForm() {
         
         if (fromCheckout && checkoutStoreSlug) {
           // Redirect back to checkout with the same store slug
-          router.push(`/${checkoutStoreSlug}/checkout`);
+          router.push(`${storeBase(checkoutStoreSlug)}/checkout`);
         } else {
           // Normal redirect
           router.push(redirectTo);

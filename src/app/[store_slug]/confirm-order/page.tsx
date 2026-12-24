@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
+import { storeBase, storeHome } from "@/lib/utils/storePath";
 
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useSearchParams, useParams, useRouter } from "next/navigation";
@@ -160,7 +161,7 @@ export default function ConfirmOrderPage() {
       } catch (err: any) {
         console.error("❌ Error fetching token data:", err);
         notify.error(err.message);
-        router.push(`/${storeSlug}`);
+        router.push(`${storeHome(storeSlug)}`);
       } finally {
         setLoadingToken(false);
       }
@@ -789,7 +790,7 @@ export default function ConfirmOrderPage() {
           <h1 className="text-2xl font-bold mb-4">Order Not Found</h1>
           <p>The order link has expired or is invalid.</p>
           <button
-            onClick={() => router.push(`/${storeSlug}`)}
+            onClick={() => router.push(`${storeHome(storeSlug)}`)}
             className="mt-4 px-4 py-2 bg-primary text-white rounded-lg"
           >
             Return to Store
@@ -825,7 +826,7 @@ export default function ConfirmOrderPage() {
             isOpen={showInvoice}
             onClose={() => {
               setShowInvoice(false);
-              router.push(`/${storeSlug}/order-status`);
+              router.push(`${storeBase(storeSlug)}/order-status`);
             }}
             orderData={invoiceData}
             showCloseButton={true}

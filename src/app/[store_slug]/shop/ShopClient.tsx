@@ -1,4 +1,5 @@
 "use client";
+import { storeBase } from "@/lib/utils/storePath";
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -159,8 +160,8 @@ export default function ShopClient({ storeSlug: store_slug, categorySlug }: Shop
       {},
       "",
       isCategoryOnly
-        ? `/${store_slug}/category/${encodeURIComponent(categorySlug)}`
-        : `/${store_slug}/shop${qs ? `?${qs}` : ""}`,
+        ? `${storeBase(store_slug)}/category/${encodeURIComponent(categorySlug)}`
+        : `${storeBase(store_slug)}/shop${qs ? `?${qs}` : ""}`,
     );
   };
 

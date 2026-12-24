@@ -1,4 +1,5 @@
 "use client";
+import { storeBase } from "@/lib/utils/storePath";
 
 import { useEffect, useRef, useState } from "react";
 import { HoverPrefetchLink } from "@/app/components/common/HoverPrefetchLink";
@@ -93,7 +94,7 @@ export function HeaderSearch({ storeSlug, className = "", onExpandedChange }: He
 
   const goToShopSearch = (q: string) => {
     setOpen(false);
-    router.push(`/${storeSlug}/shop?search=${encodeURIComponent(q)}`);
+    router.push(`${storeBase(storeSlug)}/shop?search=${encodeURIComponent(q)}`);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -192,7 +193,7 @@ export function HeaderSearch({ storeSlug, className = "", onExpandedChange }: He
                   return (
                     <HoverPrefetchLink
                       key={product.id}
-                      href={`/${storeSlug}/product/${product.slug}`}
+                      href={`${storeBase(storeSlug)}/product/${product.slug}`}
                       onClick={() => setOpen(false)}
                       className="flex items-center gap-3 px-3.5 py-2.5 hover:bg-accent transition-colors border-b border-border last:border-b-0"
                     >

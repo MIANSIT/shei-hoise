@@ -8,7 +8,7 @@ import { hostToDomain } from "@/lib/customDomain/normalize";
  * the owner in the dashboard (stores.custom_domain); see docker/ENTERPRISE_SITES.md.
  *
  * Main app: once a shop's domain is live, sheihoise.com/<slug>/* redirects
- * there. Nothing else changes.
+ * there (307, so browsers don't keep it if the domain goes). Nothing else changes.
  *
  * Enterprise container (ENTERPRISE_SITES=true): every request arrives on some
  * shop's own domain. The Host header picks the shop, then "/shop" is served by
@@ -51,7 +51,10 @@ export async function proxy(request: NextRequest) {
     if (!site?.live) return NextResponse.next();
 
     const rest = pathname.slice(firstSegment.length + 1) || "/";
-    return NextResponse.redirect(`https://${site.domain}${rest}${search}`, 308);
+    // 307, not 308: browsers cache a permanent redirect for good, so if the
+    // shop later drops its domain or leaves the plan, past visitors would keep
+    // being sent to a domain that no longer serves it.
+    return NextResponse.redirect(`https://${site.domain}${rest}${search}`, 307);
   }
 
   if (PASSTHROUGH_ROUTES.has(firstSegment)) return NextResponse.next();
@@ -91,5 +94,11 @@ export async function proxy(request: NextRequest) {
 export const config = {
   // Skip API routes, Next internals and files with an extension (public/
   // assets, robots.txt, sitemap.xml, icons).
-  matcher: ["/((?!api/|_next/|.*\\.[A-Za-z0-9]+$).*)"],
+  matcher: [
+    "/((?!api/|_next/|.*\\.[A-Za-z0-9]+$).*)",
+    // On a shop's own domain these two are the shop's (src/app/[store_slug]/
+    // sitemap.xml and robots.txt); on sheihoise.com the proxy lets them through.
+    "/sitemap.xml",
+    "/robots.txt",
+  ],
 };

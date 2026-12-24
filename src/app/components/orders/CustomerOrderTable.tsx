@@ -1,5 +1,6 @@
 // components/orders/CustomerOrderTable.tsx
 "use client";
+import { storeHome } from "@/lib/utils/storePath";
 
 import { StoreOrder } from "../../../lib/types/order";
 import { Copy, Check, ExternalLink, Receipt } from "lucide-react";
@@ -111,7 +112,7 @@ export default function OrdersTable({
 
   // Get store URL
   const getStoreUrl = (storeSlug: string) => {
-    return `/${storeSlug}`;
+    return `${storeHome(storeSlug)}`;
   };
 
   return (

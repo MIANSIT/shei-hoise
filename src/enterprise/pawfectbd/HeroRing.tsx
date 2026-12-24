@@ -1,4 +1,5 @@
 "use client";
+import { storeBase } from "@/lib/utils/storePath";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
@@ -139,7 +140,7 @@ export function HeroRing({ products, storeSlug, currency, onAdd }: HeroRingProps
           s.dragging = false;
           if (s.dragDist < 6) {
             const item = (e.target as HTMLElement).closest<HTMLElement>("[data-slug]");
-            if (item?.dataset.slug) router.push(`/${storeSlug}/product/${item.dataset.slug}`);
+            if (item?.dataset.slug) router.push(`${storeBase(storeSlug)}/product/${item.dataset.slug}`);
           }
         }}
         onPointerLeave={() => {

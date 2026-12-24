@@ -22,6 +22,8 @@ import { AnnouncementBar } from "@/app/components/common/AnnouncementBar";
 import { PayReminder } from "@/app/components/storefront/payment/PayReminder";
 import { safeJsonLd } from "@/lib/utils/safeJsonLd";
 import { storeUrl } from "@/lib/utils/storeUrl";
+import { isOwnDomainMode, storeBase } from "@/lib/utils/storePath";
+import { StoreDomainMode } from "@/app/components/storefront/StoreDomainMode";
 
 const baseUrl =
   process.env.NEXT_PUBLIC_SITE_URL ||
@@ -169,6 +171,7 @@ export default async function StoreLayout({
   };
 
   return (
+    <StoreDomainMode ownDomain={isOwnDomainMode()}>
     <div
       className="min-h-screen flex flex-col bg-background text-foreground"
       data-store-theme={palette ? storeData.id : undefined}
@@ -210,9 +213,10 @@ export default async function StoreLayout({
         contactEmail={storeData.contact_email ?? undefined}
         contactPhone={storeData.contact_phone ?? undefined}
         contactAddress={storeData.business_address ?? undefined}
-        aboutLink={`/${store_slug}/about-us`}
+        aboutLink={`${storeBase(store_slug)}/about-us`}
         socialLinks={socialLinks}
       />
     </div>
+    </StoreDomainMode>
   );
 }
