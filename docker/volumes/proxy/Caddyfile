@@ -42,6 +42,13 @@ www.{$SITE_DOMAIN} {
 	reverse_proxy kong:8000
 }
 
+# Pawfect pet shop chat (/opt/sales-agent). Remove this block to take it down.
+chat-pawfect.sheihoise.com {
+	reverse_proxy pawfect-chat:3001 {
+		flush_interval -1
+	}
+}
+
 # Every other host: a shop's own domain, served by the enterprise container
 # (docker/docker-compose.enterprise.yml), which picks the shop from the Host
 # header. The named sites above are more specific, so they always win.
