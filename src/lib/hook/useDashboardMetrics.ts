@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import type { DashboardSummaryPayload } from "@/lib/queries/dashboard/getDashboardSummary";
 
 import { formatDate } from "@/lib/utils/formatDate";
-export type TimePeriod = "weekly" | "monthly" | "yearly" | "all";
+export type TimePeriod = "weekly" | "monthly" | "thisMonth" | "lastMonth" | "yearly" | "all";
 export type OrderStatus =
   | "pending"
   | "confirmed"
