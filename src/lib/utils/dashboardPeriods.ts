@@ -1,4 +1,5 @@
 import type { TimePeriod } from "@/lib/hook/useDashboardMetrics";
+import type { translations } from "@/lib/i18n/translations";
 
 const STORE_TIMEZONE = "Asia/Dhaka";
 
@@ -26,6 +27,12 @@ const addDays = (dateStr: string, days: number): string => {
   return d.toISOString().slice(0, 10);
 };
 
+/** @returns the given day of the month `offset` months from dateStr's month; day 0 is the last day of the month before */
+const dayOfMonth = (dateStr: string, offset: number, day: number): string => {
+  const [year, month] = dateStr.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1 + offset, day)).toISOString().slice(0, 10);
+};
+
 /**
  * Computes the current/previous period date ranges (in the store's own
  * Asia/Dhaka business day, not the viewer's local timezone) for a given
@@ -49,6 +56,27 @@ export function getDashboardPeriodRange(period: TimePeriod): DashboardPeriodRang
     };
   }
 
+  // This month so far is compared with the same days of last month (all of it, when last month is shorter).
+  if (period === "thisMonth") {
+    const sameDay = dayOfMonth(today, -1, Number(today.slice(8)));
+    const prevMonthEnd = dayOfMonth(today, 0, 0);
+    return {
+      periodStart: dayOfMonth(today, 0, 1),
+      periodEnd: today,
+      prevPeriodStart: dayOfMonth(today, -1, 1),
+      prevPeriodEnd: sameDay < prevMonthEnd ? sameDay : prevMonthEnd,
+    };
+  }
+
+  if (period === "lastMonth") {
+    return {
+      periodStart: dayOfMonth(today, -1, 1),
+      periodEnd: dayOfMonth(today, 0, 0),
+      prevPeriodStart: dayOfMonth(today, -2, 1),
+      prevPeriodEnd: dayOfMonth(today, -1, 0),
+    };
+  }
+
   const spanDays = period === "weekly" ? 7 : period === "monthly" ? 30 : 365;
 
   const periodEnd = today;
@@ -57,4 +85,32 @@ export function getDashboardPeriodRange(period: TimePeriod): DashboardPeriodRang
   const prevPeriodStart = addDays(prevPeriodEnd, -(spanDays - 1));
 
   return { periodStart, periodEnd, prevPeriodStart, prevPeriodEnd };
+}
+
+type AdminText = (typeof translations)["en"]["admin"] | (typeof translations)["bn"]["admin"];
+
+/** @returns the period's name as shown on cards and section headings */
+export function getPeriodLabel(period: TimePeriod, text: AdminText): string {
+  const labels: Record<TimePeriod, string> = {
+    weekly: text.periodLast7,
+    monthly: text.periodLast30,
+    thisMonth: text.periodThisMonth,
+    lastMonth: text.periodLastMonth,
+    yearly: text.periodLast365,
+    all: text.periodAllTime,
+  };
+  return labels[period];
+}
+
+/** @returns what a change percentage is measured against; empty for all time, which has nothing before it */
+export function getComparisonText(period: TimePeriod, text: AdminText): string {
+  const labels: Record<TimePeriod, string> = {
+    weekly: text.vsPrev7,
+    monthly: text.vsPrev30,
+    thisMonth: text.vsSameDaysLastMonth,
+    lastMonth: text.vsMonthBefore,
+    yearly: text.vsPrev365,
+    all: "",
+  };
+  return labels[period];
 }
