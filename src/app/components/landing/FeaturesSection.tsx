@@ -20,7 +20,7 @@ export default function FeaturesSection() {
     { icon: Bell,     title: t.landing.feature2Title, description: t.landing.feature2Desc, color: "text-chart-5", span: "lg:col-span-2" },
     { icon: GitBranch,title: t.landing.feature3Title, description: t.landing.feature3Desc, color: "text-chart-3", span: "lg:col-span-2" },
     { icon: Wallet,   title: t.landing.feature4Title, description: t.landing.feature4Desc, color: "text-chart-4", span: "lg:col-span-2" },
-    { icon: Package,  title: t.landing.feature5Title, description: t.landing.feature5Desc, color: "text-chart-1", span: "lg:col-span-2" },
+    { icon: Package,  title: t.landing.feature5Title, description: t.landing.feature5Desc, color: "text-sky-300", span: "lg:col-span-2" },
     { icon: Users,    title: t.landing.feature6Title, description: t.landing.feature6Desc, color: "text-chart-2", span: "lg:col-span-2" },
   ];
 
@@ -60,9 +60,9 @@ export default function FeaturesSection() {
     <section
       ref={scope as React.RefObject<HTMLElement>}
       id="features"
-      className="relative overflow-hidden bg-zinc-950 px-4 py-14 text-white md:px-8 md:py-20"
+      className="relative overflow-hidden bg-brand-band px-4 py-14 text-white md:px-8 md:py-20"
     >
-      <div aria-hidden="true" className="pointer-events-none absolute -top-40 left-1/2 h-96 w-3xl -translate-x-1/2 rounded-full bg-chart-2/20 blur-3xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute -top-40 left-1/2 h-96 w-3xl -translate-x-1/2 rounded-full bg-brand-glow/30 blur-3xl" />
       <div className="container relative mx-auto text-center mb-10 md:mb-12">
         <SectionEyebrow reveal dark>{t.landing.featuresEyebrow}</SectionEyebrow>
         <h2 data-reveal className="mx-auto mb-4 max-w-3xl text-3xl font-bold leading-tight md:text-5xl">
@@ -70,7 +70,7 @@ export default function FeaturesSection() {
         </h2>
         <p
           data-reveal
-          className="text-lg md:text-xl text-zinc-400 max-w-2xl mx-auto"
+          className="text-lg md:text-xl text-white/75 max-w-2xl mx-auto"
         >
           {t.landing.featuresSubtitle}
         </p>
@@ -81,7 +81,7 @@ export default function FeaturesSection() {
           <div
             key={feature.title}
             data-reveal-card
-            className={`group relative overflow-hidden rounded-3xl border border-white/10 bg-white/4 p-6 backdrop-blur transition-all duration-300 hover:-translate-y-1 hover:border-chart-2/50 hover:bg-white/8 md:p-8 ${feature.span}`}
+            className={`group relative overflow-hidden rounded-3xl border border-white/10 bg-white/5 p-6 backdrop-blur transition-all duration-300 hover:-translate-y-1 hover:border-chart-2/50 hover:bg-white/8 md:p-8 ${feature.span}`}
           >
             {/* Large faint icon in the corner: depth, not content. */}
             <feature.icon
@@ -96,7 +96,7 @@ export default function FeaturesSection() {
             <h3 className="relative mb-2 text-lg font-semibold text-white md:text-xl">
               {feature.title}
             </h3>
-            <p className="relative pr-8 text-base leading-relaxed text-zinc-400">
+            <p className="relative pr-8 text-base leading-relaxed text-white/70">
               {feature.description}
             </p>
           </div>

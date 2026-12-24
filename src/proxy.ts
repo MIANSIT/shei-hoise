@@ -13,8 +13,8 @@ import { hostToDomain } from "@/lib/customDomain/normalize";
  * Enterprise container (ENTERPRISE_SITES=true): every request arrives on some
  * shop's own domain. The Host header picks the shop, then "/shop" is served by
  * "/<slug>/shop" and "/" by "/<slug>" (the shop's landing page). Paths already
- * starting with "/<slug>" pass through, so the storefront's slug-prefixed links
- * keep working. Platform pages (dashboard, sign-up, ...) go to sheihoise.com.
+ * starting with "/<slug>" (the storefront's own links) redirect to the path
+ * without it, so the address bar shows "/shop", not "/<slug>/shop". Platform pages (dashboard, sign-up, ...) go to sheihoise.com.
  */
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
@@ -67,7 +67,17 @@ export async function proxy(request: NextRequest) {
     slug = site.slug;
   }
 
-  if (firstSegment === slug) return NextResponse.next();
+  // The storefront builds its links as "/<slug>/...", which is right on
+  // sheihoise.com but shows the slug twice on the shop's own domain
+  // (pawfectbd.com/pawfectbd/shop). Send those to the clean path; the rewrite
+  // below then serves it. The client router follows the redirect and shows the
+  // clean URL, so links need no change. 307 in dev so the browser does not
+  // cache a redirect on localhost.
+  if (firstSegment === slug) {
+    const url = request.nextUrl.clone();
+    url.pathname = pathname.slice(slug.length + 1) || "/";
+    return NextResponse.redirect(url, devSlug() ? 307 : 308);
+  }
 
   if (PLATFORM_ROUTES.has(firstSegment)) {
     return NextResponse.redirect(`${SITE_URL}${pathname}${search}`, 307);
