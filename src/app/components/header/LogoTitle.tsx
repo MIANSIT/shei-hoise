@@ -7,10 +7,12 @@ interface LogoTitleProps {
 
 export default function LogoTitle({ showTitle = false }: LogoTitleProps) {
   return (
-    <Link href="/" className="flex items-center gap-2 hover:text-primary">
-      <Image src="/logo_beta.png" alt="Logo" width={32} height={32} priority />
+    <Link href="/" className="flex items-center gap-2 transition-opacity hover:opacity-80">
+      {/* Two files so the mark stays legible in both themes. Empty alt: the name is right beside it. */}
+      <Image src="/logo.svg" alt="" width={32} height={32} priority className="dark:hidden" />
+      <Image src="/logo-dark.svg" alt="" width={32} height={32} priority className="hidden dark:block" />
 
-      <span className="text-xl font-bold flex items-center gap-1">
+      <span className="text-xl font-bold tracking-tight text-brand-ink flex items-center gap-1">
         Shei Hoise
         {/* Superscript Beta badge */}
         <span

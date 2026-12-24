@@ -1,5 +1,6 @@
 // components/auth/OrderAuthPrompt.tsx - UPDATED VERSION WITH PHONE SUPPORT
 "use client";
+import { storeBase, storeHome } from "@/lib/utils/storePath";
 
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -66,7 +67,7 @@ export function OrderAuthPrompt({
     setIsSubmitting(true);
     if (phoneNumber && phoneNumber.length === 11) {
       router.push(
-        `/${storeSlug}/login?redirect=/${storeSlug}/order-status&phone=${encodeURIComponent(phoneNumber)}`
+        `${storeBase(storeSlug)}/login?redirect=${storeBase(storeSlug)}/order-status&phone=${encodeURIComponent(phoneNumber)}`
       );
     } else {
       // Handle invalid phone number
@@ -77,18 +78,18 @@ export function OrderAuthPrompt({
   const handleLogin = () => {
     if (customerEmail) {
       router.push(
-        `/${storeSlug}/login?redirect=/${storeSlug}/order-status&email=${encodeURIComponent(
+        `${storeBase(storeSlug)}/login?redirect=${storeBase(storeSlug)}/order-status&email=${encodeURIComponent(
           customerEmail
         )}`
       );
     } else {
-      router.push(`/${storeSlug}/login?redirect=/${storeSlug}/order-status`);
+      router.push(`${storeBase(storeSlug)}/login?redirect=${storeBase(storeSlug)}/order-status`);
     }
   };
 
   const handleCompleteAccount = () => {
     router.push(
-      `/${storeSlug}/complete-account?email=${encodeURIComponent(customerEmail || '')}`
+      `${storeBase(storeSlug)}/complete-account?email=${encodeURIComponent(customerEmail || '')}`
     );
   };
 
@@ -125,7 +126,7 @@ export function OrderAuthPrompt({
 
             <div className="space-y-3">
               <Button
-                onClick={() => router.push(`/${storeSlug}/login?redirect=/${storeSlug}/order-status&email=${encodeURIComponent(customerEmail)}`)}
+                onClick={() => router.push(`${storeBase(storeSlug)}/login?redirect=${storeBase(storeSlug)}/order-status&email=${encodeURIComponent(customerEmail)}`)}
                 className="w-full h-12"
                 variant="greenish"
               >
@@ -133,7 +134,7 @@ export function OrderAuthPrompt({
               </Button>
 
               <Button
-                onClick={() => router.push(`/${storeSlug}/order-status`)}
+                onClick={() => router.push(`${storeBase(storeSlug)}/order-status`)}
                 variant="outline"
                 className="w-full h-12"
               >
@@ -246,7 +247,7 @@ export function OrderAuthPrompt({
                   {t.auth.orSignInWithPhone}
                 </p>
                 <Button
-                  onClick={() => router.push(`/${storeSlug}/login?redirect=/${storeSlug}/order-status&phone=${encodeURIComponent(customerPhone)}`)}
+                  onClick={() => router.push(`${storeBase(storeSlug)}/login?redirect=${storeBase(storeSlug)}/order-status&phone=${encodeURIComponent(customerPhone)}`)}
                   variant="outline"
                   className="w-full h-12"
                 >
@@ -318,7 +319,7 @@ export function OrderAuthPrompt({
               {t.auth.noOrdersWithPhonePrefix}{" "}
               <Button
                 variant="link"
-                onClick={() => router.push(`/${storeSlug}`)}
+                onClick={() => router.push(`${storeHome(storeSlug)}`)}
                 className="text-sm p-0"
               >
                 {t.auth.startShoppingBtn}

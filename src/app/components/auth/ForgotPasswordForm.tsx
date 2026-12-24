@@ -1,4 +1,5 @@
 "use client";
+import { storeBase } from "@/lib/utils/storePath";
 
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -42,7 +43,7 @@ export function ForgotPasswordForm({ type }: ForgotPasswordFormProps) {
   const t = useTranslation();
 
   const backToLoginHref =
-    type === "admin" ? "/admin-login" : `/${storeSlug}/login`;
+    type === "admin" ? "/admin-login" : `${storeBase(storeSlug)}/login`;
 
   const {
     register,

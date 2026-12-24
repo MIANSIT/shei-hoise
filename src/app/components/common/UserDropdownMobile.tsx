@@ -1,5 +1,6 @@
 // components/header/UserDropdownMobile.tsx - UPDATED VERSION
 "use client";
+import { storeBase } from "@/lib/utils/storePath";
 
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
@@ -70,7 +71,7 @@ export default function UserDropdownMobile({
       {isOpen && (
         <div className="absolute left-0 right-0 mt-1 bg-background border rounded-md shadow-lg z-100">
           <Link
-            href={`/${storeSlug}/my-profile`}
+            href={`${storeBase(storeSlug)}/my-profile`}
             className="flex items-center gap-3 p-3 hover:bg-accent transition-colors text-foreground border-b text-sm"
             onClick={() => setIsOpen(false)}
           >
@@ -78,7 +79,7 @@ export default function UserDropdownMobile({
             <span>{t.user.myProfile}</span>
           </Link>
           <Link
-            href={`/${storeSlug}/order-status`}
+            href={`${storeBase(storeSlug)}/order-status`}
             className="flex items-center gap-3 p-3 hover:bg-accent transition-colors text-foreground border-b text-sm"
             onClick={() => setIsOpen(false)}
           >

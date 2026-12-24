@@ -1,4 +1,5 @@
 "use client";
+import { storeBase } from "@/lib/utils/storePath";
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -144,7 +145,7 @@ export function PayOrderView({ storeSlug, token, initial }: PayOrderViewProps) {
               {t.onlinePay.restOnDelivery}: ৳{n(rest)}
             </p>
           )}
-          <Link href={`/${storeSlug}/shop`} className={primaryButton}>
+          <Link href={`${storeBase(storeSlug)}/shop`} className={primaryButton}>
             {t.onlinePay.backToShop}
           </Link>
         </div>

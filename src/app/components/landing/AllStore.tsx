@@ -1,4 +1,5 @@
 "use client";
+import { storeHome } from "@/lib/utils/storePath";
 
 import { useEffect, useState } from "react";
 import { m } from "framer-motion";
@@ -101,7 +102,7 @@ export default function AllStores() {
             transition={{ type: "spring", stiffness: 300 }}
           >
             <Link
-              href={`/${store.store_slug}`}
+              href={`${storeHome(store.store_slug)}`}
               className="relative flex flex-col items-center rounded-3xl border border-border/70 bg-card p-6 cursor-pointer transition-all hover:border-chart-2/50 hover:shadow-xl hover:shadow-chart-2/5"
             >
               {/* {store.is_active && (

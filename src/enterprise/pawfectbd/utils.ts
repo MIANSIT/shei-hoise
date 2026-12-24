@@ -1,3 +1,4 @@
+import { storeBase } from "@/lib/utils/storePath";
 import { createElement, Fragment, type ReactNode } from "react";
 import type { Product, ProductVariant } from "@/lib/types/product";
 import { getEffectivePrice } from "@/lib/utils/getEffectivePrice";
@@ -65,7 +66,7 @@ export function earliestSaleEnd(products: Product[]): string | null {
 }
 
 export function productHref(storeSlug: string, product: Product): string {
-  return `/${storeSlug}/product/${product.slug}`;
+  return `${storeBase(storeSlug)}/product/${product.slug}`;
 }
 
 /** The product's main photo, or null when it has none. */

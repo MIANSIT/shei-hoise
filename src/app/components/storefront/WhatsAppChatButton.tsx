@@ -1,5 +1,6 @@
 "use client";
 
+import { isOwnDomainMode } from "@/lib/utils/storePath";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useTranslation } from "@/lib/hook/useTranslation";
@@ -157,7 +158,9 @@ export function WhatsAppChatButton({ phone, storeName }: WhatsAppChatButtonProps
 
   useEffect(() => {
     const { origin, pathname: path } = window.location;
-    const onStoreHome = path.replace(/\/+$/, "").split("/").filter(Boolean).length <= 1;
+    // Home is "/<slug>" on sheihoise.com, "/" on the store's own domain.
+    const homeDepth = isOwnDomainMode() ? 0 : 1;
+    const onStoreHome = path.replace(/\/+$/, "").split("/").filter(Boolean).length <= homeDepth;
     setPageUrl(onStoreHome ? null : `${origin}${path}`);
   }, [pathname]);
 

@@ -3,6 +3,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // app/components/products/checkout/UserCheckoutForm.tsx - SIMPLIFIED VERSION
 "use client";
+import { storeBase } from "@/lib/utils/storePath";
 
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -416,7 +417,7 @@ const CheckoutForm = ({
           <button
             type="button"
             onClick={() => {
-              window.location.href = `/${storeSlug}/login?phone=${encodeURIComponent(watchedPhone)}`;
+              window.location.href = `${storeBase(storeSlug)}/login?phone=${encodeURIComponent(watchedPhone)}`;
             }}
             className="text-blue-600 hover:text-blue-800 font-medium underline"
           >

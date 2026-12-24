@@ -1,4 +1,5 @@
 "use client";
+import { storeBase } from "@/lib/utils/storePath";
 
 import { Dropdown, MenuProps } from "antd";
 import Link from "next/link";
@@ -58,11 +59,11 @@ export default function UserDropdownDesktop({
   const items: MenuProps["items"] = [
     {
       key: "profile",
-      label: <Link href={`/${storeSlug}/my-profile`}>{t.user.profile}</Link>,
+      label: <Link href={`${storeBase(storeSlug)}/my-profile`}>{t.user.profile}</Link>,
     },
     {
       key: "orders",
-      label: <Link href={`/${storeSlug}/order-status`}>{t.user.orderStatus}</Link>,
+      label: <Link href={`${storeBase(storeSlug)}/order-status`}>{t.user.orderStatus}</Link>,
     },
     {
       type: "divider",
