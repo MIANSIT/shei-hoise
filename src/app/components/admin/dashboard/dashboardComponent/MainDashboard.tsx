@@ -17,7 +17,8 @@ import { ProfitStory, type BranchProfit, type ProfitStoryFigures } from "./Profi
 // with the canonical type when "all" was added.
 import type { TimePeriod } from "@/lib/hook/useDashboardMetrics";
 
-import { formatDate } from "@/lib/utils/formatDate";
+import { formatDateShort } from "@/lib/utils/formatDate";
+import { getDashboardPeriodRange, getPeriodLabel } from "@/lib/utils/dashboardPeriods";
 interface MainDashboardProps {
   stats: {
     title: string;
@@ -114,7 +115,7 @@ export const PeriodSelector: React.FC<{
   const t = useTranslation();
   return (
   <div
-    className="inline-flex items-center rounded-xl p-1 gap-0.5
+    className="inline-flex max-w-full items-center overflow-x-auto rounded-xl p-1 gap-0.5
     bg-muted
     border border-border"
   >
@@ -122,6 +123,8 @@ export const PeriodSelector: React.FC<{
       [
         ["weekly", t.admin.period7D],
         ["monthly", t.admin.period30D],
+        ["thisMonth", t.admin.periodThisMonth],
+        ["lastMonth", t.admin.periodLastMonth],
         ["yearly", t.admin.period1Y],
         ["all", t.admin.periodAll],
       ] as [TimePeriod, string][]
@@ -129,7 +132,7 @@ export const PeriodSelector: React.FC<{
       <button
         key={key}
         onClick={() => onChange(key)}
-        className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold tracking-wider transition-all duration-150
+        className={`shrink-0 whitespace-nowrap px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold tracking-wider transition-all duration-150
           ${
             value === key
               ? "bg-indigo-500 text-white shadow-md shadow-indigo-500/30"
@@ -303,21 +306,21 @@ const MainDashboard: React.FC<MainDashboardProps> = ({
 }) => {
   const t = useTranslation();
   const [tab, setTab] = useState<DashboardTab>("sales");
-  const periodLabel =
-    timePeriod === "weekly"
-      ? t.admin.periodLast7
-      : timePeriod === "monthly"
-        ? t.admin.periodLast30
-        : timePeriod === "yearly"
-          ? t.admin.periodLast365
-          : t.admin.periodAllTime;
+  const periodLabel = getPeriodLabel(timePeriod, t.admin);
 
   const revenueValue = stats[0]?.value ?? "—";
   const expensesValue = expenseStats[0]?.value ?? "—";
   const netProfitValue = expenseStats[1]?.value ?? "—";
   const netChangeType = expenseStats[1]?.changeType ?? "neutral";
 
-  const dateStr = formatDate(new Date());
+  // The sales figures cover the chosen dates. The Accounts tab says its own dates beside what they cover.
+  const { periodStart, periodEnd } = getDashboardPeriodRange(timePeriod);
+  const dateStr =
+    tab !== "sales"
+      ? null
+      : timePeriod === "all"
+        ? t.admin.periodAllTime
+        : `${formatDateShort(periodStart)} – ${formatDateShort(periodEnd)}`;
 
 
   return (
@@ -333,8 +336,8 @@ const MainDashboard: React.FC<MainDashboardProps> = ({
         border-b border-border"
       >
         <div
-          className="max-w-400 mx-auto px-3 sm:px-6 h-12 sm:h-14
-          flex items-center justify-between gap-3"
+          className="max-w-400 mx-auto px-3 sm:px-6 py-2 min-h-12 sm:min-h-14
+          flex flex-wrap items-center justify-between gap-x-3 gap-y-2"
         >
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <div
@@ -352,12 +355,7 @@ const MainDashboard: React.FC<MainDashboardProps> = ({
               >
                 {t.admin.businessOverview}
               </p>
-              <p
-                className="text-[9px] sm:text-[10px] mt-0.5 hidden sm:block
-                text-black dark:text-white"
-              >
-                {dateStr}
-              </p>
+              {dateStr && <p className="text-[10px] sm:text-xs mt-0.5 truncate text-black dark:text-white">{dateStr}</p>}
             </div>
             {branchLabel && (
               <span className="shrink-0 max-w-32 sm:max-w-none truncate rounded-full bg-teal-50 dark:bg-teal-500/15 border border-teal-200 dark:border-teal-500/30 px-2.5 py-0.5 text-[11px] sm:text-xs font-semibold text-teal-700 dark:text-teal-300">

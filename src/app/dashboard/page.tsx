@@ -8,7 +8,7 @@ import {
   getDashboardSummary,
   DashboardSummaryPayload,
 } from "@/lib/queries/dashboard/getDashboardSummary";
-import { getDashboardPeriodRange } from "@/lib/utils/dashboardPeriods";
+import { getComparisonText, getDashboardPeriodRange, getPeriodLabel } from "@/lib/utils/dashboardPeriods";
 import {
   DollarOutlined,
   ShoppingCartOutlined,
@@ -219,24 +219,6 @@ export default function DashboardPage() {
   const getChangeType = (val: number): "positive" | "negative" | "neutral" =>
     val > 0 ? "positive" : val < 0 ? "negative" : "neutral";
 
-  const getPeriodLabel = (p: TimePeriod) =>
-    p === "weekly"
-      ? t.admin.periodLast7
-      : p === "monthly"
-        ? t.admin.periodLast30
-        : p === "yearly"
-          ? t.admin.periodLast365
-          : t.admin.periodAllTime;
-
-  const getComparisonText = (p: TimePeriod) =>
-    p === "weekly"
-      ? t.admin.vsPrev7
-      : p === "monthly"
-        ? t.admin.vsPrev30
-        : p === "yearly"
-          ? t.admin.vsPrev365
-          : "";
-
   const fmt = (pct: number) => `${pct > 0 ? "+" : ""}${n(pct.toFixed(1))}%`;
 
   // All time has no earlier window to compare against, so the KPI cards show
@@ -244,7 +226,7 @@ export default function DashboardPage() {
   // baseline of zero.
   const isAllTime = timePeriod === "all";
   const changeLabel = (pct: number) =>
-    isAllTime ? t.admin.sinceLaunch : `${fmt(pct)} ${getComparisonText(timePeriod)}`;
+    isAllTime ? t.admin.sinceLaunch : `${fmt(pct)} ${getComparisonText(timePeriod, t.admin)}`;
   const changeTone = (pct: number): "positive" | "negative" | "neutral" =>
     isAllTime ? "neutral" : getChangeType(pct);
 
@@ -276,7 +258,7 @@ export default function DashboardPage() {
   const stats: DashStat[] = [
     salesSummary
       ? {
-          title: `${getPeriodLabel(timePeriod)} ${t.admin.psSalesAll}`,
+          title: `${getPeriodLabel(timePeriod, t.admin)} ${t.admin.psSalesAll}`,
           value: renderCurrency(totalSales),
           icon: <DollarOutlined className="text-emerald-500" />,
           change: changeLabel(salesChange),
@@ -287,7 +269,7 @@ export default function DashboardPage() {
               : `${t.admin.psReceived} ${renderCurrencyText(salesSummary.received)} · ${t.admin.psToCollect} ${renderCurrencyText(salesSummary.toCollect)}`,
         }
       : {
-          title: `${getPeriodLabel(timePeriod)} ${t.admin.revenuePaid}`,
+          title: `${getPeriodLabel(timePeriod, t.admin)} ${t.admin.revenuePaid}`,
           value: renderCurrency(metrics.revenue),
           icon: <DollarOutlined className="text-emerald-500" />,
           change: changeLabel(metrics.changePercentage.revenue),
@@ -295,7 +277,7 @@ export default function DashboardPage() {
           description: `${n(metrics.paidOrdersCount)} ${t.admin.fromPaidOrders}`,
         },
     {
-      title: `${getPeriodLabel(timePeriod)} ${t.admin.ordersAll}`,
+      title: `${getPeriodLabel(timePeriod, t.admin)} ${t.admin.ordersAll}`,
       value: n(metrics.orderCount),
       icon: <ShoppingCartOutlined className="text-blue-500" />,
       change: changeLabel(metrics.changePercentage.orders),
@@ -303,7 +285,7 @@ export default function DashboardPage() {
       description: `${t.admin.totalOrdersOf} (${n(metrics.paidOrdersCount)} ${t.admin.paid})`,
     },
     {
-      title: `${getPeriodLabel(timePeriod)} ${t.admin.avgOrderValue}`,
+      title: `${getPeriodLabel(timePeriod, t.admin)} ${t.admin.avgOrderValue}`,
       value: renderCurrency(metrics.averageOrderValue),
       icon: <LineChartOutlined className="text-violet-500" />,
       change: changeLabel(metrics.changePercentage.aov),
@@ -311,7 +293,7 @@ export default function DashboardPage() {
       description: t.admin.subtotalAllOrders,
     },
     {
-      title: `${getPeriodLabel(timePeriod)} ${t.admin.grossProfit}`,
+      title: `${getPeriodLabel(timePeriod, t.admin)} ${t.admin.grossProfit}`,
       value: renderCurrency(totalProfit),
       icon: <DollarOutlined className="text-amber-500" />,
       change: changeLabel(totalProfitChange),
@@ -335,7 +317,7 @@ export default function DashboardPage() {
     const margins = computeMargins(pl);
     const fmtPct = (v: number | null) => (v == null ? "—" : `${n(v.toFixed(1))}%`);
     stats[0] = {
-      title: `${getPeriodLabel(timePeriod)} ${t.admin.fsNetRevenue}`,
+      title: `${getPeriodLabel(timePeriod, t.admin)} ${t.admin.fsNetRevenue}`,
       value: renderCurrency(pl.netRevenue),
       icon: <DollarOutlined className="text-emerald-500" />,
       change: changeLabel(revenueChange),
@@ -345,7 +327,7 @@ export default function DashboardPage() {
         (vendorSales > 0 ? ` · ${t.admin.fsVendorSalesNote.replace("{amount}", renderCurrencyText(vendorSales))}` : ""),
     };
     stats[2] = {
-      title: `${getPeriodLabel(timePeriod)} ${t.admin.avgOrderValue}`,
+      title: `${getPeriodLabel(timePeriod, t.admin)} ${t.admin.avgOrderValue}`,
       value: renderCurrency(aov),
       icon: <LineChartOutlined className="text-violet-500" />,
       change: changeLabel(pctChange(aov, prevAov)),
@@ -353,7 +335,7 @@ export default function DashboardPage() {
       description: t.admin.fsAovHow,
     };
     stats[3] = {
-      title: `${getPeriodLabel(timePeriod)} ${t.admin.fsGross}`,
+      title: `${getPeriodLabel(timePeriod, t.admin)} ${t.admin.fsGross}`,
       value: renderCurrency(pl.grossProfit),
       icon: <DollarOutlined className="text-amber-500" />,
       change: changeLabel(grossChange),
@@ -392,7 +374,7 @@ export default function DashboardPage() {
 
   const expenseStats: DashStat[] = [
     {
-      title: `${getPeriodLabel(timePeriod)} ${accrual ? t.admin.fsOpex : t.admin.totalExpenses}`,
+      title: `${getPeriodLabel(timePeriod, t.admin)} ${accrual ? t.admin.fsOpex : t.admin.totalExpenses}`,
       value: renderCurrency(expenseMetrics.totalExpenses),
       icon: <FallOutlined className="text-rose-500" />,
       change: changeLabel(expenseMetrics.changePercentage.expenses),
@@ -402,7 +384,7 @@ export default function DashboardPage() {
       description: `${n(expenseMetrics.expenseCount)} ${t.admin.expenseRecords}`,
     },
     {
-      title: `${getPeriodLabel(timePeriod)} ${t.admin.netProfit}`,
+      title: `${getPeriodLabel(timePeriod, t.admin)} ${t.admin.netProfit}`,
       value: renderCurrency(expenseMetrics.netProfit),
       icon: (
         <RiseOutlined
@@ -446,7 +428,7 @@ export default function DashboardPage() {
     const prevNet = (prevPl?.netProfit ?? 0) + (summary?.prev_vendor_profit ?? 0);
     const netChange = prevNet > 0 ? pctChange(netProfit, prevNet) : netProfit > 0 ? 100 : netProfit < 0 ? -100 : 0;
     expenseStats[1] = {
-      title: `${getPeriodLabel(timePeriod)} ${t.admin.fsNet}`,
+      title: `${getPeriodLabel(timePeriod, t.admin)} ${t.admin.fsNet}`,
       value: renderCurrency(netProfit),
       icon: <RiseOutlined className={netProfit >= 0 ? "text-emerald-500" : "text-rose-500"} />,
       change: changeLabel(netChange),
@@ -530,7 +512,7 @@ export default function DashboardPage() {
   // ── Customer stats ────────────────────────────────────────────────────────────
   const customerStats = [
     {
-      title: `${t.admin.newCustomers} (${getPeriodLabel(timePeriod)})`,
+      title: `${t.admin.newCustomers} (${getPeriodLabel(timePeriod, t.admin)})`,
       value: n(metrics.customerSnapshot.newCustomers),
       icon: <StarOutlined className="text-blue-500" />,
     },
@@ -580,15 +562,6 @@ export default function DashboardPage() {
     return previous === 0 ? null : ((current - previous) / Math.abs(previous)) * 100;
   })();
 
-  const periodLabelText =
-    timePeriod === "weekly"
-      ? t.admin.periodLast7
-      : timePeriod === "monthly"
-        ? t.admin.periodLast30
-        : timePeriod === "yearly"
-          ? t.admin.periodLast365
-          : t.admin.periodAllTime;
-
   return (
     <MainDashboard
       stats={stats}
@@ -634,7 +607,7 @@ export default function DashboardPage() {
           isOwner={isOwner}
           periodStart={periodRange.periodStart}
           periodEnd={periodRange.periodEnd}
-          periodLabel={periodLabelText}
+          periodLabel={getPeriodLabel(timePeriod, t.admin)}
           formatMoney={(amount: number) => renderCurrency(amount)}
           balanceSheetAllowed={!balanceSheetLoading && balanceSheetAllowed}
           trading={{
