@@ -25,6 +25,11 @@
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
+  /* Shei Hoise brand: the navy of the স logo (public/logo.svg). */
+  --color-brand: var(--brand);
+  --color-brand-band: var(--brand-band);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-glow: var(--brand-glow);
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
@@ -69,6 +74,10 @@
 
 /* Light theme (default) */
 :root {
+  --brand: #14334f;
+  --brand-band: #14334f; /* a full-width navy section */
+  --brand-ink: #14334f; /* the brand name set as text */
+  --brand-glow: #5b8fc2; /* soft light on a navy band */
   --radius: 0.625rem;
   --background: oklch(1 0 0); /* White */
   --foreground: oklch(0.145 0 0); /* Near black */
@@ -114,6 +123,10 @@
 
 /* Dark theme */
 .dark {
+  --brand: #14334f;
+  --brand-band: #0e2539; /* deeper, so the band sits calmly on the dark page */
+  --brand-ink: #e8eff6;
+  --brand-glow: #3f6f9e;
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);

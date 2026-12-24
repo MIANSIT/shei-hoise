@@ -58,7 +58,7 @@ function statusRGB(status: string): [number, number, number] {
 
 async function loadLogo(): Promise<string | null> {
   try {
-    const res = await fetch("/logo_beta.png");
+    const res = await fetch("/logo-mark-light.png");
     if (!res.ok) return null;
     const blob = await res.blob();
     return await new Promise((resolve) => {
@@ -96,8 +96,8 @@ export async function downloadInvoicePdf(
   // Logo
   let txX = M;
   if (logo) {
-    doc.addImage(logo, "PNG", M, 11, 20, 11);
-    txX = M + 23;
+    doc.addImage(logo, "PNG", M, 9, 15, 15);
+    txX = M + 18;
   }
 
   // Company name block

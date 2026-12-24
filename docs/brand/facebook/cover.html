@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<title>Shei Hoise Facebook cover</title>
+<!-- Source of cover.png (1640x624, Facebook's recommended size). Re-render with:
+     node docs/brand/facebook/render.cjs
+     Text sits inside x 330-1330 (phones show only x 265-1375): phones crop the sides to 16:9. -->
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0}
+  body{width:1640px;height:624px;overflow:hidden;position:relative;background:#14334F;color:#fff;font-family:Inter,'Hind Siliguri',sans-serif}
+  .glow{position:absolute;border-radius:50%;filter:blur(90px)}
+  .grid{position:absolute;inset:0;background-image:linear-gradient(to right,rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(to bottom,rgba(255,255,255,.05) 1px,transparent 1px);background-size:48px 48px;-webkit-mask-image:radial-gradient(ellipse at 40% 40%,#000,transparent 70%)}
+  .wrap{position:absolute;left:330px;right:310px;top:0;bottom:0;display:flex;align-items:center;gap:56px}
+  .copy{flex:1 1 0;display:flex;flex-direction:column;gap:18px}
+  .brand{display:flex;align-items:center;gap:14px;font-weight:700;font-size:30px;letter-spacing:-.01em}
+  .brand svg{width:56px;height:56px}
+  .brand small{font-family:'Hind Siliguri';font-weight:500;font-size:24px;color:#B9CCE0;margin-left:6px}
+  h1{margin:0;font-family:'Hind Siliguri',sans-serif;font-weight:700;font-size:60px;line-height:1.15}
+  h1 span{color:#3FD3A0}
+  .en{margin:0;font-size:24px;font-weight:500;color:#C9D8E8}
+  .chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+  .chip{font-family:'Hind Siliguri';font-weight:500;font-size:20px;padding:6px 16px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16)}
+  .card{width:330px;flex:none;background:#fff;color:#14334F;border-radius:22px;padding:24px 26px;box-shadow:0 24px 60px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:14px;font-family:'Hind Siliguri',Inter,sans-serif}
+  .card .lbl{font-size:18px;font-weight:500;color:#5A6B7E}
+  .card .big{font-family:Inter;font-size:40px;font-weight:700;letter-spacing:-.02em}
+  .card .big em{font-style:normal;font-size:16px;font-weight:600;color:#0E9F6E;background:#DDF5EA;padding:3px 8px;border-radius:999px;vertical-align:middle;margin-left:8px}
+  .rows{display:flex;flex-direction:column;gap:9px;border-top:1px solid #E6ECF2;padding-top:12px}
+  .row{display:flex;justify-content:space-between;font-size:18px;font-weight:500}
+  .row b{font-family:Inter;font-weight:600}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;vertical-align:middle}
+  .note{font-size:13px;color:#8A99A9;font-family:Inter}
+  .url{position:absolute;right:310px;bottom:30px;font-size:20px;font-weight:600;color:#C9D8E8;letter-spacing:.01em}
+</style>
+</head>
+<body>
+  <div class="glow" style="width:620px;height:420px;left:240px;top:-200px;background:#3F78B0;opacity:.45"></div>
+  <div class="glow" style="width:420px;height:320px;right:220px;bottom:-200px;background:#16B47E;opacity:.28"></div>
+  <div class="grid"></div>
+
+  <div class="wrap">
+    <div class="copy">
+      <div class="brand">MARK Shei Hoise <small>সেই হইছে</small></div>
+      <h1>আপনার দোকান চালান<br><span>বিশৃঙ্খলা ছাড়াই।</span></h1>
+      <p class="en">Run your store without the chaos.</p>
+      <div class="chips">
+        <span class="chip">অর্ডার</span><span class="chip">পণ্য</span><span class="chip">কাস্টমার</span><span class="chip">টাকার হিসাব</span>
+      </div>
+    </div>
+
+    <div class="card" aria-label="Sample dashboard">
+      <div class="lbl">এই মাসের আসল লাভ</div>
+      <div class="big">৳৬৪৭ <em>নেট</em></div>
+      <div class="rows">
+        <div class="row"><span><i class="dot" style="background:#16B47E"></i>বিক্রি</span><b>৳৬,৮০১</b></div>
+        <div class="row"><span><i class="dot" style="background:#F59E0B"></i>পণ্যের দাম ও খরচ</span><b>৳৬,১৫৪</b></div>
+        <div class="row"><span><i class="dot" style="background:#3F78B0"></i>ডেলিভারি হয়েছে</span><b>১৩ টি</b></div>
+      </div>
+      <div class="note">Sample figures</div>
+    </div>
+  </div>
+
+  <div class="url">sheihoise.com</div>
+</body>
+</html>
