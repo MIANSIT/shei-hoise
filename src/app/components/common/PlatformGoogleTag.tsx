@@ -16,6 +16,7 @@ const PLATFORM_SEGMENTS: ReadonlySet<string> = new Set([
   "auth",
   "contact-us",
   "dashboard",
+  "facebook-sellers",
   "help-center",
   "login",
   "onboarding",

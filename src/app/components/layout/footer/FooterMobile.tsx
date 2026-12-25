@@ -14,7 +14,7 @@ export default function FooterMobile() {
   });
 
   const supportLinks = footerContent.links.support.map((link) => {
-    const label = link.href === "/help-center" ? t.landing.footerHelpCenter : link.label;
+    const label = link.href === "/help-center" ? t.landing.footerHelpCenter : link.href === "/facebook-sellers" ? t.facebookSellers.footerLink : link.label;
     return { ...link, label };
   });
 

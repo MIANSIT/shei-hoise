@@ -11,6 +11,22 @@ interface FaqSectionProps {
   faqs: readonly Faq[];
 }
 
+/** Lists, links and headings from the admin's editor, which Tailwind would otherwise show unstyled. */
+const ANSWER_CLASS =
+  "mt-2 space-y-2 text-sm md:text-base text-muted-foreground leading-relaxed [&_a]:text-chart-2 [&_a]:underline [&_h2]:font-semibold [&_h2]:text-foreground [&_h3]:font-semibold [&_h3]:text-foreground [&_ol]:list-decimal [&_ol]:pl-5 [&_strong]:text-foreground [&_ul]:list-disc [&_ul]:pl-5";
+
+const ENTITIES: Readonly<Record<string, string>> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " " };
+
+/** @returns the answer without tags, for the search engine data */
+function toPlainText(html: string): string {
+  return html
+    .replace(/<\/(p|li|h2|h3)>|<br\s*\/?>/g, " ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (entity) => ENTITIES[entity])
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /**
  * Landing-page FAQ. Every answer is real text in the server-rendered HTML
  * (native <details>, collapsed visually only), so crawlers read all of it.
@@ -34,7 +50,7 @@ export function FaqSection({ faqs }: FaqSectionProps) {
     mainEntity: faqs.map((faq) => ({
       "@type": "Question",
       name: faq.question_en,
-      acceptedAnswer: { "@type": "Answer", text: faq.answer_en },
+      acceptedAnswer: { "@type": "Answer", text: toPlainText(faq.answer_en) },
     })),
   };
 
@@ -71,9 +87,11 @@ export function FaqSection({ faqs }: FaqSectionProps) {
                     className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
                   />
                 </summary>
-                <p className="mt-2 text-sm md:text-base text-muted-foreground leading-relaxed">
-                  {lang === "bn" ? faq.answer_bn : faq.answer_en}
-                </p>
+                {/* Sanitized in getPublishedFaqs. An old plain-text answer keeps its line breaks. */}
+                <div
+                  className={`${ANSWER_CLASS} ${(lang === "bn" ? faq.answer_bn : faq.answer_en).includes("<") ? "" : "whitespace-pre-line"}`}
+                  dangerouslySetInnerHTML={{ __html: lang === "bn" ? faq.answer_bn : faq.answer_en }}
+                />
               </details>
             ))}
           </div>

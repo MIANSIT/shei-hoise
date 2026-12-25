@@ -15,25 +15,26 @@ const baseUrl =
   process.env.NEXT_PUBLIC_SITE_URL ||
   (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
 
+const title = "Create a Free Online Store in Bangladesh | Shei Hoise";
+const description =
+  "Start a free online store in Bangladesh. Take orders from your Facebook page and your own store link, and manage products and customers in one place.";
+
 export const metadata: Metadata = {
-  title: "Shei Hoise — Create, Manage and Grow Your Online Store",
-  description:
-    "Shei Hoise is a multi-vendor e-commerce platform where independent stores in Bangladesh sell directly to shoppers. Discover and shop from verified local stores.",
+  title,
+  description,
   metadataBase: new URL(baseUrl),
   alternates: { canonical: baseUrl },
   openGraph: {
-    title: "Shei Hoise — Create, Manage and Grow Your Online Store",
-    description:
-      "Discover and shop from verified local stores on Shei Hoise, a multi-vendor e-commerce platform in Bangladesh.",
+    title,
+    description,
     url: baseUrl,
     siteName: "Shei Hoise",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Shei Hoise — Create, Manage and Grow Your Online Store",
-    description:
-      "Discover and shop from verified local stores on Shei Hoise, a multi-vendor e-commerce platform in Bangladesh.",
+    title,
+    description,
   },
 };
 
@@ -42,7 +43,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function LandingPage() {
-  const faqs = await getPublishedFaqs();
+  const faqs = await getPublishedFaqs("home");
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
