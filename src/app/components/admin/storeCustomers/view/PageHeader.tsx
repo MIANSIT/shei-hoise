@@ -1,14 +1,35 @@
+import { useEffect, useRef, useState } from "react";
 import { Button, Divider, Input, Space } from "antd";
 import { UserAddOutlined, SearchOutlined } from "@ant-design/icons";
 import { useTranslation } from "@/lib/hook/useTranslation";
 
 interface PageHeaderProps {
   onAddCustomer: () => void;
+  /** The search currently applied (from the URL), shown in the box on load. */
+  searchValue?: string;
   onSearchChange: (value: string) => void;
 }
 
-export function PageHeader({ onAddCustomer, onSearchChange }: PageHeaderProps) {
+/** Wait after the last keystroke before searching, so typing a phone number runs one search, not one per digit. */
+const SEARCH_DEBOUNCE_MS = 300;
+
+export function PageHeader({ onAddCustomer, searchValue = "", onSearchChange }: PageHeaderProps) {
   const t = useTranslation();
+  const [input, setInput] = useState(searchValue);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+  }, []);
+
+  const applySearch = (value: string, immediate = false) => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    if (immediate) {
+      onSearchChange(value);
+      return;
+    }
+    timerRef.current = setTimeout(() => onSearchChange(value), SEARCH_DEBOUNCE_MS);
+  };
 
   return (
     <div className="mb-6">
@@ -19,14 +40,21 @@ export function PageHeader({ onAddCustomer, onSearchChange }: PageHeaderProps) {
             <Input
               placeholder={t.admin.customerSearchPlaceholder}
               allowClear
-              onChange={(e) => onSearchChange(e.target.value)}
+              value={input}
+              onChange={(e) => {
+                setInput(e.target.value);
+                // The clear button empties the box: show everyone again at once.
+                applySearch(e.target.value, e.target.value === "");
+              }}
+              onPressEnter={() => applySearch(input, true)}
               size="large"
             />
             <Button
               type="primary"
               size="large"
               icon={<SearchOutlined />}
-              onClick={() => {}}
+              aria-label={t.admin.customerSearchPlaceholder}
+              onClick={() => applySearch(input, true)}
             />
           </Space.Compact>
         </div>

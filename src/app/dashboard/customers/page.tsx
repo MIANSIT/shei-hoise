@@ -59,6 +59,10 @@ export default function CustomerPage() {
   useEffect(() => {
     if (!storeId || userLoading || branchesLoading) return;
 
+    // A newer search replaces this one: its late answer or failure must not
+    // overwrite the list or pop an error toast.
+    let stale = false;
+
     const fetchCustomers = async () => {
       try {
         setLoading(true);
@@ -70,6 +74,7 @@ export default function CustomerPage() {
           pageSize,
           listBranchId,
         );
+        if (stale) return;
 
         if (
           result &&
@@ -86,17 +91,21 @@ export default function CustomerPage() {
           setTotalPages(1);
         }
       } catch (error) {
+        if (stale) return;
         console.error("Error fetching customers:", error);
         notificationRef.current.error({
           message: t.admin.customerLoadError,
           description: t.admin.customerLoadErrorDesc,
         });
       } finally {
-        setLoading(false);
+        if (!stale) setLoading(false);
       }
     };
 
     fetchCustomers();
+    return () => {
+      stale = true;
+    };
   }, [storeId, userLoading, searchTerm, currentPage, pageSize, listBranchId, branchesLoading]);
 
   // Update customer - Use ProfileFormData type
@@ -286,6 +295,7 @@ export default function CustomerPage() {
     <div className="">
       <PageHeader
         onAddCustomer={handleAddCustomer}
+        searchValue={searchTerm}
         onSearchChange={handleSearchChange}
       />
       <CustomerStats

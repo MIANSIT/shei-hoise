@@ -32,6 +32,36 @@ interface RawCustomerRow {
     | null;
 }
 
+const BN_DIGITS = "০১২৩৪৫৬৭৮৯";
+
+/**
+ * Turns what the owner typed into a term that matches stored data.
+ * Phones are stored as 01XXXXXXXXX (normalize_phone trigger), so a number-like
+ * term loses spaces, dashes and brackets, Bangla digits become ASCII, and a
+ * +880 / 8801 country prefix becomes the local leading 0. "+880 17-12" → "017 12"
+ * would otherwise match nothing.
+ */
+function toSearchTerm(raw: string | undefined): string {
+  const term = (raw ?? "")
+    .trim()
+    .replace(/[০-৯]/g, (d) => String(BN_DIGITS.indexOf(d)));
+  if (!term || !/^[\d\s+\-().]+$/.test(term) || !/\d/.test(term)) return term;
+
+  let digits = term.replace(/\D/g, "");
+  if (term.startsWith("+") && digits.startsWith("880")) digits = `0${digits.slice(3)}`;
+  else if (digits.startsWith("8801")) digits = `0${digits.slice(3)}`;
+  return digits;
+}
+
+/**
+ * Quotes a value for a PostgREST or() filter, so commas, brackets and dots in
+ * the term are read as text and not as filter syntax (an unquoted comma made
+ * the whole request fail with "failed to parse logic tree").
+ */
+function quoteFilterValue(value: string): string {
+  return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+}
+
 /** The columns needed to work out what an order counts as shopping. */
 const SPEND_COLUMNS = "subtotal, discount_amount, additional_charges, status";
 
@@ -98,7 +128,7 @@ async function getBranchStoreCustomers(
   const { data, error } = await supabase.rpc("get_branch_customer_page", {
     p_store_id: storeId,
     p_branch_id: branchId,
-    p_search: search?.trim() || null,
+    p_search: toSearchTerm(search) || null,
     p_offset: (page - 1) * pageSize,
     p_limit: pageSize,
   });
@@ -156,6 +186,8 @@ export async function getAllStoreCustomers(
     return getBranchStoreCustomers(storeId, branchId, search, page, pageSize);
   }
 
+  const term = toSearchTerm(search);
+
   try {
     // Query from store_customer_links (scoped directly by store_id) and embed
     // the linked store_customers row through the FK relationship, instead of
@@ -164,7 +196,7 @@ export async function getAllStoreCustomers(
     // a URL over 30KB, which Kong rejects with a 414 "URI too long" — the
     // customer list simply came back empty/errored for any sufficiently
     // active store, regardless of environment.
-    const hasSearch = !!(search && search.trim());
+    const hasSearch = !!term;
     const embed = hasSearch
       ? "store_customers!inner!store_customer_links_customer_id_fkey"
       : "store_customers!store_customer_links_customer_id_fkey";
@@ -181,9 +213,9 @@ export async function getAllStoreCustomers(
       .eq("store_id", storeId);
 
     if (hasSearch) {
-      const searchTerm = `%${search!.trim()}%`;
+      const pattern = quoteFilterValue(`%${term}%`);
       query = query.or(
-        `name.ilike.${searchTerm},email.ilike.${searchTerm},phone.ilike.${searchTerm}`,
+        `name.ilike.${pattern},email.ilike.${pattern},phone.ilike.${pattern}`,
         { referencedTable: "store_customers" }
       );
     }
@@ -245,20 +277,27 @@ export async function getAllStoreCustomers(
     // 1699 orders, so the newest 1000 were all that counted — every customer
     // whose orders fell outside that window showed order_count 0 and no last
     // order date, with nothing to indicate the number was wrong.
+    //
+    // A paged list holds at most one page of customers, so it asks only for
+    // their orders: a short id list, safe in the URL. Walking the whole
+    // store's history on every search keystroke was several heavy requests
+    // per letter typed.
+    const pageIds =
+      page !== undefined && pageSize !== undefined ? customers.map((c) => c.id) : null;
     const orders = await fetchAllPaged<
       {
         id: string;
         customer_id: string | null;
         created_at: string;
       } & SpendFields
-    >((from, to) =>
-      supabase
+    >((from, to) => {
+      let ordersQuery = supabase
         .from("orders")
         .select(`id, customer_id, created_at, ${SPEND_COLUMNS}`)
-        .eq("store_id", storeId)
-        .order("created_at", { ascending: false })
-        .range(from, to),
-    );
+        .eq("store_id", storeId);
+      if (pageIds) ordersQuery = ordersQuery.in("customer_id", pageIds);
+      return ordersQuery.order("created_at", { ascending: false }).range(from, to);
+    });
 
     // Step 4: Transform to DetailedCustomer
     const detailedCustomers: DetailedCustomer[] = customers.map((c) =>
