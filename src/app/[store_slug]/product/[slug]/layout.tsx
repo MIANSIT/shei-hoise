@@ -6,6 +6,8 @@ import { safeJsonLd } from "@/lib/utils/safeJsonLd";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getEffectivePrice, type EffectivePriceInput } from "@/lib/utils/getEffectivePrice";
 import { isOnOwnDomain, storeUrl } from "@/lib/utils/storeUrl";
+import { returnPolicyJsonLd, shippingDetailsJsonLd } from "@/lib/utils/offerPolicyJsonLd";
+import type { ShippingFee } from "@/lib/types/store/store";
 
 export const revalidate = 300; // cache for 5 minutes on Vercel CDN
 
@@ -20,6 +22,13 @@ const baseUrl =
  */
 const MISSING = "missing" as const;
 
+interface StoreOfferSettings {
+  currency?: string | null;
+  return_policy_days?: number | null;
+  processing_time_days?: number | null;
+  shipping_fees?: ShippingFee[] | null;
+}
+
 // React.cache() deduplicates this fetch — called once in generateMetadata,
 // once in ProductLayout, but only hits the DB once per request.
 const fetchProductData = cache(async (store_slug: string, slug: string) => {
@@ -27,7 +36,7 @@ const fetchProductData = cache(async (store_slug: string, slug: string) => {
 
   const { data: store, error: storeError } = await supabase
     .from("stores")
-    .select("id, store_name, store_settings(currency)")
+    .select("id, store_name, store_settings(currency, return_policy_days, processing_time_days, shipping_fees)")
     .eq("store_slug", store_slug)
     .maybeSingle();
 
@@ -37,7 +46,7 @@ const fetchProductData = cache(async (store_slug: string, slug: string) => {
   const { data: product, error: productError } = await supabase
     .from("products")
     .select(
-      "id, name, sku, meta_title, meta_description, short_description, base_price, discounted_price, sale_starts_at, sale_ends_at, product_images(image_url, is_primary), product_inventory(quantity_available, quantity_reserved), product_variants(is_active, base_price, discounted_price, sale_starts_at, sale_ends_at, product_inventory(quantity_available, quantity_reserved)), categories(id, name, slug)",
+      "id, name, sku, free_delivery, meta_title, meta_description, short_description, base_price, discounted_price, sale_starts_at, sale_ends_at, product_images(image_url, is_primary), product_inventory(quantity_available, quantity_reserved), product_variants(is_active, base_price, discounted_price, sale_starts_at, sale_ends_at, product_inventory(quantity_available, quantity_reserved)), categories(id, name, slug)",
     )
     .eq("slug", slug)
     .eq("store_id", store.id)
@@ -46,10 +55,10 @@ const fetchProductData = cache(async (store_slug: string, slug: string) => {
   if (productError) return null;
   if (!product) return MISSING;
 
-  const settings = store.store_settings as { currency?: string }[] | null;
-  const storeCurrency = (Array.isArray(settings) ? settings[0]?.currency : null) ?? "BDT";
+  const rawSettings = store.store_settings as StoreOfferSettings | StoreOfferSettings[] | null;
+  const settings = Array.isArray(rawSettings) ? rawSettings[0] : rawSettings;
 
-  return { store, product, currency: storeCurrency };
+  return { store, product, currency: settings?.currency ?? "BDT", settings };
 });
 
 interface InventoryRow {
@@ -169,6 +178,13 @@ export default async function ProductLayout({ children, params }: ProductLayoutP
   if (!result) return <>{children}</>;
 
   const { store, product, currency } = result;
+  const returnPolicy = returnPolicyJsonLd(result.settings?.return_policy_days ?? null);
+  const shippingDetails = shippingDetailsJsonLd({
+    fees: result.settings?.shipping_fees ?? null,
+    currency,
+    processingDays: result.settings?.processing_time_days ?? null,
+    freeDelivery: product.free_delivery === true,
+  });
 
   // Same rules as the shop: a variant product is priced by its cheapest active
   // variant and stocked by its variants; a discount counts only inside its sale window.
@@ -236,6 +252,8 @@ export default async function ProductLayout({ children, params }: ProductLayoutP
       price: effectivePrice,
       availability: `https://schema.org/${availability === "instock" ? "InStock" : "OutOfStock"}`,
       seller: { "@type": "Organization", name: store.store_name },
+      ...(returnPolicy ? { hasMerchantReturnPolicy: returnPolicy } : {}),
+      ...(shippingDetails ? { shippingDetails } : {}),
     },
   };
 
