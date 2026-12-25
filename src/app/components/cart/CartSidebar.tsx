@@ -1,4 +1,5 @@
 "use client";
+import { storeBase } from "@/lib/utils/storePath";
 
 import { useEffect } from "react";
 import { X } from "lucide-react";
@@ -50,12 +51,12 @@ export default function CartSidebar({ isOpen, onClose }: CartSidebarProps) {
 
   const handleCheckout = () => {
     onClose();
-    router.push(`/${store_slug}/checkout`);
+    router.push(`${storeBase(store_slug)}/checkout`);
   };
 
   const handleContinueShopping = () => {
     onClose();
-    router.push(`/${store_slug}/shop`);
+    router.push(`${storeBase(store_slug)}/shop`);
   };
 
   const handleQuantityChange = (

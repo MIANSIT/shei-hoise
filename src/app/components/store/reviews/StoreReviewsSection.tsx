@@ -1,4 +1,5 @@
 "use client";
+import { storeBase } from "@/lib/utils/storePath";
 
 import { useCallback, useEffect, useState } from "react";
 import { Package, PenLine, ShieldCheck, Sparkles, Star, Truck, Wallet, Headset } from "lucide-react";
@@ -257,7 +258,7 @@ export function StoreReviewsSection({
       {eligibility && !eligibility.canReview && eligibility.reason === "not_logged_in" && (
         <a
           // After logging in (or signing up) the customer lands back here, with the Write a review button ready.
-          href={`/${storeSlug}/login?redirect=${encodeURIComponent(`/${storeSlug}/reviews`)}`}
+          href={`${storeBase(storeSlug)}/login?redirect=${encodeURIComponent(`${storeBase(storeSlug)}/reviews`)}`}
           className="mb-6 inline-block text-sm font-semibold text-violet-600 hover:underline"
         >
           {t.storeReviews.loginToReview}

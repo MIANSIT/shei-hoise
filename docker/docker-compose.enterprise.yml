@@ -1,0 +1,41 @@
+# Shops on their own domain (Enterprise plan). See docker/ENTERPRISE_SITES.md.
+#
+# One container serves every shop's own domain. It runs the SAME image as
+# `app` (same build, same backend: Kong, Postgres, auth and storage are
+# shared) with ENTERPRISE_SITES=true, which makes src/proxy.ts pick the shop
+# from the Host header and serve it at the domain root. Owners set the domain
+# in the dashboard (Settings > Own domain); nothing here changes per shop.
+#
+# Caddy sends every host that is not sheihoise.com / api.sheihoise.com here
+# (docker/volumes/proxy/Caddyfile), after the app has approved the domain.
+#
+# Used on top of the base and proxy files:
+#   docker compose -f docker-compose.yml -f docker-compose.proxy.yml \
+#     -f docker-compose.enterprise.yml --env-file .env.prod up -d --no-build enterprise
+
+services:
+  enterprise:
+    extends:
+      file: docker-compose.yml
+      service: app
+    container_name: shei-hoise-enterprise
+    # Only Caddy talks to it, over the compose network.
+    ports: !override []
+    environment:
+      ENTERPRISE_SITES: "true"
+    healthcheck:
+      # "/" on 127.0.0.1 is no shop's domain, so it answers 404 here. The
+      # health-check route is served on every host. wget and 127.0.0.1 for
+      # the same reasons as the app's healthcheck.
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000/health-check"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    # A separate cache volume, so two containers never write the same files.
+    volumes: !override
+      - next-image-cache-enterprise:/app/.next/cache
+    mem_limit: 1g
+
+volumes:
+  next-image-cache-enterprise:

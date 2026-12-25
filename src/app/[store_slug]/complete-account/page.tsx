@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // app/[store_slug]/complete-account/page.tsx - UPDATED
 "use client";
+import { storeBase } from "@/lib/utils/storePath";
 
 import { useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -232,12 +233,12 @@ export default function CompleteAccountPage() {
       if (loginSuccess) {
         // Redirect to orders page after 1 second
         setTimeout(() => {
-          router.push(`/${storeSlug}/order-status`);
+          router.push(`${storeBase(storeSlug)}/order-status`);
         }, 1000);
       } else {
         // Wait a bit longer for email verification users
         setTimeout(() => {
-          router.push(`/${storeSlug}/order-status`);
+          router.push(`${storeBase(storeSlug)}/order-status`);
         }, 2000);
       }
 
@@ -250,7 +251,7 @@ export default function CompleteAccountPage() {
   };
 
   const handleLoginInstead = () => {
-    router.push(`/${storeSlug}/login?redirect=/${storeSlug}/order-status&email=${encodeURIComponent(email)}`);
+    router.push(`${storeBase(storeSlug)}/login?redirect=${storeBase(storeSlug)}/order-status&email=${encodeURIComponent(email)}`);
   };
 
   const handlePasswordChange = (value: string) => {
@@ -273,7 +274,7 @@ export default function CompleteAccountPage() {
           </CardHeader>
           <CardContent>
             <Button 
-              onClick={() => router.push(`/${storeSlug}/order-status`)}
+              onClick={() => router.push(`${storeBase(storeSlug)}/order-status`)}
               className="w-full"
               variant="greenish"
             >

@@ -74,7 +74,7 @@ const reasons = [
 ];
 
 export default async function AboutPage() {
-  const faqs = await getPublishedFaqs();
+  const faqs = await getPublishedFaqs("about_us");
 
   return (
     <div className="bg-background min-h-screen flex flex-col">

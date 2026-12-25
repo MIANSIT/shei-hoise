@@ -72,3 +72,4 @@ docs/Shei-Hoise-*
 .claude/settings.local.json
 migration_dump/
 *.dump
+docs/mockups/

@@ -1,5 +1,6 @@
 "use client";
 
+import { storeLink } from "@/lib/utils/storePath";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Image, { getImageProps } from "next/image";
 import Link from "next/link";
@@ -13,6 +14,8 @@ interface HeroSliderProps {
   slides: HeroSlide[];
   /** Used as the image alt when a slide has no headline of its own. */
   storeName: string;
+  /** Lets owner-typed button links stay on the store's own domain (storeLink). */
+  storeSlug: string;
 }
 
 const AUTOPLAY_MS = 5000;
@@ -43,11 +46,11 @@ const SM_POSITION_CLASSES: Record<HeroButtonPosition, string> = {
   "bottom-right": "sm:items-end sm:justify-end",
 };
 
-function HeroButton({ slide, className = "" }: { slide: HeroSlide; className?: string }) {
+function HeroButton({ slide, storeSlug, className = "" }: { slide: HeroSlide; storeSlug: string; className?: string }) {
   const newTab = slide.button_new_tab;
   return (
     <Link
-      href={slide.button_link ?? "#"}
+      href={slide.button_link ? storeLink(storeSlug, slide.button_link) : "#"}
       {...(newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}
       className={`${className} inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-6 sm:py-3 rounded-full font-bold text-xs sm:text-sm bg-primary text-primary-foreground shadow-lg hover:bg-primary-hover active:scale-95 transition-all duration-200`}
     >
@@ -177,7 +180,7 @@ function ArtDirectedSlideImage({ mobileSrc, desktopSrc, alt, isFirst, onRatio }:
 }
 
 /** Admin-managed marketing carousel. Callers must only pass slides that already have an image_url — a slide with no image is never valid to render. */
-export function HeroSlider({ slides, storeName }: HeroSliderProps) {
+export function HeroSlider({ slides, storeName, storeSlug }: HeroSliderProps) {
   const [current, setCurrent] = useState(0);
   // Natural width/height per slide so phones can show the whole image instead of a cropped 16:5 strip.
   const [ratios, setRatios] = useState<Record<string, number>>({});
@@ -260,7 +263,7 @@ export function HeroSlider({ slides, storeName }: HeroSliderProps) {
           {/* The whole banner is a link whenever one is set — with or without a visible button. Only the slide on screen gets it. */}
           {i === current && slide.button_link && (
             <Link
-              href={slide.button_link}
+              href={storeLink(storeSlug, slide.button_link)}
               {...(slide.button_new_tab ? { target: "_blank", rel: "noopener noreferrer" } : {})}
               aria-label={slide.headline || slide.button_text || `${storeName} – featured offer ${i + 1}`}
               className="absolute inset-0 z-1"
@@ -281,7 +284,7 @@ export function HeroSlider({ slides, storeName }: HeroSliderProps) {
                   {slide.subtext && (
                     <p className="mt-3 text-sm sm:text-base text-white/85 drop-shadow-sm">{slide.subtext}</p>
                   )}
-                  {hasButton && !(mobilePos && desktopPos) && <HeroButton slide={slide} className={inlineClass} />}
+                  {hasButton && !(mobilePos && desktopPos) && <HeroButton slide={slide} storeSlug={storeSlug} className={inlineClass} />}
                 </div>
               </div>
             </div>
@@ -293,7 +296,7 @@ export function HeroSlider({ slides, storeName }: HeroSliderProps) {
                 mobilePos ? POSITION_CLASSES[mobilePos] : "max-sm:hidden"
               } ${desktopPos ? SM_POSITION_CLASSES[desktopPos] : "sm:hidden"}`}
             >
-              <HeroButton slide={slide} className="pointer-events-auto" />
+              <HeroButton slide={slide} storeSlug={storeSlug} className="pointer-events-auto" />
             </div>
           )}
         </div>

@@ -1,5 +1,6 @@
 // app/[store_slug]/order-status/page.tsx - UPDATED WITH PHONE SUPPORT
 "use client";
+import { storeBase, storeHome } from "@/lib/utils/storePath";
 
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import Link from "next/link";
@@ -171,7 +172,7 @@ export default function StoreOrdersPage() {
         setCheckingPayments(result.checking);
         setPayLinks(
           Object.fromEntries(
-            result.orders.map((o) => [o.orderNumber, { href: `/${storeSlug}/pay/${o.token}`, amount: o.amount }]),
+            result.orders.map((o) => [o.orderNumber, { href: `${storeBase(storeSlug)}/pay/${o.token}`, amount: o.amount }]),
           ),
         );
       })
@@ -332,7 +333,7 @@ export default function StoreOrdersPage() {
                       <div className="flex items-center gap-3 mb-4">
                         <Store className="h-5 w-5 text-muted-foreground" />
                         <Link
-                          href={`/${storeSlug}`}
+                          href={`${storeHome(storeSlug)}`}
                           className="group flex items-center gap-2 hover:underline"
                         >
                           <h2 className="text-xl font-semibold capitalize">
@@ -419,7 +420,7 @@ export default function StoreOrdersPage() {
                     {t.myOrders.noOrdersYetDesc}
                   </p>
                   <Button
-                    onClick={() => (window.location.href = `/${storeSlug}`)}
+                    onClick={() => (window.location.href = `${storeHome(storeSlug)}`)}
                     className="gap-2"
                   >
                     <Store className="h-4 w-4" />

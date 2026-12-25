@@ -3,6 +3,7 @@
 // By the time the browser lands here the session cookie is already set.
 // This page just reads the stored context and renders the update-password form.
 "use client";
+import { storeBase } from "@/lib/utils/storePath";
 
 import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
@@ -56,7 +57,7 @@ function UpdatePasswordWithContext() {
     const forgotHref =
       context.type === "admin"
         ? "/admin-login/forgot-password"
-        : `/${context.storeSlug}/forgot-password`;
+        : `${storeBase(context.storeSlug)}/forgot-password`;
 
     return (
       <Card className="shadow-lg border-border">

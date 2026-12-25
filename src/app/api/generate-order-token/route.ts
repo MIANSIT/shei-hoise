@@ -1,3 +1,4 @@
+import { storeBase } from "@/lib/utils/storePath";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { generateShortToken } from "@/lib/utils/generateShortToken";
@@ -95,6 +96,6 @@ export async function POST(req: Request) {
 
   return NextResponse.json({
     token,
-    url: `/${store_slug}/confirm-order?t=${token}`,
+    url: `${storeBase(store_slug)}/confirm-order?t=${token}`,
   });
 }

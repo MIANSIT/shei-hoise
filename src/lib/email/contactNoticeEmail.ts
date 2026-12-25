@@ -1,4 +1,6 @@
 import nodemailer from "nodemailer";
+import { getNoticeRecipient } from "@/lib/email/noticeRecipient";
+import { buildNoticeHtml, buildNoticeText, type AdminNoticeParams } from "@/lib/email/adminNoticeTemplate";
 
 export interface ContactNoticeParams {
   fullName: string;
@@ -9,16 +11,9 @@ export interface ContactNoticeParams {
   source: string;
 }
 
-const escapeHtml = (value: string): string =>
-  value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-
 /**
- * Tells the Shei Hoise team (the same Gmail account that sends our mail) that someone
- * filled in the contact or demo form. Sent to ourselves; replying goes to the visitor.
+ * Tells the Shei Hoise team that someone filled in the contact or demo form.
+ * Sent to the team's notice address; replying goes to the visitor.
  */
 export async function sendContactAdminNotice(params: ContactNoticeParams): Promise<void> {
   const user = process.env.GMAIL_USER;
@@ -29,15 +24,18 @@ export async function sendContactAdminNotice(params: ContactNoticeParams): Promi
     return;
   }
 
-  const lines = [
-    `Name: ${params.fullName}`,
-    `Email: ${params.email}`,
-    `Phone: ${params.phoneNumber}`,
-    `Company: ${params.companyName}`,
-    `Form: ${params.source}`,
-    "",
-    params.message ? `Message: ${params.message}` : "",
-  ].filter((line, index, all) => line || index < all.length - 1);
+  const notice: AdminNoticeParams = {
+    badge: params.source === "demo_request" ? "Demo request" : "Contact form",
+    title: `${params.fullName} wrote to you`,
+    rows: [
+      { label: "Name", value: params.fullName },
+      { label: "Email", value: params.email, href: `mailto:${params.email}` },
+      { label: "Phone", value: params.phoneNumber, href: `tel:${params.phoneNumber}` },
+      { label: "Company", value: params.companyName },
+    ],
+    message: params.message || undefined,
+    action: { label: `Reply to ${params.fullName}`, href: `mailto:${params.email}` },
+  };
 
   const transporter = nodemailer.createTransport({
     service: "gmail",
@@ -46,12 +44,10 @@ export async function sendContactAdminNotice(params: ContactNoticeParams): Promi
 
   await transporter.sendMail({
     from: `"Shei Hoise" <${user}>`,
-    to: user,
+    to: getNoticeRecipient(),
     replyTo: params.email,
     subject: `New contact message — ${params.fullName} (${params.companyName})`,
-    text: ["Someone filled in the contact form.", "", ...lines].join("\n"),
-    html: `<p>Someone filled in the contact form.</p><p>${lines
-      .map((line) => escapeHtml(line))
-      .join("<br />")}</p>`,
+    text: buildNoticeText(notice),
+    html: buildNoticeHtml(notice),
   });
 }

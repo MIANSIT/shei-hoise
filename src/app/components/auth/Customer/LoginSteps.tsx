@@ -1,5 +1,6 @@
 // app/components/auth/Customer/LoginSteps.tsx - FIXED VERSION
 "use client";
+import { storeBase } from "@/lib/utils/storePath";
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
@@ -450,7 +451,7 @@ export function PasswordStep({
               {t.auth.passwordHintEnter}
             </p>
             <Link
-              href={`/${storeSlug}/forgot-password`}
+              href={`${storeBase(storeSlug)}/forgot-password`}
               className="text-sm text-muted-foreground hover:text-foreground hover:underline transition-colors"
             >
               {t.auth.forgotPassword}

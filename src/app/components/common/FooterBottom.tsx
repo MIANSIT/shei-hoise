@@ -1,4 +1,5 @@
 "use client";
+import { storeHome } from "@/lib/utils/storePath";
 
 import Link from "next/link";
 import Image from "next/image";
@@ -85,7 +86,7 @@ export default function FooterBottom({
 
                         {storeName && (
                           <Link
-                            href={`/${storeSlug}`}
+                            href={`${storeHome(storeSlug)}`}
                             className="text-base font-semibold text-foreground hover:opacity-80 transition-opacity"
                           >
                             {storeName}
@@ -188,7 +189,7 @@ export default function FooterBottom({
             <div className="text-center">
               {storeLogo && (
                 <Link
-                  href={`/${storeSlug}`}
+                  href={`${storeHome(storeSlug)}`}
                   className="flex items-center justify-center gap-3 mb-2"
                 >
                   <Image
@@ -211,7 +212,7 @@ export default function FooterBottom({
               )}
               {!storeLogo && storeName && (
                 <Link
-                  href={`/${storeSlug}`}
+                  href={`${storeHome(storeSlug)}`}
                   className="text-base font-semibold text-foreground hover:opacity-80 transition-opacity"
                 >
                   {storeName}

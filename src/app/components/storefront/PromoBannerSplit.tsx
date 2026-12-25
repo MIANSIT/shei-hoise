@@ -1,3 +1,4 @@
+import { storeLink } from "@/lib/utils/storePath";
 import Image from "next/image";
 import Link from "next/link";
 import type { PromoBanner } from "@/lib/types/promoBanner";
@@ -6,6 +7,8 @@ interface PromoBannerSplitProps {
   banners: PromoBanner[];
   /** Used as the image alt when a banner has no headline of its own. */
   storeName: string;
+  /** Lets owner-typed button links stay on the store's own domain (storeLink). */
+  storeSlug: string;
 }
 
 /**
@@ -16,7 +19,7 @@ interface PromoBannerSplitProps {
  * ordered by sort_order — a single banner still gets a full-width treatment
  * rather than an awkward half-empty row.
  */
-export function PromoBannerSplit({ banners, storeName }: PromoBannerSplitProps) {
+export function PromoBannerSplit({ banners, storeName, storeSlug }: PromoBannerSplitProps) {
   const shown = banners.slice(0, 2);
   if (shown.length === 0) return null;
 
@@ -69,7 +72,7 @@ export function PromoBannerSplit({ banners, storeName }: PromoBannerSplitProps) 
                     )}
                     {banner.button_text && banner.button_link && (
                       <Link
-                        href={banner.button_link}
+                        href={storeLink(storeSlug, banner.button_link)}
                         className="mt-3 inline-flex items-center gap-1.5 px-6 py-3 rounded-full bg-white text-stone-900 text-sm sm:text-base font-bold shadow-sm hover:bg-stone-100 active:scale-95 transition-all duration-200"
                       >
                         {banner.button_text} →
@@ -103,7 +106,7 @@ export function PromoBannerSplit({ banners, storeName }: PromoBannerSplitProps) 
                   )}
                   {banner.button_text && banner.button_link && (
                     <Link
-                      href={banner.button_link}
+                      href={storeLink(storeSlug, banner.button_link)}
                       className="mt-3 inline-flex w-fit items-center gap-1.5 px-5 py-2.5 rounded-full bg-primary text-primary-foreground text-sm font-bold shadow-sm hover:bg-primary-hover active:scale-95 transition-all duration-200"
                     >
                       {banner.button_text} →

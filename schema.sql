@@ -1213,6 +1213,8 @@ CREATE TABLE IF NOT EXISTS "public"."stores" (
     "short_description" "text",
     "seo_title" character varying(70),
     "seo_description" character varying(200),
+    "custom_domain" character varying(253),
+    CONSTRAINT "stores_custom_domain_format" CHECK ((("custom_domain" IS NULL) OR (("custom_domain")::"text" ~ '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$'::"text"))),
     CONSTRAINT "stores_status_check" CHECK ((("status")::"text" = ANY (ARRAY[('pending'::character varying)::"text", ('approved'::character varying)::"text", ('suspended'::character varying)::"text", ('rejected'::character varying)::"text", ('trial'::character varying)::"text"])))
 );
 
@@ -1622,6 +1624,9 @@ ALTER TABLE ONLY "public"."stores"
 
 ALTER TABLE ONLY "public"."stores"
     ADD CONSTRAINT "stores_store_slug_key" UNIQUE ("store_slug");
+
+
+CREATE UNIQUE INDEX IF NOT EXISTS "stores_custom_domain_key" ON "public"."stores" USING "btree" ("custom_domain") WHERE ("custom_domain" IS NOT NULL);
 
 
 

@@ -1,4 +1,5 @@
 "use client";
+import { storeHome } from "@/lib/utils/storePath";
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
@@ -64,7 +65,7 @@ export default function CouponsPage() {
       <div className="bg-foreground text-background py-12 sm:py-16 px-4 text-center">
         <div className="max-w-2xl mx-auto">
           <Link
-            href={`/${storeSlug}`}
+            href={`${storeHome(storeSlug)}`}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-background/70 hover:text-background mb-6 transition-colors"
           >
             <ArrowLeft className="h-3.5 w-3.5" />

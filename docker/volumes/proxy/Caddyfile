@@ -1,3 +1,14 @@
+# Global options must come first. Shops on their own domain (Enterprise) get
+# their certificate the first time someone visits, but only after the app
+# says the domain belongs to a shop whose DNS points here. Without the check,
+# anyone could point a domain at this server and make Caddy request
+# certificates for it until Let's Encrypt rate-limits us.
+{
+	on_demand_tls {
+		ask http://app:3000/api/custom-domains/allowed
+	}
+}
+
 # Three site blocks. The app and Kong each need their own public HTTPS
 # hostname since browsers call Kong directly (NEXT_PUBLIC_SUPABASE_URL).
 # www redirects to the bare domain (the canonical host — matches SITE_URL)
@@ -29,4 +40,21 @@ www.{$SITE_DOMAIN} {
 
 {$API_DOMAIN} {
 	reverse_proxy kong:8000
+}
+
+# Pawfect pet shop chat (/opt/sales-agent). Remove this block to take it down.
+chat-pawfect.sheihoise.com {
+	reverse_proxy pawfect-chat:3001 {
+		flush_interval -1
+	}
+}
+
+# Every other host: a shop's own domain, served by the enterprise container
+# (docker/docker-compose.enterprise.yml), which picks the shop from the Host
+# header. The named sites above are more specific, so they always win.
+https:// {
+	tls {
+		on_demand
+	}
+	reverse_proxy enterprise:3000
 }

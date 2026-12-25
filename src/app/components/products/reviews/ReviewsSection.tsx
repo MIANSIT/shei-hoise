@@ -1,4 +1,5 @@
 "use client";
+import { storeBase } from "@/lib/utils/storePath";
 
 import { useCallback, useEffect, useState } from "react";
 import { MessageSquareText, PenLine, ShieldCheck, Sparkles } from "lucide-react";
@@ -185,7 +186,7 @@ export function ReviewsSection({
       )}
       {eligibility && !eligibility.canReview && eligibility.reason === "not_logged_in" && (
         <a
-          href={`/${storeSlug}/login`}
+          href={`${storeBase(storeSlug)}/login`}
           className="mb-6 inline-block text-sm font-semibold text-emerald-600 hover:underline"
         >
           {t.reviews.loginToReview}
