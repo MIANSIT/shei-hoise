@@ -15,6 +15,7 @@ export default function robots(): MetadataRoute.Robots {
           "/stores",
           "/contact-us",
           "/help-center",
+          "/facebook-sellers",
           "/privacy-policy",
           "/terms-and-conditions",
         ],

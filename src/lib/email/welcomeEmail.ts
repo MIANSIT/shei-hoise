@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { getNoticeRecipient } from "@/lib/email/noticeRecipient";
 import { formatDate } from "@/lib/utils/formatDate";
 import { buildNoticeHtml, buildNoticeText, escapeHtml, type AdminNoticeParams } from "@/lib/email/adminNoticeTemplate";
 
@@ -142,7 +143,7 @@ interface NewStoreNoticeParams {
 
 /**
  * Tells the Shei Hoise team (the same Gmail account that sends our mail) that a
- * new store was created. Sent to ourselves, never to the store owner.
+ * new store was created. Sent to the team's notice address, never to the store owner.
  */
 export async function sendNewStoreAdminNotice(
   params: NewStoreNoticeParams
@@ -178,7 +179,7 @@ export async function sendNewStoreAdminNotice(
 
   await transporter.sendMail({
     from: `"Shei Hoise" <${user}>`,
-    to: user,
+    to: getNoticeRecipient(),
     replyTo: ownerEmail,
     subject: `New store created — ${storeName}`,
     text: buildNoticeText(notice),

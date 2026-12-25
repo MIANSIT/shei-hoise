@@ -29,6 +29,7 @@ const PLATFORM_ROUTES: ReadonlySet<string> = new Set([
   "about",
   "contact-us",
   "help-center",
+  "facebook-sellers",
   "auth",
 ]);
 
