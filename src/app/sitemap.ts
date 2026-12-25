@@ -36,6 +36,12 @@ const staticRoutes: MetadataRoute.Sitemap = [
     priority: 0.7,
   },
   {
+    url: `${baseUrl}/facebook-sellers`,
+    lastModified: new Date(),
+    changeFrequency: "monthly",
+    priority: 0.8,
+  },
+  {
     url: `${baseUrl}/stores`,
     lastModified: new Date(),
     changeFrequency: "daily",

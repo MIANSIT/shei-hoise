@@ -29,6 +29,7 @@ export const footerContent = {
     // ],
     support: [
       { label: "Help Center", href: "/help-center" },
+      { label: "For Facebook sellers", href: "/facebook-sellers" },
       // { label: "Shipping & Returns", href: "#" },
       // { label: "Warranty", href: "#" },
       // { label: "Privacy Policy", href: "#" },

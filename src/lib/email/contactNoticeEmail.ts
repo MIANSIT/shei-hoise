@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { getNoticeRecipient } from "@/lib/email/noticeRecipient";
 import { buildNoticeHtml, buildNoticeText, type AdminNoticeParams } from "@/lib/email/adminNoticeTemplate";
 
 export interface ContactNoticeParams {
@@ -11,8 +12,8 @@ export interface ContactNoticeParams {
 }
 
 /**
- * Tells the Shei Hoise team (the same Gmail account that sends our mail) that someone
- * filled in the contact or demo form. Sent to ourselves; replying goes to the visitor.
+ * Tells the Shei Hoise team that someone filled in the contact or demo form.
+ * Sent to the team's notice address; replying goes to the visitor.
  */
 export async function sendContactAdminNotice(params: ContactNoticeParams): Promise<void> {
   const user = process.env.GMAIL_USER;
@@ -43,7 +44,7 @@ export async function sendContactAdminNotice(params: ContactNoticeParams): Promi
 
   await transporter.sendMail({
     from: `"Shei Hoise" <${user}>`,
-    to: user,
+    to: getNoticeRecipient(),
     replyTo: params.email,
     subject: `New contact message — ${params.fullName} (${params.companyName})`,
     text: buildNoticeText(notice),

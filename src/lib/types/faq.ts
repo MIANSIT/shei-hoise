@@ -1,3 +1,6 @@
+/** Which page a FAQ belongs to, as chosen in the admin panel (faqs.page). */
+export type FaqPage = "home" | "about_us" | "facebook_seller";
+
 export interface Faq {
   readonly id: string;
   readonly question_en: string;
