@@ -1,0 +1,848 @@
+/* Styles for the /home2 trial sections. Plain hex/rgba only: some browsers our
+   owners use drop oklch / color-mix colours, which leaves text unreadable. */
+
+/* ---------- shared ---------- */
+.section {
+  position: relative;
+  overflow: hidden;
+  color: #0f172a;
+}
+:global(.dark) .section {
+  color: #f8fafc;
+}
+.title {
+  font-size: clamp(1.9rem, 4vw, 3rem);
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.sub {
+  margin-top: 1rem;
+  font-size: 1.05rem;
+  line-height: 1.6;
+  color: #475569;
+}
+:global(.dark) .sub {
+  color: #a1a1aa;
+}
+.muted {
+  color: #64748b;
+}
+:global(.dark) .muted {
+  color: #a1a1aa;
+}
+.card {
+  border-radius: 1.5rem;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 20px 50px -30px rgba(15, 23, 42, 0.3);
+}
+:global(.dark) .card {
+  background: rgba(24, 24, 27, 0.85);
+  border-color: #27272a;
+  box-shadow: none;
+}
+.btnPrimary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 0.95rem 1.8rem;
+  border-radius: 999px;
+  font-weight: 700;
+  color: #ffffff;
+  background: linear-gradient(135deg, #10b981, #047857);
+  box-shadow: 0 15px 35px -15px rgba(5, 150, 105, 0.7);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.btnPrimary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 20px 40px -15px rgba(5, 150, 105, 0.85);
+}
+.btnGhost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.95rem 1.6rem;
+  border-radius: 999px;
+  font-weight: 600;
+  border: 1px solid #cbd5e1;
+  background: rgba(255, 255, 255, 0.7);
+  color: #0f172a;
+  transition: background 0.2s ease;
+}
+.btnGhost:hover {
+  background: #ffffff;
+}
+:global(.dark) .btnGhost {
+  border-color: #3f3f46;
+  background: rgba(24, 24, 27, 0.7);
+  color: #f8fafc;
+}
+:global(.dark) .btnGhost:hover {
+  background: #27272a;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.95rem;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #334155;
+  transition: all 0.2s ease;
+}
+:global(.dark) .pill {
+  border-color: #3f3f46;
+  background: #18181b;
+  color: #d4d4d8;
+}
+.pillOn,
+:global(.dark) .pillOn {
+  border-color: #10b981;
+  background: #10b981;
+  color: #ffffff;
+}
+
+/* ---------- hero ---------- */
+.hero {
+  background:
+    radial-gradient(48rem 30rem at 85% 10%, rgba(16, 185, 129, 0.22), transparent 65%),
+    radial-gradient(40rem 26rem at 5% 90%, rgba(139, 92, 246, 0.18), transparent 65%),
+    radial-gradient(30rem 20rem at 50% 50%, rgba(56, 189, 248, 0.1), transparent 70%),
+    #f8fafc;
+}
+:global(.dark) .hero {
+  background:
+    radial-gradient(48rem 30rem at 85% 10%, rgba(16, 185, 129, 0.2), transparent 65%),
+    radial-gradient(40rem 26rem at 5% 90%, rgba(139, 92, 246, 0.16), transparent 65%),
+    #050505;
+}
+.heroTitle {
+  font-size: clamp(2.3rem, 5.6vw, 4.4rem);
+  line-height: 1.05;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.heroAccent {
+  display: block;
+  background: linear-gradient(90deg, #059669, #0ea5e9 55%, #8b5cf6);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+/* A plain colour first, for browsers without background-clip: text. */
+@supports not ((-webkit-background-clip: text) or (background-clip: text)) {
+  .heroAccent {
+    color: #059669;
+  }
+}
+.bills {
+  position: relative;
+  padding: 1.5rem;
+}
+.billTitle {
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748b;
+}
+:global(.dark) .billTitle {
+  color: #a1a1aa;
+}
+.bill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-top: 0.7rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.9rem;
+  background: #fef2f2;
+  border: 1px dashed #fecaca;
+  color: #7f1d1d;
+  font-weight: 600;
+}
+:global(.dark) .bill {
+  background: rgba(127, 29, 29, 0.18);
+  border-color: rgba(248, 113, 113, 0.35);
+  color: #fecaca;
+}
+.billIcon {
+  flex-shrink: 0;
+  display: inline-flex;
+  width: 2rem;
+  height: 2rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.6rem;
+  background: #fee2e2;
+  color: #dc2626;
+}
+:global(.dark) .billIcon {
+  background: rgba(220, 38, 38, 0.2);
+  color: #f87171;
+}
+/* The strike line draws across each bill in turn. */
+.strike {
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  top: 50%;
+  height: 2px;
+  background: #dc2626;
+  transform-origin: left;
+  transform: scaleX(1);
+  animation: strike 0.5s ease-out both;
+}
+@keyframes strike {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.one {
+  margin-top: 1.1rem;
+  padding: 1.25rem;
+  border-radius: 1.1rem;
+  background: linear-gradient(135deg, #065f46, #047857 55%, #0f766e);
+  color: #ecfdf5;
+  box-shadow: 0 25px 50px -25px rgba(4, 120, 87, 0.8);
+  animation: rise 0.6s 1.9s ease-out both;
+}
+@keyframes rise {
+  from { transform: translateY(12px) scale(0.97); }
+  to { transform: translateY(0) scale(1); }
+}
+.onePrice {
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1;
+  color: #ffffff;
+}
+
+/* ---------- shop preview ---------- */
+.shopSection {
+  background: linear-gradient(180deg, #ffffff, #f0fdf4);
+}
+:global(.dark) .shopSection {
+  background: linear-gradient(180deg, #09090b, #031a12);
+}
+.input {
+  width: 100%;
+  padding: 0.85rem 1rem;
+  border-radius: 0.9rem;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-weight: 600;
+  font-size: 1rem;
+  outline: none;
+}
+.input:focus {
+  border-color: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+}
+:global(.dark) .input {
+  background: #18181b;
+  border-color: #3f3f46;
+  color: #fafafa;
+}
+.label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+.swatch {
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 50%;
+  border: 3px solid #ffffff;
+  box-shadow: 0 0 0 1px #cbd5e1;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+:global(.dark) .swatch {
+  border-color: #18181b;
+  box-shadow: 0 0 0 1px #3f3f46;
+}
+.swatch:hover {
+  transform: scale(1.08);
+}
+.swatchOn,
+:global(.dark) .swatchOn {
+  box-shadow: 0 0 0 3px #0f172a;
+}
+:global(.dark) .swatchOn {
+  box-shadow: 0 0 0 3px #fafafa;
+}
+.linkBox {
+  padding: 0.8rem 1rem;
+  border-radius: 0.9rem;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+  font-weight: 600;
+  word-break: break-all;
+}
+:global(.dark) .linkBox {
+  background: rgba(16, 185, 129, 0.1);
+  border-color: rgba(16, 185, 129, 0.35);
+  color: #6ee7b7;
+}
+
+/* The phone frame. Its screen is always light, like most shop themes. */
+.phone {
+  position: relative;
+  width: 300px;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 12px;
+  border-radius: 44px;
+  background: #0f172a;
+  box-shadow:
+    0 0 0 2px #334155,
+    0 40px 80px -30px rgba(15, 23, 42, 0.6);
+}
+.phoneGlow {
+  position: absolute;
+  inset: 10% -15%;
+  z-index: -1;
+  border-radius: 50%;
+  filter: blur(60px);
+  opacity: 0.45;
+  transition: background 0.4s ease;
+}
+.screen {
+  overflow: hidden;
+  height: 560px;
+  border-radius: 34px;
+  background: #ffffff;
+  color: #0f172a;
+}
+.notch {
+  height: 22px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.notch span {
+  width: 80px;
+  height: 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+}
+.shopBar {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.4rem 0.9rem 0.6rem;
+}
+.logo {
+  display: inline-flex;
+  width: 2rem;
+  height: 2rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.6rem;
+  color: #ffffff;
+  font-weight: 800;
+  transition: background 0.3s ease;
+}
+.searchBar {
+  margin: 0 0.9rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.7rem;
+  background: #f1f5f9;
+  color: #94a3b8;
+  font-size: 0.78rem;
+}
+.banner {
+  margin: 0.7rem 0.9rem 0;
+  padding: 1rem;
+  border-radius: 1rem;
+  color: #ffffff;
+  transition: background 0.3s ease;
+}
+.products {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+  padding: 0.75rem 0.9rem;
+}
+.product {
+  border-radius: 0.8rem;
+  border: 1px solid #f1f5f9;
+  overflow: hidden;
+  font-size: 0.75rem;
+}
+.productImg {
+  height: 78px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.3s ease;
+}
+.addBtn {
+  padding: 0.2rem 0.55rem;
+  border-radius: 0.5rem;
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  transition: background 0.3s ease;
+}
+.orderBar {
+  margin: 0 0.9rem;
+  padding: 0.7rem;
+  border-radius: 0.8rem;
+  text-align: center;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.85rem;
+  transition: background 0.3s ease;
+}
+
+/* ---------- order journey ---------- */
+.journeySection {
+  background: #f8fafc;
+}
+:global(.dark) .journeySection {
+  background: #0a0a0a;
+}
+.step {
+  position: relative;
+  padding: 1.4rem 1.4rem 1.4rem 4.2rem;
+  border-radius: 1.25rem;
+  border: 1px solid transparent;
+  transition: background 0.35s ease, border-color 0.35s ease, transform 0.35s ease;
+}
+.stepOn {
+  background: #ffffff;
+  border-color: #a7f3d0;
+  box-shadow: 0 20px 40px -30px rgba(5, 150, 105, 0.5);
+}
+:global(.dark) .stepOn {
+  background: #111113;
+  border-color: rgba(16, 185, 129, 0.4);
+  box-shadow: none;
+}
+.stepNum {
+  position: absolute;
+  left: 1.2rem;
+  top: 1.35rem;
+  display: inline-flex;
+  width: 2.2rem;
+  height: 2.2rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-weight: 800;
+  background: #e2e8f0;
+  color: #475569;
+  transition: background 0.35s ease, color 0.35s ease;
+}
+:global(.dark) .stepNum {
+  background: #27272a;
+  color: #a1a1aa;
+}
+.stepOn .stepNum {
+  background: #10b981;
+  color: #ffffff;
+}
+.rail {
+  position: absolute;
+  left: 2.3rem;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #e2e8f0;
+}
+:global(.dark) .rail {
+  background: #27272a;
+}
+.railFill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #10b981, #0ea5e9);
+  transform-origin: top;
+  transition: transform 0.4s ease;
+}
+.mock {
+  border-radius: 1.4rem;
+  padding: 1.25rem;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #0f172a;
+  box-shadow: 0 30px 60px -35px rgba(15, 23, 42, 0.45);
+  animation: mockIn 0.4s ease-out both;
+}
+:global(.dark) .mock {
+  background: #18181b;
+  border-color: #27272a;
+  color: #f8fafc;
+}
+@keyframes mockIn {
+  from { transform: translateY(10px) scale(0.98); }
+  to { transform: translateY(0) scale(1); }
+}
+.bubbleIn {
+  max-width: 85%;
+  padding: 0.65rem 0.9rem;
+  border-radius: 1rem 1rem 1rem 0.3rem;
+  background: #f1f5f9;
+  color: #0f172a;
+  font-size: 0.9rem;
+}
+:global(.dark) .bubbleIn {
+  background: #27272a;
+  color: #f4f4f5;
+}
+.bubbleOut {
+  max-width: 85%;
+  margin-left: auto;
+  padding: 0.65rem 0.9rem;
+  border-radius: 1rem 1rem 0.3rem 1rem;
+  background: #0084ff;
+  color: #ffffff;
+  font-size: 0.9rem;
+}
+.linkCard {
+  margin-top: 0.5rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.7rem;
+  background: rgba(255, 255, 255, 0.18);
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+.field {
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.7rem;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 0.85rem;
+}
+:global(.dark) .field {
+  background: #0f0f11;
+  border-color: #27272a;
+}
+.fieldLabel {
+  display: block;
+  font-size: 0.68rem;
+  color: #64748b;
+}
+:global(.dark) .fieldLabel {
+  color: #a1a1aa;
+}
+.greenBtn {
+  padding: 0.7rem;
+  border-radius: 0.8rem;
+  text-align: center;
+  font-weight: 700;
+  background: #10b981;
+  color: #ffffff;
+}
+.riskBad {
+  padding: 0.7rem 0.9rem;
+  border-radius: 0.8rem;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-weight: 700;
+  font-size: 0.88rem;
+}
+:global(.dark) .riskBad {
+  background: rgba(127, 29, 29, 0.25);
+  border-color: rgba(248, 113, 113, 0.4);
+  color: #fca5a5;
+}
+.held {
+  padding: 0.6rem 0.9rem;
+  border-radius: 0.8rem;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+:global(.dark) .held {
+  background: rgba(59, 130, 246, 0.15);
+  color: #93c5fd;
+}
+.statBox {
+  flex: 1;
+  padding: 0.8rem;
+  border-radius: 0.9rem;
+  text-align: center;
+}
+.statGood {
+  background: #ecfdf5;
+  color: #047857;
+}
+.statBad {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+:global(.dark) .statGood {
+  background: rgba(16, 185, 129, 0.12);
+  color: #6ee7b7;
+}
+:global(.dark) .statBad {
+  background: rgba(239, 68, 68, 0.12);
+  color: #fca5a5;
+}
+.pathao {
+  display: inline-flex;
+  width: 2.6rem;
+  height: 2.6rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.8rem;
+  background: #ef4444;
+  color: #ffffff;
+  font-weight: 800;
+}
+.profitRow {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.55rem 0;
+  border-bottom: 1px dashed #e2e8f0;
+  font-size: 0.92rem;
+}
+:global(.dark) .profitRow {
+  border-color: #3f3f46;
+}
+.profitTotal {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.8rem;
+  padding: 0.8rem 1rem;
+  border-radius: 0.9rem;
+  background: #10b981;
+  color: #ffffff;
+  font-weight: 800;
+}
+
+/* ---------- demo dashboard ---------- */
+.demoSection {
+  background: linear-gradient(160deg, #eef2ff, #f5f3ff 50%, #f0f9ff);
+}
+:global(.dark) .demoSection {
+  background: linear-gradient(160deg, #0b0b14, #100a1a 50%, #07101a);
+}
+.window {
+  overflow: hidden;
+  border-radius: 1.4rem;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 40px 80px -40px rgba(49, 46, 129, 0.45);
+}
+:global(.dark) .window {
+  background: #111113;
+  border-color: #27272a;
+  box-shadow: none;
+}
+.windowBar {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+:global(.dark) .windowBar {
+  border-color: #27272a;
+  background: #0c0c0e;
+}
+.dotR,
+.dotY,
+.dotG {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+}
+.dotR { background: #f87171; }
+.dotY { background: #fbbf24; }
+.dotG { background: #34d399; }
+.kpi {
+  padding: 1rem;
+  border-radius: 1rem;
+  border: 1px solid #e2e8f0;
+}
+:global(.dark) .kpi {
+  border-color: #27272a;
+}
+.kpiValue {
+  margin-top: 0.3rem;
+  font-size: 1.6rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.kpiGreen { color: #059669; }
+.kpiRed { color: #dc2626; }
+:global(.dark) .kpiGreen { color: #34d399; }
+:global(.dark) .kpiRed { color: #f87171; }
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  border-top: 1px solid #f1f5f9;
+  transition: background 0.3s ease;
+}
+:global(.dark) .row {
+  border-color: #1f1f23;
+}
+.rowFlash {
+  animation: flash 0.8s ease-out;
+}
+@keyframes flash {
+  from { background: rgba(16, 185, 129, 0.18); }
+  to { background: transparent; }
+}
+.badge {
+  display: inline-flex;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.badgePending { background: #fef3c7; color: #92400e; }
+.badgeDone { background: #d1fae5; color: #065f46; }
+.badgeBack { background: #fee2e2; color: #991b1b; }
+.smallBtn {
+  padding: 0.35rem 0.75rem;
+  border-radius: 0.6rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #0f172a;
+  transition: background 0.15s ease;
+}
+.smallBtn:hover {
+  background: #f1f5f9;
+}
+:global(.dark) .smallBtn {
+  border-color: #3f3f46;
+  background: #18181b;
+  color: #f4f4f5;
+}
+:global(.dark) .smallBtn:hover {
+  background: #27272a;
+}
+.smallBtnGreen,
+:global(.dark) .smallBtnGreen {
+  border-color: #10b981;
+  background: #10b981;
+  color: #ffffff;
+}
+.smallBtnGreen:hover,
+:global(.dark) .smallBtnGreen:hover {
+  background: #059669;
+}
+
+/* ---------- real shops ---------- */
+.storesSection {
+  background: #ffffff;
+}
+:global(.dark) .storesSection {
+  background: #09090b;
+}
+.storeCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 1.4rem 1rem;
+  text-align: center;
+  border-radius: 1.25rem;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+.storeCard:hover {
+  transform: translateY(-4px);
+  border-color: #a7f3d0;
+  box-shadow: 0 20px 40px -25px rgba(5, 150, 105, 0.5);
+}
+:global(.dark) .storeCard {
+  background: #111113;
+  border-color: #27272a;
+}
+.storeLogo {
+  position: relative;
+  width: 4.5rem;
+  height: 4.5rem;
+  overflow: hidden;
+  border-radius: 1.1rem;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+}
+:global(.dark) .storeLogo {
+  border-color: #3f3f46;
+}
+.storeLink {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #059669;
+}
+:global(.dark) .storeLink {
+  color: #34d399;
+}
+
+/* ---------- plan finder ---------- */
+.finderSection {
+  background: linear-gradient(160deg, #ecfdf5, #f0f9ff);
+}
+:global(.dark) .finderSection {
+  background: linear-gradient(160deg, #04130f, #06111a);
+}
+.answer {
+  margin-top: 1.25rem;
+  padding: 1.5rem;
+  border-radius: 1.25rem;
+  background: linear-gradient(135deg, #065f46, #047857 60%, #0f766e);
+  color: #ecfdf5;
+  animation: mockIn 0.35s ease-out both;
+}
+.answerPlan {
+  font-size: 2rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+.answerBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.4rem;
+  border-radius: 999px;
+  font-weight: 700;
+  background: #ffffff;
+  color: #065f46;
+}
+.answerLink {
+  font-weight: 600;
+  color: #d1fae5;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .strike,
+  .one,
+  .mock,
+  .answer,
+  .rowFlash {
+    animation: none;
+  }
+  .step,
+  .railFill,
+  .storeCard,
+  .btnPrimary {
+    transition: none;
+  }
+}

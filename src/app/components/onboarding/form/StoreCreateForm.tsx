@@ -3,7 +3,7 @@
 import { Button } from "antd";
 import { Path, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, ShieldCheck } from "lucide-react";
 import { AdminAuthIllustration } from "@/app/components/layout/auth/AdminAuthIllustration";
 
@@ -90,6 +90,15 @@ export default function StoreCreateForm({
       is_active: true,
     },
   });
+  // A shop name typed in the landing page preview arrives as ?store=; start
+  // the form with it. Only fills an empty field, never overwrites typing.
+  useEffect(() => {
+    const fromLanding = new URLSearchParams(window.location.search).get("store")?.trim().slice(0, 60);
+    if (fromLanding && !form.getValues("store.store_name")) {
+      form.setValue("store.store_name", fromLanding);
+    }
+  }, [form]);
+
 
   const { control, handleSubmit, trigger, reset, watch } = form;
   const email = watch("email");
