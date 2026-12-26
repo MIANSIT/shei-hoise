@@ -113,17 +113,6 @@ $$;
 ALTER FUNCTION "public"."check_customer_email_exists"("p_email" "text") OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."find_customer_by_email"("p_email" "text") RETURNS SETOF "public"."store_customers"
-    LANGUAGE "sql" STABLE
-    SET "search_path" TO 'public'
-    AS $$
-  SELECT * FROM public.store_customers WHERE lower(email) = lower(p_email);
-$$;
-
-
-ALTER FUNCTION "public"."find_customer_by_email"("p_email" "text") OWNER TO "postgres";
-
-
 CREATE OR REPLACE FUNCTION "public"."reorder_products"("p_store_id" "uuid", "p_ordered_ids" "uuid"[]) RETURNS void
     LANGUAGE "sql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -387,7 +376,6 @@ CREATE TABLE IF NOT EXISTS "public"."orders" (
     "membership_id" uuid REFERENCES "public"."customer_memberships"("id") ON DELETE SET NULL,
     "membership_discount" numeric(12,2) DEFAULT 0 NOT NULL,
     -- A return / exchange order: where the items came back from (20261221000000).
-    "exchange_of_order_id" uuid REFERENCES "public"."orders"("id") ON DELETE SET NULL,
     "exchange_of_order_number" text,
     -- A courier exchange whose old items are not back in stock yet (20261222000000).
     "return_restock_pending" boolean DEFAULT false NOT NULL,
@@ -1001,6 +989,18 @@ CREATE TABLE IF NOT EXISTS "public"."store_customers" (
 
 
 ALTER TABLE "public"."store_customers" OWNER TO "postgres";
+
+
+-- Needs the store_customers row type, so it comes after the table.
+CREATE OR REPLACE FUNCTION "public"."find_customer_by_email"("p_email" "text") RETURNS SETOF "public"."store_customers"
+    LANGUAGE "sql" STABLE
+    SET "search_path" TO 'public'
+    AS $$
+  SELECT * FROM public.store_customers WHERE lower(email) = lower(p_email);
+$$;
+
+
+ALTER FUNCTION "public"."find_customer_by_email"("p_email" "text") OWNER TO "postgres";
 
 
 -- Payment reminders sent from Customer Dues (see migration 20261012000000).

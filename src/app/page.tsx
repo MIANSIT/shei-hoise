@@ -3,10 +3,11 @@ import HeroSection from "@/app/components/landing/HeroSection";
 import FeaturesSection from "@/app/components/landing/FeaturesSection";
 import StatsSection from "@/app/components/landing/StatsSection";
 import HowItWorksSection from "@/app/components/landing/HowItWorksSection";
-import PricingSection from "@/app/components/landing/PricingSection";
+import { PlanPricing } from "@/app/components/landing/PlanPricing";
 import CTASection from "@/app/components/landing/CTASection";
 import { FaqSection } from "@/app/components/landing/FaqSection";
 import { getPublishedFaqs } from "@/lib/queries/faqs/getPublishedFaqs";
+import { getPublicPlans } from "@/lib/queries/subscription/getPublicPlans";
 import Header from "@/app/components/common/Header";
 import Footer from "@/app/components/common/Footer";
 // import StoresSection from "@/app/components/landing/StoresSection"
@@ -43,7 +44,8 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function LandingPage() {
-  const faqs = await getPublishedFaqs("home");
+  // Plans are read on the server, so prices are in the first HTML.
+  const [faqs, plans] = await Promise.all([getPublishedFaqs("home"), getPublicPlans()]);
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -55,7 +57,7 @@ export default async function LandingPage() {
             is the next question they ask. */}
         <StatsSection />
         <HowItWorksSection />
-        <PricingSection />
+        <PlanPricing plans={plans} />
         {/* <StoresSection /> */}
         <FaqSection faqs={faqs} />
         <CTASection />

@@ -1,0 +1,130 @@
+/*
+ * Colours for the landing page plan cards. Kept in this module (not as new
+ * Tailwind classes) so the cards look right even where an older global
+ * stylesheet is still cached. Theme colours come from the app's variables.
+ */
+
+.wrap {
+  position: relative;
+  isolation: isolate;
+  perspective: 1000px;
+}
+
+/* Soft light behind each card. */
+.glow {
+  position: absolute;
+  inset: -0.5rem;
+  z-index: -1;
+  border-radius: 2rem;
+  filter: blur(28px);
+  animation: glow 4s ease-in-out infinite alternate;
+}
+@keyframes glow {
+  from { opacity: 0.35; transform: scale(0.96); }
+  to { opacity: 0.8; transform: scale(1.03); }
+}
+
+/* Outer layer: its padding shows as the card's border. */
+.ring {
+  height: 100%;
+  border-radius: 1.75rem;
+  padding: 1.5px;
+  box-shadow: 0 20px 40px -20px rgba(0, 0, 0, 0.35);
+  will-change: transform;
+}
+
+.card {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  border-radius: calc(1.75rem - 1.5px);
+  padding: 1.5rem;
+}
+@media (min-width: 640px) {
+  .card { padding: 1.75rem; }
+}
+
+.sub { color: var(--muted-foreground); }
+.limit { border-radius: 0.75rem; padding: 0.5rem 0.75rem; background: color-mix(in oklab, var(--foreground) 5%, transparent); }
+.limitLabel { font-size: 11px; line-height: 1.2; }
+.check {
+  display: flex;
+  height: 1.125rem;
+  width: 1.125rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  margin-top: 0.125rem;
+  background: color-mix(in oklab, var(--foreground) 10%, transparent);
+  color: var(--foreground);
+}
+.button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 1rem;
+  padding: 0.875rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 900;
+  background: var(--foreground);
+  color: var(--background);
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+.button:hover { transform: translateY(-2px); }
+.save {
+  display: inline-block;
+  margin-top: 0.5rem;
+  border-radius: 9999px;
+  padding: 0.125rem 0.625rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+}
+:global(.dark) .save { color: #6ee7b7; }
+
+/* Free and Enterprise */
+.base .glow { background: rgba(129, 140, 248, 0.3); }
+.base .ring { background: var(--border); }
+.base .card { background: var(--card); color: var(--card-foreground, var(--foreground)); }
+
+/* Gold */
+.gold .glow { background: rgba(251, 191, 36, 0.5); }
+.gold .ring { background: linear-gradient(135deg, #fde68a, #eab308 50%, #b45309); }
+.gold .card { background: linear-gradient(to bottom, #fffbeb, #ffffff); color: #2b1d05; }
+.gold .sub { color: rgba(43, 29, 5, 0.68); }
+.gold .limit { background: rgba(180, 83, 9, 0.07); }
+.gold .check { background: rgba(245, 158, 11, 0.2); color: #b45309; }
+.gold .button { background: linear-gradient(90deg, #fbbf24, #eab308); color: #2b1d05; }
+:global(.dark) .gold .card { background: linear-gradient(to bottom, #2a1f08, #151007); color: #fef3c7; }
+:global(.dark) .gold .sub { color: rgba(254, 243, 199, 0.7); }
+:global(.dark) .gold .limit { background: rgba(254, 243, 199, 0.06); }
+:global(.dark) .gold .check { color: #fcd34d; }
+
+/* Pro: the plan we lead with */
+.pro .glow { background: rgba(16, 185, 129, 0.6); }
+.pro .ring { background: linear-gradient(135deg, #6ee7b7, #22d3ee 50%, #059669); }
+.pro .card { background: linear-gradient(to bottom, #06301f, #03140d); color: #ffffff; }
+.pro .sub { color: rgba(255, 255, 255, 0.68); }
+.pro .limit { background: rgba(255, 255, 255, 0.06); }
+.pro .check { background: rgba(52, 211, 153, 0.2); color: #6ee7b7; }
+.pro .button { background: #34d399; color: #04140d; }
+.pro .save { background: rgba(52, 211, 153, 0.2); color: #6ee7b7; }
+@media (min-width: 1280px) {
+  .pro { margin-top: -1rem; }
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 9999px;
+  padding: 0.25rem 0.625rem;
+  font-size: 11px;
+  font-weight: 900;
+  background: #34d399;
+  color: #04140d;
+}
