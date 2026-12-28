@@ -174,6 +174,8 @@ function MovingCard({ tone, children }: { tone: Tone; children: ReactNode }) {
 
 interface PlanPricingProps {
   plans: readonly PublicPlan[];
+  /** "navy": a dark band in both themes, for pages built on navy sections. */
+  variant?: "default" | "navy";
 }
 
 /**
@@ -182,13 +184,22 @@ interface PlanPricingProps {
  * is for, its limits at a glance and what it adds over the plan before; and
  * a table of every feature that opens on demand.
  */
-export function PlanPricing({ plans }: PlanPricingProps) {
+export function PlanPricing({ plans, variant = "default" }: PlanPricingProps) {
   const t = useTranslation();
   const n = useLocalNum();
   const lang = useLanguageStore((st) => st.lang);
   const copy = PLAN_PRICING_COPY[lang];
   const [cycle, setCycle] = useState<PlanBillingCycle>("monthly");
   const [compare, setCompare] = useState(false);
+  // Phones: each card opens its own full feature list instead of the wide table.
+  const [openCards, setOpenCards] = useState<ReadonlySet<string>>(new Set());
+  const toggleCard = (id: string) =>
+    setOpenCards((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   const included = includedByPlan(plans);
   const has = (plan: PublicPlan, key: FeatureKey) => included.get(plan.id)?.has(key) ?? false;
   const whatsAppUrl = buildWhatsAppUrl({ phone: CONTACT_INFO.phone, greeting: t.plans.enterpriseGreeting });
@@ -221,14 +232,14 @@ export function PlanPricing({ plans }: PlanPricingProps) {
   };
 
   return (
-    <section id="pricing" className="relative overflow-hidden bg-muted/40 px-4 py-14 md:px-8 md:py-20">
+    <section id="pricing" className={`relative overflow-hidden px-4 py-14 md:px-8 md:py-20 ${styles.section} ${variant === "navy" ? styles.navy : ""}`}>
       <div className="mx-auto max-w-7xl">
         <div className="mx-auto max-w-2xl text-center">
           <SectionEyebrow>{t.landing.pricingEyebrow}</SectionEyebrow>
-          <h2 className="text-3xl font-black tracking-tight md:text-5xl">{t.landing.pricingTitle}</h2>
-          <p className="mt-4 text-lg text-muted-foreground">{copy.sub}</p>
+          <h2 className={`text-3xl font-black tracking-tight md:text-5xl ${styles.title}`}>{t.landing.pricingTitle}</h2>
+          <p className={`mt-4 text-lg ${styles.lead}`}>{copy.sub}</p>
 
-          <div role="group" className="mt-8 inline-flex items-center gap-1 rounded-full border border-border bg-background p-1 shadow-sm">
+          <div role="group" className={`mt-8 inline-flex items-center gap-1 rounded-full p-1 shadow-sm ${styles.toggle}`}>
             {cycles.map((c) => (
               <button
                 key={c.value}
@@ -236,7 +247,7 @@ export function PlanPricing({ plans }: PlanPricingProps) {
                 aria-pressed={cycle === c.value}
                 onClick={() => setCycle(c.value)}
                 className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors sm:px-5 ${
-                  cycle === c.value ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
+                  cycle === c.value ? styles.toggleOn : styles.toggleOff
                 }`}
               >
                 {c.label}
@@ -321,6 +332,47 @@ export function PlanPricing({ plans }: PlanPricingProps) {
                   ))}
                 </ul>
 
+                {/* Phones: every feature, opened under the card. */}
+                <div className="mt-5 md:hidden">
+                  <button
+                    type="button"
+                    aria-expanded={openCards.has(plan.id)}
+                    onClick={() => toggleCard(plan.id)}
+                    className={styles.cardToggle}
+                  >
+                    {openCards.has(plan.id) ? copy.cardHide : copy.cardAll}
+                    <ChevronDown className={`h-4 w-4 transition-transform ${openCards.has(plan.id) ? "rotate-180" : ""}`} aria-hidden="true" />
+                  </button>
+                  {openCards.has(plan.id) && (
+                    <div className="mt-3 space-y-4">
+                      {MATRIX.map(({ group, keys }) => (
+                        <div key={group}>
+                          <p className={`text-xs font-black uppercase tracking-widest ${sub}`}>{copy[group]}</p>
+                          <ul className="mt-2 space-y-2 text-sm">
+                            {keys.map((key) => {
+                              const yes = has(plan, key);
+                              return (
+                                <li key={key} className={`flex items-start gap-2.5 ${yes ? "" : styles.featureOff}`}>
+                                  {yes ? (
+                                    <span className={styles.check}>
+                                      <Check className="h-3 w-3" strokeWidth={3} aria-label={copy.included} />
+                                    </span>
+                                  ) : (
+                                    <span className={styles.cross}>
+                                      <Minus className="h-3 w-3" strokeWidth={3} aria-label={copy.notIncluded} />
+                                    </span>
+                                  )}
+                                  {copy.features[key]}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 <div className="mt-7">
                   {custom ? (
                     <a
@@ -352,13 +404,13 @@ export function PlanPricing({ plans }: PlanPricingProps) {
         </div>
 
         {plans.length > 0 && (
-          <div className="mt-12 text-center">
+          <div className="mt-12 hidden text-center md:block">
             <button
               type="button"
               aria-expanded={compare}
               aria-controls="plan-compare"
               onClick={() => setCompare((v) => !v)}
-              className="inline-flex items-center gap-2 rounded-full border border-border bg-background px-5 py-2.5 text-sm font-semibold shadow-sm transition-colors hover:bg-muted"
+              className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold shadow-sm ${styles.compareBtn}`}
             >
               {compare ? copy.compareHide : copy.compareShow}
               <ChevronDown className={`h-4 w-4 transition-transform ${compare ? "rotate-180" : ""}`} aria-hidden="true" />
@@ -367,23 +419,23 @@ export function PlanPricing({ plans }: PlanPricingProps) {
         )}
 
         {compare && (
-          <div id="plan-compare" className="mt-8 max-h-[80vh] overflow-auto rounded-3xl border border-border bg-card shadow-sm">
+          <div id="plan-compare" className={`mt-8 hidden max-h-[80vh] overflow-auto rounded-3xl shadow-sm md:block ${styles.table}`}>
             <table className="w-full min-w-[44rem] border-separate border-spacing-0 text-sm">
               <thead className="sticky top-0 z-20">
                 <tr>
-                  <th scope="col" className="sticky left-0 z-30 border-b border-border bg-card px-4 py-4 text-left font-semibold">
+                  <th scope="col" className={`sticky left-0 z-30 px-4 py-4 text-left font-semibold ${styles.th}`}>
                     {copy.compareFeature}
                   </th>
                   {plans.map((plan) => (
                     <th
                       key={plan.id}
                       scope="col"
-                      className={`border-b border-border px-3 py-4 text-center ${plan.is_featured ? "bg-emerald-50 dark:bg-emerald-950" : plan.slug === "gold" ? "bg-amber-50 dark:bg-amber-950" : "bg-card"}`}
+                      className={`px-3 py-4 text-center ${styles.th} ${plan.is_featured ? styles.thPro : plan.slug === "gold" ? styles.thGold : ""}`}
                     >
-                      <span className={`block font-black ${plan.is_featured ? "text-emerald-700 dark:text-emerald-300" : plan.slug === "gold" ? "text-amber-700 dark:text-amber-300" : ""}`}>
+                      <span className="block font-black">
                         {nameOf(plan)}
                       </span>
-                      <span className="mt-0.5 block text-xs font-medium text-muted-foreground">{priceLine(plan)}</span>
+                      <span className={`mt-0.5 block text-xs font-medium ${styles.cellMuted}`}>{priceLine(plan)}</span>
                     </th>
                   ))}
                 </tr>
@@ -391,13 +443,13 @@ export function PlanPricing({ plans }: PlanPricingProps) {
               <tbody>
                 <GroupHead title={copy.compareLimits} span={plans.length + 1} />
                 {LIMITS.map(({ key, label }, row) => (
-                  <tr key={key} className={row % 2 ? "bg-muted/30" : ""}>
+                  <tr key={key} className={row % 2 ? styles.rowAlt : styles.row}>
                     <th scope="row" className="sticky left-0 z-10 bg-inherit px-4 py-3 text-left font-normal">
                       <span className="relative">{copy[label]}</span>
                     </th>
                     {plans.map((plan) => (
-                      <td key={plan.id} className={`px-3 py-3 text-center font-semibold tabular-nums ${plan.is_featured ? "bg-emerald-500/5" : ""}`}>
-                        {limitText(limitOf(plan, key)) ?? <Minus className="mx-auto h-4 w-4 text-muted-foreground/40" aria-label={copy.notIncluded} />}
+                      <td key={plan.id} className="px-3 py-3 text-center font-semibold tabular-nums">
+                        {limitText(limitOf(plan, key)) ?? <Minus className={`mx-auto h-4 w-4 ${styles.cellMuted}`} aria-label={copy.notIncluded} />}
                       </td>
                     ))}
                   </tr>
@@ -417,7 +469,7 @@ export function PlanPricing({ plans }: PlanPricingProps) {
 function GroupHead({ title, span }: { title: string; span: number }) {
   return (
     <tr>
-      <th colSpan={span} scope="colgroup" className="border-y border-border bg-muted px-4 py-2.5 text-left text-xs font-black uppercase tracking-widest text-muted-foreground">
+      <th colSpan={span} scope="colgroup" className={`px-4 py-2.5 text-left text-xs font-black uppercase tracking-widest ${styles.groupHead}`}>
         {title}
       </th>
     </tr>
@@ -437,18 +489,18 @@ function GroupRows({ title, keys, plans, copy, has }: GroupRowsProps) {
     <>
       <GroupHead title={title} span={plans.length + 1} />
       {keys.map((key, row) => (
-        <tr key={key} className={row % 2 ? "bg-muted/30" : "bg-card"}>
+        <tr key={key} className={row % 2 ? styles.rowAlt : styles.row}>
           <th scope="row" className="sticky left-0 z-10 bg-inherit px-4 py-3 text-left font-normal">
             {copy.features[key]}
           </th>
           {plans.map((plan) => (
-            <td key={plan.id} className={`px-3 py-3 text-center ${plan.is_featured ? "bg-emerald-500/5" : ""}`}>
+            <td key={plan.id} className="px-3 py-3 text-center">
               {has(plan, key) ? (
-                <span className="mx-auto flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                <span className={`mx-auto flex h-6 w-6 items-center justify-center rounded-full ${styles.tick}`}>
                   <Check className="h-3.5 w-3.5" strokeWidth={3} aria-label={copy.included} />
                 </span>
               ) : (
-                <Minus className="mx-auto h-4 w-4 text-muted-foreground/30" aria-label={copy.notIncluded} />
+                <Minus className={`mx-auto h-4 w-4 ${styles.cellMuted}`} aria-label={copy.notIncluded} />
               )}
             </td>
           ))}

@@ -45,7 +45,8 @@
 }
 
 .sub { color: var(--muted-foreground); }
-.limit { border-radius: 0.75rem; padding: 0.5rem 0.75rem; background: color-mix(in oklab, var(--foreground) 5%, transparent); }
+.limit { border-radius: 0.75rem; padding: 0.5rem 0.75rem; background: rgba(15, 23, 42, 0.05); }
+:global(.dark) .limit { background: rgba(255, 255, 255, 0.06); }
 .limitLabel { font-size: 11px; line-height: 1.2; }
 .check {
   display: flex;
@@ -56,7 +57,7 @@
   justify-content: center;
   border-radius: 9999px;
   margin-top: 0.125rem;
-  background: color-mix(in oklab, var(--foreground) 10%, transparent);
+  background: rgba(15, 23, 42, 0.08);
   color: var(--foreground);
 }
 .button {
@@ -128,3 +129,96 @@
   background: #34d399;
   color: #04140d;
 }
+
+/* ---- Section, heading and cycle switch (plain hex: some browsers drop oklch) ---- */
+.section {
+  background:
+    radial-gradient(40rem 24rem at 10% 0%, rgba(16, 185, 129, 0.1), transparent 70%),
+    radial-gradient(36rem 22rem at 95% 100%, rgba(245, 197, 66, 0.12), transparent 70%),
+    #f6f4ec;
+}
+:global(.dark) .section {
+  background:
+    radial-gradient(40rem 24rem at 10% 0%, rgba(16, 185, 129, 0.12), transparent 70%),
+    #070f17;
+}
+.title { color: #0b2236; }
+.lead { color: #52616e; }
+:global(.dark) .title { color: #f3efe4; }
+:global(.dark) .lead { color: #9fb0bf; }
+.toggle { background: #ffffff; border: 1px solid #e3ddca; }
+.toggleOn { background: #0b2236; color: #ffffff; }
+.toggleOff { color: #52616e; }
+.toggleOff:hover { color: #0b2236; }
+:global(.dark) .toggle { background: #102232; border-color: #1e3447; }
+:global(.dark) .toggleOn { background: #f3efe4; color: #0b2236; }
+:global(.dark) .toggleOff { color: #9fb0bf; }
+
+/* Navy band: dark in both themes. */
+.navy,
+:global(.dark) .navy {
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px) 0 0 / 56px 56px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px) 0 0 / 56px 56px,
+    radial-gradient(40rem 26rem at 15% 10%, rgba(18, 201, 139, 0.22), transparent 70%),
+    #052238;
+}
+.navy .title, :global(.dark) .navy .title { color: #ffffff; }
+.navy .lead, :global(.dark) .navy .lead { color: #b7c6d3; }
+.navy .toggle, :global(.dark) .navy .toggle { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.15); }
+.navy .toggleOn, :global(.dark) .navy .toggleOn { background: #12c98b; color: #04261a; }
+.navy .toggleOff, :global(.dark) .navy .toggleOff { color: #c4d1dc; }
+.navy .toggleOff:hover { color: #ffffff; }
+
+/* Per-card feature list on phones. */
+.cardToggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  border: 1.5px solid rgba(15, 23, 42, 0.15);
+}
+:global(.dark) .cardToggle,
+.pro .cardToggle { border-color: rgba(255, 255, 255, 0.2); }
+.gold .cardToggle { border-color: rgba(180, 83, 9, 0.3); }
+.cross {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.05rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.06);
+  color: #94a3b8;
+}
+.featureOff { opacity: 0.5; text-decoration: line-through; text-decoration-color: rgba(100, 116, 139, 0.5); }
+
+/* Comparison table. */
+.compareBtn { background: #ffffff; color: #0b2236; border: 1px solid #e3ddca; }
+.compareBtn:hover { background: #f6f4ec; }
+:global(.dark) .compareBtn { background: #102232; color: #f3efe4; border-color: #1e3447; }
+.navy .compareBtn, :global(.dark) .navy .compareBtn { background: #12c98b; color: #04261a; border-color: #12c98b; }
+.table { background: #ffffff; color: #0b2236; border: 1px solid #e3ddca; }
+:global(.dark) .table { background: #0c1b29; color: #f3efe4; border-color: #1e3447; }
+.th { background: #ffffff; border-bottom: 1px solid #e3ddca; }
+:global(.dark) .th { background: #0c1b29; border-color: #1e3447; }
+.thPro, :global(.dark) .thPro { background: #087a4f; color: #ffffff; }
+.thPro .cellMuted { color: #c9f4e1; }
+.thGold { background: #fdf0c8; color: #5c3d00; }
+:global(.dark) .thGold { background: #3a2c08; color: #fde68a; }
+.row { background: #ffffff; }
+.rowAlt { background: #f7f5ee; }
+:global(.dark) .row { background: #0c1b29; }
+:global(.dark) .rowAlt { background: #10222f; }
+.groupHead { background: #eef3ef; color: #087a4f; border-top: 1px solid #e3ddca; border-bottom: 1px solid #e3ddca; }
+:global(.dark) .groupHead { background: #0a2a20; color: #6ee7b7; border-color: #1e3447; }
+.cellMuted { color: #94a3b8; }
+.tick { background: #d3f5e6; color: #087a4f; }
+:global(.dark) .tick { background: rgba(18, 201, 139, 0.18); color: #6ee7b7; }
